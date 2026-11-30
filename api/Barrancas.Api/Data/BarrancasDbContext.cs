@@ -30,6 +30,9 @@ public class BarrancasDbContext : DbContext
     public DbSet<HorarioTurno> HorariosTurno => Set<HorarioTurno>();
     public DbSet<Sector> Sectores => Set<Sector>();
     public DbSet<SectorTurno> SectoresTurno => Set<SectorTurno>();
+    public DbSet<Vendedor> Vendedores => Set<Vendedor>();
+    public DbSet<Evento> Eventos => Set<Evento>();
+    public DbSet<VentaEvento> VentasEvento => Set<VentaEvento>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -92,6 +95,40 @@ public class BarrancasDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(x => x.SectorId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Eventos con menú especial (ver Models/Evento.cs): uno por turno de
+        // un salón. Sus ventas se borran con él (solo se puede borrar sin
+        // ventas, ver EventosController).
+        modelBuilder.Entity<Evento>(e =>
+        {
+            e.HasIndex(x => new { x.Fecha, x.Turno, x.SalonId }).IsUnique();
+            e.Property(x => x.PrecioAdulto).HasPrecision(14, 2);
+            e.Property(x => x.PrecioMenor).HasPrecision(14, 2);
+            e.HasOne(x => x.Salon)
+                .WithMany()
+                .HasForeignKey(x => x.SalonId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<VentaEvento>(e =>
+        {
+            e.HasIndex(x => x.EventoId);
+            e.HasIndex(x => x.ReservaId);
+            e.Property(x => x.Pagado).HasPrecision(14, 2);
+            e.HasOne(x => x.Evento)
+                .WithMany(x => x.Ventas)
+                .HasForeignKey(x => x.EventoId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Vendedor)
+                .WithMany()
+                .HasForeignKey(x => x.VendedorId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<Vendedor>(e =>
+        {
+            e.HasIndex(x => x.Nombre).IsUnique();
         });
 
         modelBuilder.Entity<Usuario>(e =>

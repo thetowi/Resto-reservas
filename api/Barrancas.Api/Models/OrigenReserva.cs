@@ -12,4 +12,6 @@ public enum OrigenReserva
     Staff = 0,
     Bot = 1,
     Web = 2,
+    // Venta de un evento con menú especial (ver Models/VentaEvento.cs).
+    Evento = 3,
 }

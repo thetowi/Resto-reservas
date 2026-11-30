@@ -50,6 +50,10 @@ public class DiaService
 
     private async Task CrearFilasAsync(DateOnly fecha, Turno turno, int salonId)
     {
+        // Un turno con evento no trae filas vacías: se arma solo con las
+        // ventas pagadas (ver EventosService).
+        if (await EventosService.HayEventoAsync(_db, fecha, turno, salonId)) return;
+
         // Los horarios que configuró el Admin para este salón y turno (o los
         // de siempre, ver HorariosTurnoService): una fila vacía por cada fila
         // de cada horario.
@@ -92,8 +96,32 @@ public class DiaService
                 r.ReservaMesas.OrderBy(rm => rm.Mesa.Orden).Select(rm => rm.MesaId).ToList(),
                 r.ReservaMesas.OrderBy(rm => rm.Mesa.Orden).Select(rm => rm.Mesa.Codigo).ToList(),
                 r.Pax, r.Nombre, r.HabTel, r.Comentarios, r.Asistio, r.PidioMesa, r.Retirada,
-                r.UpdatedAt, r.Origen, r.Estado, r.RecibidaEn, r.RecibidaPor, r.SectorId))
+                r.UpdatedAt, r.Origen, r.Estado, r.RecibidaEn, r.RecibidaPor, r.SectorId, null))
             .ToListAsync();
+
+        // Evento con menú especial (ver Models/Evento.cs): las filas de sus
+        // ventas llevan el desglose y lo que les falta.
+        var evento = await EventosService.DelTurnoAsync(_db, fecha, turno, salonId);
+        if (evento is not null)
+        {
+            var ids = reservas.Select(r => r.Id).ToList();
+            var ventas = await _db.VentasEvento
+                .AsNoTracking()
+                .Include(v => v.Vendedor)
+                .Where(v => v.EventoId == evento.Id && v.ReservaId != null && ids.Contains(v.ReservaId.Value))
+                .ToDictionaryAsync(v => v.ReservaId!.Value);
+            reservas = reservas
+                .Select(r => ventas.TryGetValue(r.Id, out var v)
+                    ? r with
+                    {
+                        Venta = new VentaEnReservaDto(
+                            v.Id, v.Adultos, v.Menores, v.SinCargo,
+                            Math.Max(0, evento.TotalDe(v.Adultos, v.Menores) - v.Pagado),
+                            v.FacturaEnviada, v.TarjetaEntregada, v.Vendedor?.Nombre),
+                    }
+                    : r)
+                .ToList();
+        }
 
         var totalPax = reservas.Sum(r => r.Pax ?? 0);
         var totalAsistio = reservas.Where(r => r.Asistio).Sum(r => r.Pax ?? 0);
@@ -201,7 +229,7 @@ public class DiaService
 
         return new TurnoDataDto(
             fecha, turno, salonId, reservas, totalPax, totalAsistio, mesasOcupadas, mesasPedidas, mesasWalkIn,
-            cerrado, motivoCierre, mesas, sectoresDto);
+            cerrado, motivoCierre, mesas, sectoresDto, evento is null ? null : EventosService.ATurno(evento));
     }
 
     private static readonly string[] NombreDia = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábados", "domingos"];
@@ -274,7 +302,7 @@ public class DiaService
     public async Task<bool> AjustarFilasAsync(DateOnly fecha, Turno turno, int salonId)
     {
         var data = await GetTurnoAsync(fecha, turno, salonId, sembrar: false);
-        if (data.Reservas.Count == 0 || data.EstaCerrado) return false;
+        if (data.Reservas.Count == 0 || data.EstaCerrado || data.Evento is not null) return false;
         var franjas = FranjasDelTurno(await HorariosTurnoService.ObtenerAsync(_db, salonId, turno), data);
 
         var candado = HorariosTurnoService.Candado(salonId, turno);

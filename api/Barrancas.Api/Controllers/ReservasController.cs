@@ -79,13 +79,19 @@ public class ReservasController : ControllerBase
         var teniaMesas = await _db.ReservaMesas.AnyAsync(rm => rm.ReservaId == reserva.Id);
         var teniaReserva = TieneDatos(reserva) || teniaMesas;
 
-        if (req.Hora is not null) reserva.Hora = req.Hora;
-        if (req.Nombre is not null) reserva.Nombre = req.Nombre;
-        if (req.HabTel is not null) reserva.HabTel = req.HabTel;
-        if (req.Comentarios is not null) reserva.Comentarios = req.Comentarios;
+        // La fila de una venta de un evento: sus datos (hora, nombre, pax,
+        // teléfono, comentarios) se editan en la pestaña Ventas; acá solo
+        // mesas y tildes.
+        var esVenta = await EsVentaAsync(reserva.Id);
+        if (!esVenta)
+        {
+            if (req.Hora is not null) reserva.Hora = req.Hora;
+            if (req.Nombre is not null) reserva.Nombre = req.Nombre;
+            if (req.HabTel is not null) reserva.HabTel = req.HabTel;
+            if (req.Comentarios is not null) reserva.Comentarios = req.Comentarios;
+            if (req.Pax.IsSet) reserva.Pax = req.Pax.Value;
+        }
         if (req.Asistio.HasValue) reserva.Asistio = req.Asistio.Value;
-
-        if (req.Pax.IsSet) reserva.Pax = req.Pax.Value;
 
         if (req.MesaIds is not null)
         {
@@ -153,11 +159,16 @@ public class ReservasController : ControllerBase
         return Ok(data);
     }
 
+    private Task<bool> EsVentaAsync(int reservaId) => _db.VentasEvento.AnyAsync(v => v.ReservaId == reservaId);
+
+    private const string ErrorVenta = "es una venta del evento: se cambia o se borra desde la pestaña Ventas";
+
     [HttpDelete("{id:int}")]
     public async Task<ActionResult<TurnoDataDto>> Borrar(int id)
     {
         var reserva = await _db.Reservas.FirstOrDefaultAsync(r => r.Id == id);
         if (reserva is null) return NotFound(new { error = "no encontrada" });
+        if (await EsVentaAsync(id)) return Conflict(new { error = ErrorVenta });
 
         // Si era una reserva del link, su registro queda como cancelada
         // (no se borra con la fila).
@@ -180,6 +191,7 @@ public class ReservasController : ControllerBase
     {
         var reserva = await _db.Reservas.FirstOrDefaultAsync(r => r.Id == id);
         if (reserva is null) return NotFound(new { error = "no encontrada" });
+        if (await EsVentaAsync(id)) return Conflict(new { error = ErrorVenta });
         if (await TurnoCerradoAsync(reserva))
         {
             return BadRequest(new { error = "este turno está cerrado: no se pueden editar sus reservas" });
@@ -306,6 +318,7 @@ public class ReservasController : ControllerBase
         var origen = await _db.Reservas.FirstOrDefaultAsync(r => r.Id == id);
         var destino = await _db.Reservas.FirstOrDefaultAsync(r => r.Id == req.DestinoId);
         if (origen is null || destino is null) return NotFound(new { error = "no encontrada" });
+        if (await EsVentaAsync(origen.Id)) return Conflict(new { error = ErrorVenta });
         if (origen.Fecha != destino.Fecha || origen.Turno != destino.Turno || origen.SalonId != destino.SalonId)
         {
             return BadRequest(new { error = "solo se puede mover dentro del mismo turno y salón" });

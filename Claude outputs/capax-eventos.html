@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>capax · Eventos con menú especial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+:root{
+  --tinta:#13242e;--suave:#5b6870;--borde:#c8d2da;--borde2:#e3e8eb;--fondo:#eef1f4;--sup:#fff;
+  --marca:#0c2637;--ok:#32b49d;--ok-s:#e0f4f0;--ok-t:#1d7a69;--aviso:#8a5a00;--aviso-s:#fbf0d9;
+  --mal:#b3261e;--mal-s:#fdeaea;--ev:#9c7a3c;--ev-s:#f6efdc;--ev-t:#6e531f;--zebra:#f3f5f8;
+}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--fondo);color:var(--tinta);padding:26px 16px 80px;font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;display:grid;gap:20px}
+.wrap>*{min-width:0}
+h1{font-size:25px}
+.intro{color:#4f5c64;font-size:14.5px;line-height:1.55;max-width:100ch;margin-top:6px}
+
+/* Pasos del recorrido */
+.pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:760px){.pasos{grid-template-columns:1fr}}
+.paso{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;text-align:left;background:var(--sup);border:1px solid var(--borde);border-radius:14px;padding:12px 14px;cursor:pointer}
+.paso .n{grid-row:span 2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--borde2);color:var(--suave)}
+.paso b{font-size:14.5px}.paso small{color:var(--suave);font-size:12.5px;line-height:1.35}
+.paso[aria-pressed=true]{border-color:var(--marca);box-shadow:0 0 0 1px var(--marca)}
+.paso[aria-pressed=true] .n{background:var(--marca);color:#fff}
+
+/* Marco de la app */
+.app{display:grid;grid-template-columns:62px minmax(0,1fr);background:var(--fondo);border:1px solid var(--borde);border-radius:18px;overflow:hidden;min-height:620px}
+.barra{background:var(--marca);display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0}
+.barra i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#9fb3c0;font-style:normal;font-size:15px}
+.barra i.on{background:rgba(255,255,255,.12);color:#fff}
+.barra .logo{width:26px;height:26px;border-radius:50%;border:4px solid #32b49d;margin-bottom:10px}
+@media (max-width:640px){.app{grid-template-columns:1fr}.barra{display:none}}
+.pant{padding:20px;display:grid;gap:14px;align-content:start;min-width:0}
+.pant>*{min-width:0}
+.cab{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.fecha b{font-size:19px;display:block}.fecha small{font-size:12px;color:var(--suave)}
+.seg{display:inline-flex;gap:3px;background:#e3e8eb;border:1px solid var(--borde);border-radius:13px;padding:3px}
+.seg span{padding:7px 13px;border-radius:10px;font-weight:600;font-size:13px;color:var(--suave)}
+.seg span.on{background:var(--marca);color:#fff}
+.lbl{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--suave);font-weight:700;display:block;margin:0 0 5px 4px}
+
+.card{background:var(--sup);border:1px solid var(--borde);border-radius:16px;padding:16px 18px}
+.btn{border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:13.5px;white-space:nowrap}
+.btn.prim{background:var(--marca);color:#fff}
+.btn.sec{background:#fff;border:1px solid var(--borde)}
+.btn.ev{background:var(--ev);color:#fff}
+.btn.chico{padding:6px 10px;font-size:12.5px}
+
+/* Franja del evento */
+.franja{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--ev-s);border:1px solid #e3d3ac;border-radius:14px;padding:11px 16px;color:var(--ev-t)}
+.franja .tit{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;color:#4d3a13}
+.franja .estrella{width:26px;height:26px;border-radius:8px;background:var(--ev);color:#fff;display:grid;place-items:center;font-size:13px}
+.franja span{font-size:13px}
+.franja .sep{width:1px;height:16px;background:#dcc89a}
+
+/* Pestañas Reservas / Ventas */
+.pest{display:flex;gap:4px;border-bottom:2px solid var(--borde2)}
+.pest button{border:0;background:none;padding:10px 16px 11px;font-weight:700;font-size:14.5px;color:var(--suave);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;display:flex;gap:8px;align-items:center}
+.pest button.on{color:var(--tinta);border-bottom-color:var(--marca)}
+.pest button.on.ventas{border-bottom-color:var(--ev)}
+.pest .cnt{font-size:11.5px;font-weight:800;border-radius:99px;padding:1px 8px;background:var(--borde2);color:var(--suave)}
+.pest .on .cnt{background:var(--marca);color:#fff}
+.pest .on.ventas .cnt{background:var(--ev)}
+
+/* Tiras de números */
+.kpis{display:grid;grid-template-columns:1.3fr repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--sup);border:1px solid var(--borde);border-radius:14px;padding:12px 14px;display:grid;gap:3px;align-content:start}
+.kpi small{font-size:12px;color:var(--suave)}
+.kpi b{font-size:22px;font-variant-numeric:tabular-nums}
+.kpi b em{font-style:normal;font-size:14px;color:var(--suave);font-weight:600}
+.barrita{height:7px;border-radius:99px;background:var(--borde2);overflow:hidden;margin-top:4px}
+.barrita i{display:block;height:100%;background:var(--ev);border-radius:99px}
+.kpi.ok b{color:var(--ok-t)} .kpi.warn b{color:var(--aviso)}
+
+.dos{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:start}
+@media (max-width:1050px){.dos{grid-template-columns:1fr}}
+
+/* Tabla */
+.tabla-wrap{background:var(--sup);border:1px solid var(--borde);border-radius:16px;overflow:hidden}
+.tabla-cab{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--borde2)}
+.filtros{display:inline-flex;background:#eef1f3;border-radius:10px;padding:3px;gap:2px}
+.filtros button{border:0;background:none;border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:600;color:var(--suave);cursor:pointer}
+.filtros button.on{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(12,38,55,.18)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:1000px}
+th{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--suave);text-align:left;padding:9px 8px;border-bottom:2px solid var(--borde2);white-space:nowrap;font-weight:700}
+td{padding:7px 8px;border-bottom:1px solid var(--borde2);vertical-align:middle}
+tr.completa td{background:#f4fbf9}
+tr:hover td{background:#f6f8fa}
+td.nom b{display:block;font-size:13.5px}td.nom small{color:var(--suave);font-size:12px}
+.pax{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.pax .t{font-weight:800;font-size:15px;margin-right:4px;font-variant-numeric:tabular-nums}
+.ch{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;background:var(--borde2);color:#3d4a52;white-space:nowrap}
+.ch.inf{background:#e7f0fb;color:#2f5f8f}.ch.beb{background:#f1e9fb;color:#6a43a0}
+.num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+select.mini{border:1px solid var(--borde);border-radius:8px;padding:5px 7px;font-size:12.5px;background:#fff;max-width:150px}
+select.mini.vacio{color:var(--aviso);border-color:#e6cf9c;background:var(--aviso-s)}
+.tg{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--borde);background:#fff;border-radius:99px;padding:4px 10px 4px 5px;font-size:12px;font-weight:600;color:var(--suave);cursor:pointer;white-space:nowrap}
+.tg i{width:18px;height:18px;border-radius:50%;border:2px solid var(--borde);display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff}
+.tg.on{border-color:#9fd9cc;background:var(--ok-s);color:var(--ok-t)}
+.tg.on i{background:var(--ok);border-color:var(--ok)}
+.est{font-size:11.5px;font-weight:800;border-radius:99px;padding:3px 9px;white-space:nowrap;display:inline-flex;gap:5px;align-items:center}
+.est.ok{background:var(--ok-s);color:var(--ok-t)}
+.est.falta{background:var(--aviso-s);color:var(--aviso)}
+.est.nada{background:var(--mal-s);color:var(--mal)}
+
+/* Ranking */
+.rank{display:grid;grid-template-columns:200px repeat(4,minmax(0,1fr));gap:10px 16px;align-items:center}
+@media (max-width:1000px){.rank{grid-template-columns:repeat(2,minmax(0,1fr))}.rank>div:first-child{grid-column:1/-1}}
+.rank h3{font-size:14.5px}
+.rank .sub{font-size:12px;color:var(--suave);margin-top:2px}
+.persona{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
+.persona b{font-size:13.5px;display:block}
+.persona small{font-size:11.5px;color:var(--suave)}
+.persona .c{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+.persona .c small{display:block;font-size:10.5px;font-weight:600}
+.persona .bar{grid-column:2/4;height:5px;border-radius:99px;background:var(--borde2);overflow:hidden;margin-top:-4px}
+.persona .bar i{display:block;height:100%;border-radius:99px}
+
+/* Planilla de reservas */
+.hora-fija{display:inline-flex;align-items:center;gap:5px;font-weight:800;font-variant-numeric:tabular-nums}
+.hora-fija svg{opacity:.55}
+tr.res td{padding:6px 8px}
+tr.res:nth-child(even) td{background:var(--zebra)}
+tr.res.asistio td{background:#dff7e9}
+.mesa-sel{border:1px solid var(--borde);border-radius:8px;padding:5px 6px;font-size:12.5px;font-weight:700;width:86px;background:#fff}
+.mesa-sel.sin{border-style:dashed;color:var(--aviso);background:var(--aviso-s);border-color:#e6cf9c}
+.chk{width:20px;height:20px;accent-color:var(--ok)}
+.origen{font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;background:var(--ev-s);color:var(--ev-t);margin-left:6px;vertical-align:1px}
+.cocina{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:760px){.cocina{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cocina .kpi b{font-size:20px}
+.pend{display:grid;gap:8px;background:#fffcf3;border:1px solid #ecdcb4;border-radius:14px;padding:11px 14px}
+.pend-cab{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.pend-cab span{font-size:12px;color:var(--suave);flex:1;min-width:200px}
+.pend h3{font-size:14px;color:var(--aviso)}
+.pend-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.pend .it{display:grid;gap:2px;border:1px dashed #e6cf9c;background:#fff;border-radius:10px;padding:9px 11px}
+.pend .it b{font-size:13px}.pend .it small{font-size:11.5px;color:var(--aviso)}
+
+/* Formulario del evento */
+.form{display:grid;gap:14px}
+.fila{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:start;padding-top:14px;border-top:1px solid #eef1f3}
+.fila:first-of-type{border-top:0;padding-top:0}
+@media (max-width:640px){.fila{grid-template-columns:1fr;gap:6px}}
+.fila .k b{font-size:13.5px;display:block}
+.fila .k small{font-size:12px;color:var(--suave);line-height:1.4;display:block;margin-top:2px}
+.inp{border:1px solid var(--borde);border-radius:10px;padding:8px 11px;font-size:14px;background:#fff;min-width:0}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.grid3{grid-template-columns:1fr}}
+.campo{display:grid;gap:4px}.campo span{font-size:12px;color:var(--suave);font-weight:600}
+.precio{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.precio .p{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px;align-items:center;border:1px solid var(--borde2);border-radius:12px;padding:10px 12px}
+.precio .p b{font-size:13.5px;display:block}.precio .p small{font-size:12px;color:var(--suave)}
+.precio .p .gratis{font-weight:800;color:var(--ok-t);text-align:right}
+.edad{width:52px;text-align:center;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chipsel{border:1px solid var(--borde);border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:600;background:#fff;cursor:pointer}
+.chipsel.on{background:var(--marca);border-color:var(--marca);color:#fff}
+.efecto{border:1px dashed var(--borde);border-radius:12px;padding:12px 14px;background:#fafbfc;display:grid;gap:7px;font-size:13px;line-height:1.45}
+.efecto b{color:var(--tinta)}
+.lista-ev{display:grid;gap:6px}
+.ev-it{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;text-align:left;border:1px solid var(--borde2);border-radius:12px;padding:10px 12px;background:#fff;cursor:pointer}
+.ev-it.on{border-color:var(--ev);box-shadow:0 0 0 1px var(--ev)}
+.ev-it .d{width:42px;text-align:center;border-radius:9px;background:var(--ev-s);color:var(--ev-t);padding:4px 0;line-height:1.05}
+.ev-it .d b{font-size:17px;display:block}.ev-it .d small{font-size:10px;font-weight:800;text-transform:uppercase}
+.ev-it strong{font-size:13.5px;display:block}.ev-it span{font-size:12px;color:var(--suave)}
+
+/* Hoja de nueva venta */
+.velo{position:fixed;inset:0;background:rgba(12,38,55,.45);z-index:40;display:flex;justify-content:flex-end}
+.hoja{width:min(440px,100%);height:100%;background:#fff;padding:20px;display:grid;grid-template-rows:auto 1fr auto;gap:14px;box-shadow:-20px 0 50px -20px rgba(0,0,0,.4)}
+.hoja h3{font-size:18px}
+.hoja .cuerpo{overflow:auto;display:grid;gap:14px;align-content:start;padding-right:2px}
+.cont{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--borde2);border-radius:12px;padding:9px 12px}
+.cont b{font-size:13.5px;display:block}.cont small{font-size:11.5px;color:var(--suave)}
+.stepper{display:inline-flex;align-items:center;gap:8px}
+.stepper button{width:30px;height:30px;border-radius:9px;border:1px solid var(--borde);background:#fff;font-weight:800;cursor:pointer}
+.stepper output{min-width:22px;text-align:center;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;align-items:baseline;background:var(--ev-s);border-radius:12px;padding:11px 14px;color:var(--ev-t)}
+.total b{font-size:22px;color:#4d3a13;font-variant-numeric:tabular-nums}
+.pie{display:flex;gap:8px;justify-content:flex-end}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--tinta);color:#fff;border-radius:12px;padding:10px 16px;font-size:13.5px;z-index:60;box-shadow:0 14px 30px -12px rgba(0,0,0,.5)}
+
+.nota{background:var(--sup);border:1px solid var(--borde);border-radius:16px;padding:16px 18px;display:grid;gap:12px}
+.nota h2{font-size:17px}
+.decide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:760px){.decide{grid-template-columns:1fr}}
+.decide div{border:1px solid var(--borde2);border-radius:12px;padding:11px 13px;font-size:13px;line-height:1.5;color:#3d4a52}
+.decide b{color:var(--tinta);display:block;margin-bottom:3px;font-size:13.5px}
+.decide em{font-style:normal;font-weight:700;color:var(--ok-t)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Eventos con menú especial</h1>
+    <p class="intro">Un evento es una fecha y un turno con menú pagado por adelantado. Mientras exista, la planilla de ese turno tiene dos pestañas. En <b>Ventas</b> se lleva lo comercial (quién compró, cuántos, cómo pagó, factura, tarjeta y quién vendió). En <b>Reservas</b> está la planilla de siempre, pero se arma sola con las ventas terminadas, todas a la hora de inicio del evento, para asignar mesas y organizar el salón. Tocá los pasos para recorrerlo; todo se puede tocar.</p>
+  </header>
+
+  <div class="pasos" role="group" aria-label="Recorrido">
+    <button class="paso" data-paso="1" aria-pressed="false"><span class="n">1</span><b>Crear el evento</b><small>Configuración → Eventos: fecha, turno, hora de inicio, precios y edades.</small></button>
+    <button class="paso" data-paso="2" aria-pressed="true"><span class="n">2</span><b>Vender · pestaña Ventas</b><small>Cada venta con sus comensales, pago, factura, tarjeta y responsable.</small></button>
+    <button class="paso" data-paso="3" aria-pressed="false"><span class="n">3</span><b>Organizar · pestaña Reservas</b><small>Las ventas completas pasan solas a la planilla para ubicarlas en mesas.</small></button>
+  </div>
+
+  <div class="app">
+    <nav class="barra" aria-hidden="true"><span class="logo"></span><i class="on" id="ic-res">◉</i><i>◎</i><i>▦</i><i>▥</i><i id="ic-ev">★</i><i>⚙</i></nav>
+    <main class="pant" id="pant"></main>
+  </div>
+
+  <section class="nota">
+    <h2>Para decidir antes de implementarlo</h2>
+    <div class="decide">
+      <div><b>1 · ¿Cuándo pasa una venta a Reservas?</b>Como pediste: cuando está <em>completa</em> (pagada, factura enviada y tarjeta entregada). Otra opción es pasarla apenas está pagada, con un aviso de lo que le falta, así se puede ir armando el salón antes. En el mockup, las que faltan se ven arriba de la planilla sin ocupar fila.</div>
+      <div><b>2 · ¿Quiénes son los responsables de venta?</b>Propongo una lista propia de vendedores (nombres, sin usuario ni contraseña), porque puede vender gente que no entra a capax. La otra opción es usar los usuarios del sistema.</div>
+      <div><b>3 · El resto del turno</b>Propongo que ese turno quede solo para el evento: no se cargan reservas comunes y el link de reservas muestra «Cena de Nochebuena: menú especial, reservá por WhatsApp» con tu número, como las fechas especiales de hoy.</div>
+      <div><b>4 · ¿Seña o pago parcial?</b>El mockup toma el pago como total: elegir el método significa «pagado». Si se cobran señas, se suma «Pagado: seña / total» y el saldo que falta.</div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const plata=n=>'$ '+Math.round(n).toLocaleString('es-AR');
+const ev={nombre:'Cena de Nochebuena',fecha:'Jueves 24 de diciembre',corta:'24 DIC',turno:'Cena',salon:'Restaurant',hora:'21:30',cupo:120,adulto:85000,menor:42000,edadInf:10,edadGratis:3,
+  metodos:['Efectivo','Transferencia','Tarjeta de crédito','Tarjeta de débito','Mercado Pago','Cargo a habitación'],
+  vendedores:[{n:'Lucía',c:'#2f6f9f'},{n:'Martín',c:'#a33b5c'},{n:'Sofía',c:'#2f7d6d'},{n:'Recepción',c:'#8a5a2b'}]};
+const eventos=[
+  {d:'24',m:'dic',n:'Cena de Nochebuena',t:'Cena · Restaurant · 21:30',on:true},
+  {d:'31',m:'dic',n:'Fin de año',t:'Cena · Restaurant · 22:00'},
+  {d:'14',m:'feb',n:'San Valentín',t:'Cena · Lobby bar · 21:00'},
+];
+let ventas=[
+ {id:1,nom:'García, Mariana',tel:'11 5823-4410',a:2,m:2,b:0,met:'Transferencia',fac:true,tar:true,resp:'Lucía',com:'Un celíaco',mesa:'12'},
+ {id:2,nom:'Pérez, Roberto',tel:'Hab. 214',a:4,m:0,b:0,met:'Cargo a habitación',fac:true,tar:true,resp:'Recepción',com:'',mesa:'4'},
+ {id:3,nom:'Fernández, Lucas',tel:'11 6021-9934',a:2,m:1,b:1,met:'Tarjeta de crédito',fac:true,tar:true,resp:'Martín',com:'Silla para bebé',mesa:''},
+ {id:4,nom:'Rodríguez, Ana',tel:'351 488-1290',a:6,m:3,b:1,met:'Transferencia',fac:true,tar:true,resp:'Lucía',com:'Mesa junto a la ventana si se puede',mesa:''},
+ {id:5,nom:'Sosa, Martín',tel:'11 4410-2093',a:2,m:0,b:0,met:'Mercado Pago',fac:true,tar:false,resp:'Sofía',com:'',mesa:''},
+ {id:6,nom:'López, Carolina',tel:'Hab. 108',a:3,m:1,b:0,met:'Cargo a habitación',fac:false,tar:false,resp:'Recepción',com:'',mesa:''},
+ {id:7,nom:'Díaz, Federico',tel:'11 3398-7712',a:2,m:0,b:0,met:'Efectivo',fac:true,tar:true,resp:'Martín',com:'Aniversario',mesa:'7'},
+ {id:8,nom:'Romero, Paula',tel:'11 5012-6648',a:5,m:2,b:0,met:'',fac:false,tar:false,resp:'Lucía',com:'Confirma el pago mañana',mesa:''},
+ {id:9,nom:'Benítez, Jorge',tel:'341 556-2201',a:2,m:2,b:1,met:'Tarjeta de débito',fac:true,tar:true,resp:'Sofía',com:'',mesa:''},
+ {id:10,nom:'Acosta, Valeria',tel:'11 6630-1185',a:8,m:0,b:0,met:'Transferencia',fac:true,tar:false,resp:'Lucía',com:'Grupo de amigas',mesa:''},
+ {id:11,nom:'Medina, Diego',tel:'11 4777-0042',a:2,m:1,b:0,met:'Transferencia',fac:true,tar:true,resp:'Martín',com:'',mesa:'15'},
+ {id:12,nom:'Herrera, Silvina',tel:'Hab. 301',a:2,m:0,b:0,met:'Cargo a habitación',fac:true,tar:true,resp:'Recepción',com:'Vegetariana',mesa:''},
+];
+const mesas=[['1',2],['2',2],['3',4],['4',4],['5',4],['6',4],['7',2],['8',6],['9',6],['10',4],['11',4],['12',4],['13',8],['14',8],['15',4],['16',2],['17',4],['18',6],['19',10],['20',12]];
+let paso=2,pestana='ventas',filtro='todas',asistio={},sig=13;
+
+const total=v=>v.a*ev.adulto+v.m*ev.menor;
+const pax=v=>v.a+v.m+v.b;
+const completa=v=>!!v.met&&v.fac&&v.tar;
+const enLista=xs=>xs.length<2?xs.join(''):xs.slice(0,-1).join(', ')+' y '+xs[xs.length-1];
+function falta(v){const f=[];if(!v.met)f.push('pago');if(!v.fac)f.push('factura');if(!v.tar)f.push('tarjeta');return f}
+function chipsPax(v){return `<span class="pax"><span class="t">${pax(v)}</span>${v.a?`<span class="ch" title="Adultos">${v.a} adulto${v.a>1?'s':''}</span>`:''}${v.m?`<span class="ch inf" title="Menú infantil (3 a ${ev.edadInf-1} años)">${v.m} infantil${v.m>1?'es':''}</span>`:''}${v.b?`<span class="ch beb" title="Menores de ${ev.edadGratis}: sin cargo">${v.b} bebé${v.b>1?'s':''}</span>`:''}</span>`}
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.id);toast.id=setTimeout(()=>e.hidden=true,2600)}
+const vend=n=>ev.vendedores.find(x=>x.n===n)||{n,c:'#768188'};
+
+function cabecera(){return `<div class="cab">
+  <div class="fecha"><span class="lbl">Fecha</span><b>‹ ${ev.fecha} ›</b><small>En 24 días · 2026</small></div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap">
+   <div><span class="lbl">Salón</span><div class="seg"><span class="on">Restaurant</span><span>Lobby bar</span></div></div>
+   <div><span class="lbl">Turno</span><div class="seg"><span>Almuerzo</span><span class="on">Cena</span></div></div>
+  </div></div>
+  <div class="franja"><span class="tit"><span class="estrella">★</span>${ev.nombre}</span><span class="sep"></span>
+   <span>Inicio <b>${ev.hora}</b> para toda la planilla</span><span class="sep"></span>
+   <span>Adulto <b>${plata(ev.adulto)}</b> · Infantil (3 a ${ev.edadInf-1}) <b>${plata(ev.menor)}</b> · Menores de ${ev.edadGratis} sin cargo</span>
+   <span style="margin-left:auto"><button class="btn sec chico" data-ir="1">Editar evento</button></span></div>`}
+
+function pestanas(){const nRes=ventas.filter(completa).length;return `<div class="pest" role="tablist">
+  <button role="tab" class="${pestana==='reservas'?'on':''}" aria-selected="${pestana==='reservas'}" data-pest="reservas">Reservas <span class="cnt">${nRes}</span></button>
+  <button role="tab" class="ventas ${pestana==='ventas'?'on':''}" aria-selected="${pestana==='ventas'}" data-pest="ventas">Ventas <span class="cnt">${ventas.length}</span></button></div>`}
+
+function pantallaVentas(){
+  const vendidos=ventas.filter(v=>v.met), lugares=vendidos.reduce((t,v)=>t+pax(v),0), recaudado=vendidos.reduce((t,v)=>t+total(v),0);
+  const comp=ventas.filter(completa).length, incompletas=ventas.length-comp;
+  const lista=ventas.filter(v=>filtro==='todas'||(filtro==='comp'?completa(v):!completa(v)));
+  const porVend=ev.vendedores.map(p=>{const vs=ventas.filter(v=>v.resp===p.n);return {...p,ventas:vs.length,pax:vs.reduce((t,v)=>t+pax(v),0),plata:vs.filter(v=>v.met).reduce((t,v)=>t+total(v),0)}}).sort((a,b)=>b.ventas-a.ventas||b.pax-a.pax);
+  const max=Math.max(1,...porVend.map(p=>p.ventas));
+  return `${cabecera()}${pestanas()}
+  <div class="kpis">
+   <div class="kpi"><small>Lugares vendidos (pagados)</small><b>${lugares} <em>de ${ev.cupo}</em></b><div class="barrita"><i style="width:${Math.min(100,lugares/ev.cupo*100)}%"></i></div><small>Quedan ${Math.max(0,ev.cupo-lugares)} lugares</small></div>
+   <div class="kpi"><small>Recaudado</small><b>${plata(recaudado)}</b><small>${vendidos.length} ventas pagadas</small></div>
+   <div class="kpi ok"><small>Completas · en Reservas</small><b>${comp}</b><small>Pagadas, facturadas y con tarjeta</small></div>
+   <div class="kpi warn"><small>Falta completar</small><b>${incompletas}</b><small>Pago, factura o tarjeta</small></div>
+  </div>
+  <section class="card rank" aria-label="Ventas por responsable">
+    <div><h3>Ventas por responsable</h3><p class="sub">Cada venta cuenta para quien la cargó.</p></div>
+    ${porVend.map(p=>`<div class="persona"><span class="av" style="background:${p.c}">${p.n[0]}</span><span><b>${p.n}</b><small>${p.pax} comensales · ${plata(p.plata)}</small></span><span class="c">${p.ventas}<small>${p.ventas===1?'venta':'ventas'}</small></span><span class="bar"><i style="width:${p.ventas/max*100}%;background:${p.c}"></i></span></div>`).join('')}
+  </section>
+   <div class="tabla-wrap">
+    <div class="tabla-cab">
+     <div class="filtros" role="group" aria-label="Filtrar">${[['todas','Todas'],['falta','Falta completar'],['comp','Completas']].map(([k,t])=>`<button class="${filtro===k?'on':''}" data-filtro="${k}">${t}</button>`).join('')}</div>
+     <button class="btn ev" id="nueva">+ Nueva venta</button>
+    </div>
+    <div class="scroll"><table>
+     <thead><tr><th>Apellido y nombre</th><th>Comensales</th><th>Total</th><th>Método de pago</th><th>Factura</th><th>Tarjeta</th><th>Responsable</th><th>Estado</th></tr></thead>
+     <tbody>${lista.map(v=>`<tr class="${completa(v)?'completa':''}">
+      <td class="nom"><b>${v.nom}</b><small>${v.tel}${v.com?' · '+v.com:''}</small></td>
+      <td>${chipsPax(v)}</td>
+      <td class="num">${plata(total(v))}</td>
+      <td><select class="mini ${v.met?'':'vacio'}" data-met="${v.id}" aria-label="Método de pago de ${v.nom}"><option value="">Sin pagar</option>${ev.metodos.map(m=>`<option ${m===v.met?'selected':''}>${m}</option>`).join('')}</select></td>
+      <td><button class="tg ${v.fac?'on':''}" data-fac="${v.id}" aria-pressed="${v.fac}"><i>${v.fac?'✓':''}</i>${v.fac?'Enviada':'No enviada'}</button></td>
+      <td><button class="tg ${v.tar?'on':''}" data-tar="${v.id}" aria-pressed="${v.tar}"><i>${v.tar?'✓':''}</i>${v.tar?'Entregada':'Pendiente'}</button></td>
+      <td><select class="mini" data-resp="${v.id}" aria-label="Responsable de ${v.nom}">${ev.vendedores.map(p=>`<option ${p.n===v.resp?'selected':''}>${p.n}</option>`).join('')}</select></td>
+      <td>${completa(v)?'<span class="est ok">✓ En reservas</span>':`<span class="est ${v.met?'falta':'nada'}">Falta ${enLista(falta(v))}</span>`}</td>
+     </tr>`).join('')||'<tr><td colspan="8" style="padding:24px;text-align:center;color:var(--suave)">Nada por acá.</td></tr>'}</tbody>
+    </table></div>
+   </div>`;
+}
+
+function pantallaReservas(){
+  const comp=ventas.filter(completa), inc=ventas.filter(v=>!completa(v));
+  const a=comp.reduce((t,v)=>t+v.a,0),m=comp.reduce((t,v)=>t+v.m,0),b=comp.reduce((t,v)=>t+v.b,0);
+  const usadas=new Set(comp.map(v=>v.mesa).filter(Boolean));
+  const sinMesa=comp.filter(v=>!v.mesa).length;
+  const reloj='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  return `${cabecera()}${pestanas()}
+  <div class="cocina">
+   <div class="kpi"><small>Comensales</small><b>${a+m+b}</b><small>${comp.length} reservas</small></div>
+   <div class="kpi"><small>Menús adulto</small><b>${a}</b><small>Para cocina</small></div>
+   <div class="kpi"><small>Menús infantiles</small><b>${m}</b><small>De 3 a ${ev.edadInf-1} años</small></div>
+   <div class="kpi"><small>Menores de ${ev.edadGratis}</small><b>${b}</b><small>Sin cargo · sillas para bebé</small></div>
+  </div>
+  ${inc.length?`<section class="pend"><div class="pend-cab"><h3>Todavía en Ventas (${inc.length})</h3><span>No ocupan fila hasta estar completas; aparecen solas cuando se termina la venta.</span><button class="btn sec chico" data-pest="ventas">Ir a Ventas</button></div>
+   <div class="pend-lista">${inc.map(v=>`<div class="it"><b>${v.nom} · ${pax(v)} pax</b><small>Falta ${enLista(falta(v))} · ${v.resp}</small></div>`).join('')}</div></section>`:''}
+   <div class="tabla-wrap">
+    <div class="tabla-cab"><span style="font-size:13px;color:var(--suave)">Se arma sola con las ventas completas. Todas a las <b style="color:var(--tinta)">${ev.hora}</b>, la hora de inicio del evento.</span>
+     ${sinMesa?`<span class="est falta">${sinMesa} sin mesa</span>`:'<span class="est ok">✓ Todas con mesa</span>'}</div>
+    <div class="scroll"><table style="min-width:900px">
+     <thead><tr><th>Hora</th><th>Mesa</th><th>Pax</th><th>Apellido / nombre</th><th>Hab / Tel</th><th>Comentarios</th><th>Asistió</th></tr></thead>
+     <tbody>${comp.map(v=>`<tr class="res ${asistio[v.id]?'asistio':''}">
+      <td><span class="hora-fija" title="Hora de inicio del evento">${reloj}${ev.hora}</span></td>
+      <td><select class="mesa-sel ${v.mesa?'':'sin'}" data-mesa="${v.id}" aria-label="Mesa de ${v.nom}"><option value="">+ Mesa</option>${mesas.map(([c,cap])=>`<option value="${c}" ${c===v.mesa?'selected':''} ${usadas.has(c)&&c!==v.mesa?'disabled':''}>${c} · ${cap}p${cap<pax(v)?' ⚠':''}</option>`).join('')}</select></td>
+      <td>${chipsPax(v)}</td>
+      <td><b>${v.nom}</b><span class="origen">EVENTO</span></td>
+      <td>${v.tel}</td>
+      <td style="color:var(--suave);font-size:12.5px">${[v.m?`${v.m} ${v.m>1?'menús infantiles':'menú infantil'}`:'',v.b?`${v.b} ${v.b>1?'menores':'menor'} de ${ev.edadGratis}`:'',v.com].filter(Boolean).join(' · ')}</td>
+      <td><input type="checkbox" class="chk" data-asis="${v.id}" ${asistio[v.id]?'checked':''} aria-label="Asistió ${v.nom}"></td>
+     </tr>`).join('')}</tbody>
+    </table></div>
+   </div>`;
+}
+
+function pantallaEvento(){
+  const metOn=new Set(ev.metodos);
+  const todos=['Efectivo','Transferencia','Tarjeta de crédito','Tarjeta de débito','Mercado Pago','Cargo a habitación','Cheque'];
+  return `<div class="cab"><div><span class="lbl">Configuración</span><b style="font-size:19px">Eventos</b></div><button class="btn ev">+ Nuevo evento</button></div>
+  <div class="dos" style="grid-template-columns:260px minmax(0,1fr)">
+   <div class="lista-ev">${eventos.map(e=>`<button class="ev-it ${e.on?'on':''}"><span class="d"><b>${e.d}</b><small>${e.m}</small></span><span><strong>${e.n}</strong><span>${e.t}</span></span></button>`).join('')}</div>
+   <div class="card form">
+    <div class="fila"><div class="k"><b>Nombre</b><small>Se ve en la franja del panel y en el aviso del link.</small></div><input class="inp" style="width:100%;max-width:380px" value="${ev.nombre}" data-ev="nombre"></div>
+    <div class="fila"><div class="k"><b>Cuándo</b><small>Un evento es una fecha y un turno de un salón.</small></div>
+     <div class="grid3"><label class="campo"><span>Fecha</span><input class="inp" type="date" value="2026-12-24"></label>
+      <label class="campo"><span>Turno</span><select class="inp"><option>Almuerzo</option><option selected>Cena</option></select></label>
+      <label class="campo"><span>Salón</span><select class="inp"><option selected>Restaurant</option><option>Lobby bar</option></select></label></div></div>
+    <div class="fila"><div class="k"><b>Hora de inicio</b><small>Todas las reservas del evento quedan a esta hora.</small></div>
+     <div class="grid3"><label class="campo"><span>Comienza</span><input class="inp" type="time" value="${ev.hora}" data-ev="hora"></label>
+      <label class="campo"><span>Cupo (comensales)</span><input class="inp" type="number" value="${ev.cupo}" data-ev="cupo"></label></div></div>
+    <div class="fila"><div class="k"><b>Precios y edades</b><small>El total de cada venta se calcula solo con esto.</small></div>
+     <div class="precio">
+      <div class="p"><span><b>Adulto</b><small>Desde ${ev.edadInf} años</small></span><input class="inp" value="${ev.adulto}" data-ev="adulto" inputmode="numeric"></div>
+      <div class="p"><span><b>Menú infantil</b><small>Menores de <input class="inp edad" value="${ev.edadInf}" data-ev="edadInf"> años</small></span><input class="inp" value="${ev.menor}" data-ev="menor" inputmode="numeric"></div>
+      <div class="p"><span><b>Sin cargo</b><small>Menores de <input class="inp edad" value="${ev.edadGratis}" data-ev="edadGratis"> años · no comen menú</small></span><span class="gratis">$ 0</span></div>
+     </div></div>
+    <div class="fila"><div class="k"><b>Métodos de pago</b><small>Los que se pueden elegir en cada venta.</small></div>
+     <div class="chips">${todos.map(m=>`<button class="chipsel ${metOn.has(m)?'on':''}" data-metodo="${m}" aria-pressed="${metOn.has(m)}">${m}</button>`).join('')}</div></div>
+    <div class="fila"><div class="k"><b>Responsables de venta</b><small>Quiénes venden. Cada venta lleva uno y se cuentan por persona.</small></div>
+     <div class="chips">${ev.vendedores.map(p=>`<span class="chipsel" style="display:inline-flex;gap:7px;align-items:center;cursor:default"><span class="av" style="width:18px;height:18px;font-size:10px;background:${p.c}">${p.n[0]}</span>${p.n}</span>`).join('')}<button class="chipsel" style="border-style:dashed">+ Agregar</button></div></div>
+    <div class="fila"><div class="k"><b>Qué cambia ese día</b><small>Lo hace capax solo al guardar.</small></div>
+     <div class="efecto">
+      <span>• La cena del <b>24/12</b> en Restaurant pasa a tener dos pestañas: <b>Reservas</b> y <b>Ventas</b>.</span>
+      <span>• Toda la planilla arranca a las <b>${ev.hora}</b>: no hay otros horarios ese turno.</span>
+      <span>• El link de reservas no ofrece ese turno: muestra «${ev.nombre}: menú especial, reservá por WhatsApp».</span>
+      <span>• La cocina ve cuántos menús adulto, infantiles y menores sin cargo hay.</span>
+     </div></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn sec">Borrar evento</button><button class="btn prim" data-ir="2">Guardar y ver el panel</button></div>
+   </div>
+  </div>`;
+}
+
+function hojaVenta(){
+  const v={a:2,m:0,b:0,met:'',fac:false,tar:false,resp:'Lucía'};
+  const velo=document.createElement('div');velo.className='velo';
+  const pinta=()=>{velo.innerHTML=`<div class="hoja" role="dialog" aria-label="Nueva venta">
+   <div><h3>Nueva venta</h3><small style="color:var(--suave)">${ev.nombre} · ${ev.fecha}</small></div>
+   <div class="cuerpo">
+    <label class="campo"><span>Apellido y nombre</span><input class="inp" id="v-nom" placeholder="Ej: Gómez, Laura" value="${v.nom||''}"></label>
+    <label class="campo"><span>Teléfono o habitación</span><input class="inp" id="v-tel" placeholder="11 5555-5555 o Hab. 210" value="${v.tel||''}"></label>
+    <div class="campo"><span>Comensales</span>
+     ${[['a','Adultos',`Desde ${ev.edadInf} años · ${plata(ev.adulto)}`],['m','Menú infantil',`De ${ev.edadGratis} a ${ev.edadInf-1} años · ${plata(ev.menor)}`],['b',`Menores de ${ev.edadGratis}`,'Sin cargo']].map(([k,t,s])=>`<div class="cont"><span><b>${t}</b><small>${s}</small></span><span class="stepper"><button type="button" data-d="${k}" data-s="-1" aria-label="Menos ${t}">−</button><output>${v[k]}</output><button type="button" data-d="${k}" data-s="1" aria-label="Más ${t}">+</button></span></div>`).join('')}
+    </div>
+    <div class="total"><span>Total · ${pax(v)} comensales</span><b>${plata(total(v))}</b></div>
+    <label class="campo"><span>Método de pago</span><select class="inp" id="v-met"><option value="">Todavía no pagó</option>${ev.metodos.map(m=>`<option ${m===v.met?'selected':''}>${m}</option>`).join('')}</select></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tg ${v.fac?'on':''}" id="v-fac"><i>${v.fac?'✓':''}</i>Factura enviada</button><button type="button" class="tg ${v.tar?'on':''}" id="v-tar"><i>${v.tar?'✓':''}</i>Tarjeta entregada</button></div>
+    <label class="campo"><span>Responsable de la venta</span><select class="inp" id="v-resp">${ev.vendedores.map(p=>`<option ${p.n===v.resp?'selected':''}>${p.n}</option>`).join('')}</select></label>
+    <label class="campo"><span>Comentarios</span><input class="inp" id="v-com" placeholder="Celíacos, alergias, ubicación…" value="${v.com||''}"></label>
+   </div>
+   <div class="pie"><button class="btn sec" id="v-cancel">Cancelar</button><button class="btn ev" id="v-ok">Guardar venta</button></div></div>`;
+   const leer=()=>{v.nom=$('v-nom').value;v.tel=$('v-tel').value;v.met=$('v-met').value;v.resp=$('v-resp').value;v.com=$('v-com').value};
+   velo.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{leer();const k=b.dataset.d;v[k]=Math.max(k==='a'?1:0,v[k]+ +b.dataset.s);pinta()});
+   $('v-fac').onclick=()=>{leer();v.fac=!v.fac;pinta()};$('v-tar').onclick=()=>{leer();v.tar=!v.tar;pinta()};
+   $('v-cancel').onclick=()=>velo.remove();
+   $('v-ok').onclick=()=>{leer();if(!v.nom.trim()){$('v-nom').focus();return}ventas.unshift({id:sig++,nom:v.nom.trim(),tel:v.tel.trim()||'—',a:v.a,m:v.m,b:v.b,met:v.met,fac:v.fac,tar:v.tar,resp:v.resp,com:v.com.trim(),mesa:''});velo.remove();toast(completa(ventas[0])?'Venta guardada: ya está en Reservas':'Venta guardada');pintar()};
+  };
+  velo.onclick=e=>{if(e.target===velo)velo.remove()};
+  document.body.appendChild(velo);pinta();$('v-nom').focus();
+}
+
+function cambio(v,antes){if(!antes&&completa(v))toast(`${v.nom} está completa: pasó a Reservas`);else if(antes&&!completa(v))toast(`${v.nom} volvió a Ventas`);}
+function pintar(){
+  document.querySelectorAll('.paso').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.paso===paso));
+  $('ic-res').className=paso===1?'':'on';$('ic-ev').className=paso===1?'on':'';
+  const p=$('pant');
+  p.innerHTML=paso===1?pantallaEvento():pestana==='ventas'?pantallaVentas():pantallaReservas();
+  p.querySelectorAll('[data-pest]').forEach(b=>b.onclick=()=>{pestana=b.dataset.pest;paso=pestana==='ventas'?2:3;pintar()});
+  p.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>{paso=+b.dataset.ir;if(paso>1)pestana=paso===2?'ventas':'reservas';pintar()});
+  p.querySelectorAll('[data-filtro]').forEach(b=>b.onclick=()=>{filtro=b.dataset.filtro;pintar()});
+  const busca=id=>ventas.find(v=>v.id===+id);
+  p.querySelectorAll('[data-met]').forEach(s=>s.onchange=()=>{const v=busca(s.dataset.met),a=completa(v);v.met=s.value;cambio(v,a);pintar()});
+  p.querySelectorAll('[data-fac]').forEach(b=>b.onclick=()=>{const v=busca(b.dataset.fac),a=completa(v);v.fac=!v.fac;cambio(v,a);pintar()});
+  p.querySelectorAll('[data-tar]').forEach(b=>b.onclick=()=>{const v=busca(b.dataset.tar),a=completa(v);v.tar=!v.tar;cambio(v,a);pintar()});
+  p.querySelectorAll('[data-resp]').forEach(s=>s.onchange=()=>{busca(s.dataset.resp).resp=s.value;pintar()});
+  p.querySelectorAll('[data-mesa]').forEach(s=>s.onchange=()=>{busca(s.dataset.mesa).mesa=s.value;pintar()});
+  p.querySelectorAll('[data-asis]').forEach(c=>c.onchange=()=>{asistio[c.dataset.asis]=c.checked;pintar()});
+  p.querySelectorAll('[data-metodo]').forEach(b=>b.onclick=()=>{const m=b.dataset.metodo;ev.metodos=ev.metodos.includes(m)?ev.metodos.filter(x=>x!==m):[...ev.metodos,m];pintar()});
+  p.querySelectorAll('[data-ev]').forEach(i=>i.onchange=()=>{const k=i.dataset.ev;ev[k]=['nombre','hora'].includes(k)?i.value:+String(i.value).replace(/\D/g,'')||ev[k];pintar()});
+  const n=$('nueva');if(n)n.onclick=hojaVenta;
+}
+document.querySelectorAll('.paso').forEach(b=>b.onclick=()=>{paso=+b.dataset.paso;if(paso>1)pestana=paso===2?'ventas':'reservas';pintar()});
+pintar();
+</script>
+</body>
+</html>

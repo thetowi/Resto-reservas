@@ -54,7 +54,7 @@ function contextoPlano() {
 }
 const STORAGE_TEMA = "barrancas-theme";
 
-type Icono = "campana" | "reloj" | "reservas" | "web" | "mapa" | "reportes" | "imprimir" | "mesas" | "salones" | "fechas" | "restaurante" | "usuarios" | "chinche" | "llave" | "luna" | "sol" | "salir";
+type Icono = "campana" | "reloj" | "reservas" | "web" | "mapa" | "reportes" | "imprimir" | "mesas" | "salones" | "eventos" | "fechas" | "restaurante" | "usuarios" | "chinche" | "llave" | "luna" | "sol" | "salir";
 
 const TRAZOS: Record<Icono, React.ReactNode> = {
   reloj: (
@@ -107,6 +107,7 @@ const TRAZOS: Record<Icono, React.ReactNode> = {
       <path d="M3 10h18M10 10v10" />
     </>
   ),
+  eventos: <path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z" />,
   fechas: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -351,6 +352,7 @@ export default function BarraLateral() {
         [
           { icono: "mesas", texto: "Mesas", href: "/admin/mesas" },
           { icono: "salones", texto: "Salones", href: "/admin/salones" },
+          { icono: "eventos", texto: "Eventos", href: "/admin/eventos", titulo: "Eventos con menú especial y responsables de venta" },
           { icono: "reloj", texto: "Horarios", href: "/admin/horarios", titulo: "Horarios de cada turno y filas por horario" },
           { icono: "fechas", texto: "Fechas web", href: "/admin/fechas-web", titulo: "Días en que el link no toma reservas" },
           { icono: "restaurante", texto: "Restaurante", href: "/admin/restaurante", titulo: "Ubicación y Cómo llegar del link" },

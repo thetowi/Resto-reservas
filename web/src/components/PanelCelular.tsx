@@ -365,6 +365,7 @@ export default function PanelCelular(props: Props) {
             <div className="pc-tj-t">
               <b>{r.nombre?.trim() || r.habTel?.trim() || "Sin nombre"}</b>
               {r.origen === "web" && <span className="pc-tag">web</span>}
+              {r.venta && <span className="pc-tag pc-tag-evento">evento</span>}
               {r.sectorId && (
                 <span className="pc-tag" style={{ background: sectorDe(r.sectorId)?.color, color: "#fff" }}>
                   {sectorDe(r.sectorId)?.nombre ?? "sector"}
@@ -518,6 +519,13 @@ export default function PanelCelular(props: Props) {
       <div className="pc-cuerpo">
         <SolicitudesTurno fecha={fecha} turno={turno} salonId={salonId} />
         {resumen}
+        {data?.evento && (
+          <div className="pc-aviso pc-evento">
+            <span>
+              ★ <b>{data.evento.nombre}</b>: todas a las {data.evento.horaInicio}. Las ventas se cargan desde la compu o la tablet.
+            </span>
+          </div>
+        )}
         {vista === "res" && tarde > 0 && (
           <div className="pc-aviso">
             <IcReloj /> {tarde === 1 ? "1 reserva pasó" : `${tarde} reservas pasaron`} los {tolerancia} min de tolerancia
@@ -525,7 +533,7 @@ export default function PanelCelular(props: Props) {
         )}
         {vista === "res" ? tarjetas() : vistaMesas()}
       </div>
-      {vista === "res" && data && (
+      {vista === "res" && data && !data.evento && (
         <button type="button" className="pc-fab" onClick={() => setHoja({ tipo: "nueva" })} aria-label="Nueva reserva">
           <IcMas />
         </button>
@@ -643,14 +651,17 @@ function Detalle({
   const [habTel, setHabTel] = useState(r.habTel ?? "");
   const [com, setCom] = useState(r.comentarios ?? "");
   const numero = numeroWhatsApp(r.habTel);
+  // Venta de un evento: nombre, pax, hora y demás se editan en la pestaña Ventas.
+  const venta = !!r.venta;
   const guardar = (campo: "nombre" | "habTel" | "comentarios", valor: string, antes: string | null) => {
-    if (valor.trim() !== (antes ?? "").trim()) onPatch({ [campo]: valor.trim() });
+    if (!venta && valor.trim() !== (antes ?? "").trim()) onPatch({ [campo]: valor.trim() });
   };
   return (
     <>
       <div className="pc-h-t">
         <b>{r.nombre?.trim() || r.habTel?.trim() || "Reserva"}</b>
         {r.origen === "web" && <span className="pc-tag">web</span>}
+        {venta && <span className="pc-tag pc-tag-evento">evento</span>}
         <span className="pc-h-x">
           {r.hora ?? "Sin hora"} · {salon}
         </span>
@@ -659,11 +670,11 @@ function Detalle({
         <div className="pc-campo">
           <small>Pax</small>
           <div className="pc-cont">
-            <button type="button" onClick={() => onPatch({ pax: Math.max(1, (r.pax ?? 1) - 1) })} aria-label="Una persona menos">
+            <button type="button" disabled={venta} onClick={() => onPatch({ pax: Math.max(1, (r.pax ?? 1) - 1) })} aria-label="Una persona menos">
               −
             </button>
             <b>{r.pax ?? "—"}</b>
-            <button type="button" onClick={() => onPatch({ pax: Math.min(99, (r.pax ?? 0) + 1) })} aria-label="Una persona más">
+            <button type="button" disabled={venta} onClick={() => onPatch({ pax: Math.min(99, (r.pax ?? 0) + 1) })} aria-label="Una persona más">
               +
             </button>
           </div>
@@ -677,7 +688,7 @@ function Detalle({
       </div>
       <label className="pc-campo">
         <small>Hora</small>
-        <select className="pc-inp" value={r.hora ?? ""} onChange={(e) => onPatch({ hora: e.target.value })}>
+        <select className="pc-inp" disabled={venta} value={r.hora ?? ""} onChange={(e) => onPatch({ hora: e.target.value })}>
           {(r.hora && !horas.includes(r.hora) ? [r.hora, ...horas] : horas).map((h) => (
             <option key={h} value={h}>
               {h}
@@ -687,16 +698,17 @@ function Detalle({
       </label>
       <label className="pc-campo">
         <small>Apellido / nombre</small>
-        <input className="pc-inp" value={nombre} onChange={(e) => setNombre(e.target.value)} onBlur={() => guardar("nombre", nombre, r.nombre)} />
+        <input className="pc-inp" readOnly={venta} value={nombre} onChange={(e) => setNombre(e.target.value)} onBlur={() => guardar("nombre", nombre, r.nombre)} />
       </label>
       <label className="pc-campo">
         <small>Hab / Tel</small>
-        <input className="pc-inp" value={habTel} onChange={(e) => setHabTel(e.target.value)} onBlur={() => guardar("habTel", habTel, r.habTel)} inputMode="tel" />
+        <input className="pc-inp" readOnly={venta} value={habTel} onChange={(e) => setHabTel(e.target.value)} onBlur={() => guardar("habTel", habTel, r.habTel)} inputMode="tel" />
       </label>
       <label className="pc-campo">
         <small>Comentarios</small>
-        <input className="pc-inp" value={com} onChange={(e) => setCom(e.target.value)} onBlur={() => guardar("comentarios", com, r.comentarios)} placeholder="—" />
+        <input className="pc-inp" readOnly={venta} value={com} onChange={(e) => setCom(e.target.value)} onBlur={() => guardar("comentarios", com, r.comentarios)} placeholder="—" />
       </label>
+      {venta && <p className="pc-nota-evento">Venta del evento: sus datos se cambian desde la pestaña Ventas.</p>}
       <div className="pc-tog">
         <button type="button" className={r.asistio ? "on" : ""} onClick={() => onPatch({ asistio: !r.asistio })}>
           ✓ Asistió
@@ -714,9 +726,11 @@ function Detalle({
             WhatsApp
           </a>
         )}
-        <button type="button" className="del" onClick={onBorrar}>
-          Borrar
-        </button>
+        {!venta && (
+          <button type="button" className="del" onClick={onBorrar}>
+            Borrar
+          </button>
+        )}
         <button type="button" className="pri" onClick={onListo}>
           Listo
         </button>

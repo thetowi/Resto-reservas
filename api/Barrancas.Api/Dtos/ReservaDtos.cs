@@ -38,7 +38,10 @@ public record ReservaDto(
     string? RecibidaPor = null,
     // Reserva de un grupo que ocupa un sector completo (ver
     // Models/SectorTurno.cs): el sector. Null en las comunes.
-    int? SectorId = null
+    int? SectorId = null,
+    // Fila de una venta de un evento (ver Models/VentaEvento.cs): el
+    // desglose de comensales y lo que le falta. Null en las demás.
+    VentaEnReservaDto? Venta = null
 );
 
 // después
@@ -57,7 +60,9 @@ public record TurnoDataDto(
     List<MesaDto> Mesas,
     // Sectores del salón y su estado en este turno (vacío si el salón no
     // tiene sectores). Ver Models/SectorTurno.cs.
-    List<SectorTurnoDto>? Sectores = null
+    List<SectorTurnoDto>? Sectores = null,
+    // Si ese turno es un evento con menú especial (ver Models/Evento.cs).
+    EventoTurnoDto? Evento = null
 );
 
 // Merienda viene null para los salones que no la ofrecen (ver

@@ -76,6 +76,17 @@
      pedida), los distingue de un vistazo en los dos temas. */
   --color-referencia: #9c7a3c;
   --color-referencia-suave: #f3ecd8;
+  /* Eventos con menú especial (pestaña Ventas, franja del evento): dorado.
+     --color-asistio-oscuro: el teal para texto sobre fondos claros. */
+  --color-evento: #9c7a3c;
+  --color-evento-suave: #f6efdc;
+  --color-evento-tinta: #6e531f;
+  --color-asistio-oscuro: #1d7a69;
+  /* Comensales de un evento: menú infantil y menores sin cargo. */
+  --color-infantil: #2f5f8f;
+  --color-infantil-suave: #e7f0fb;
+  --color-sincargo: #6a43a0;
+  --color-sincargo-suave: #f1e9fb;
 }
 
 @theme inline {
@@ -102,6 +113,14 @@
   --color-fila-asistio: var(--color-fila-asistio);
   --color-referencia: var(--color-referencia);
   --color-referencia-suave: var(--color-referencia-suave);
+  --color-evento: var(--color-evento);
+  --color-evento-suave: var(--color-evento-suave);
+  --color-evento-tinta: var(--color-evento-tinta);
+  --color-asistio-oscuro: var(--color-asistio-oscuro);
+  --color-infantil: var(--color-infantil);
+  --color-infantil-suave: var(--color-infantil-suave);
+  --color-sincargo: var(--color-sincargo);
+  --color-sincargo-suave: var(--color-sincargo-suave);
 }
 
 /* Anillo pulsante + resplandor para marcar una mesa "pedida" sin taparle el
@@ -448,6 +467,14 @@ select option {
   --color-libre: #1a1a1c;
   --color-ocupada-suave: #260f12;
   --color-asistio-suave: #102f29;
+  --color-asistio-oscuro: #5fd3bd;
+  --color-infantil: #9cc3ec;
+  --color-infantil-suave: #15253a;
+  --color-sincargo: #c4a8ee;
+  --color-sincargo-suave: #231a33;
+  --color-evento: #b08d4a;
+  --color-evento-suave: #241d10;
+  --color-evento-tinta: #e2c48a;
   --color-walkin-suave: #221a33;
   --color-aviso: #e0a942;
   --color-aviso-suave: #2a2210;
@@ -1536,3 +1563,8 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .ld-cerrar:hover { background: var(--color-ocupada-suave); }
 .ld-cerrar:disabled { opacity: 0.5; }
 :root[data-theme="dark"] .ld-cerrar:hover { background: #3a1418; }
+
+/* Eventos con menú especial en el panel del celular. */
+.pc-tag.pc-tag-evento { background: var(--color-evento-suave); color: var(--color-evento-tinta); }
+.pc-aviso.pc-evento { background: var(--color-evento-suave); color: var(--color-evento-tinta); }
+.pc-nota-evento { font-size: 12px; color: var(--color-evento-tinta); background: var(--color-evento-suave); border-radius: 10px; padding: 8px 10px; }

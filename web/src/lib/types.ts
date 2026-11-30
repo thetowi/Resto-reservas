@@ -154,7 +154,7 @@ export interface Reserva {
   // De dónde vino (la cargó el staff, el bot de WhatsApp o el cliente desde
   // el link /reservar) y si una de esas dos últimas quedó a confirmar por el
   // equipo. Opcionales para no romper filas armadas en el cliente.
-  origen?: "staff" | "bot" | "web";
+  origen?: "staff" | "bot" | "web" | "evento";
   estado?: "confirmada" | "pendienteBot";
   // Orden de llegada (ver lib/llegada.ts): cuándo entró la reserva (ISO,
   // UTC) y quién la cargó (usuario del panel; null en las del link y del
@@ -163,6 +163,90 @@ export interface Reserva {
   recibidaPor?: string | null;
   // Grupo que ocupa un sector completo: el sector (ver SectorTurno).
   sectorId?: number | null;
+  // Fila de una venta de un evento (ver VentaEvento): el desglose y lo que
+  // le falta. Sus datos se editan en la pestaña Ventas.
+  venta?: VentaEnReserva | null;
+}
+
+export interface VentaEnReserva {
+  ventaId: number;
+  adultos: number;
+  menores: number;
+  sinCargo: number;
+  saldo: number;
+  facturaEnviada: boolean;
+  tarjetaEntregada: boolean;
+  vendedor: string | null;
+}
+
+// ---- Eventos con menú especial (Configuración → Eventos, pestaña Ventas)
+
+export interface Vendedor {
+  id: number;
+  nombre: string;
+  color: string;
+  activo: boolean;
+  orden: number;
+}
+
+export interface Evento {
+  id: number;
+  nombre: string;
+  fecha: string;
+  turno: Turno;
+  salonId: number;
+  horaInicio: string;
+  cupo: number | null;
+  precioAdulto: number;
+  precioMenor: number;
+  edadMenuInfantil: number;
+  edadSinCargo: number;
+  metodosPago: string[];
+  mensajeCliente: string | null;
+  // Ventas cargadas y comensales ya pagados (seña o total).
+  ventas: number;
+  vendidos: number;
+}
+
+// Lo que el panel necesita del evento del turno (TurnoData.evento).
+export interface EventoTurno {
+  id: number;
+  nombre: string;
+  horaInicio: string;
+  cupo: number | null;
+  precioAdulto: number;
+  precioMenor: number;
+  edadMenuInfantil: number;
+  edadSinCargo: number;
+}
+
+export interface VentaEvento {
+  id: number;
+  eventoId: number;
+  nombre: string;
+  telefono: string | null;
+  adultos: number;
+  menores: number;
+  sinCargo: number;
+  total: number;
+  metodoPago: string | null;
+  pagado: number;
+  saldo: number;
+  facturaEnviada: boolean;
+  tarjetaEntregada: boolean;
+  vendedorId: number | null;
+  vendedor: string | null;
+  comentarios: string | null;
+  // La fila de la planilla, cuando ya está pagada (seña o total).
+  reservaId: number | null;
+  creadaEn: string;
+  creadaPor: string | null;
+}
+
+export interface VentasEvento {
+  evento: Evento;
+  ventas: VentaEvento[];
+  vendedores: Vendedor[];
 }
 
 // Una entrada en la lista de espera (gente sin reserva, esperando mesa).
@@ -215,6 +299,8 @@ export interface TurnoData {
   mesas: Mesa[];
   // Sectores del salón y su estado en este turno (vacío si no tiene).
   sectores?: SectorTurno[];
+  // Si el turno es un evento con menú especial (ver Evento).
+  evento?: EventoTurno | null;
 }
 
 // Elemento de referencia del plano visual (no es una mesa): un cartel de

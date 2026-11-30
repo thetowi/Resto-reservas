@@ -358,6 +358,12 @@ public class ReservaOnlineService
         var bloqueadas = await _db.FechasBloqueadasBot
             .Where(f => f.Fecha >= hoy && f.Fecha <= hasta)
             .ToDictionaryAsync(f => f.Fecha);
+        // Eventos con menú especial: ese turno de ese salón se reserva por
+        // WhatsApp (ver Models/Evento.cs).
+        var eventos = await _db.Eventos
+            .AsNoTracking()
+            .Where(e => e.Fecha >= hoy && e.Fecha <= hasta)
+            .ToListAsync();
 
         var resultado = new List<PublicoDiaDto>();
         for (var fecha = hoy; fecha <= hasta; fecha = fecha.AddDays(1))
@@ -375,12 +381,25 @@ public class ReservaOnlineService
             var total = 0;
             var enServicio = false;
             var abiertos = 0;
+            var porWhatsApp = 0;
+            Evento? eventoDelDia = null;
             foreach (var salon in salones.Where(s => Admite(s, fecha, pax, hoy)))
             {
                 foreach (var turno in TurnosDe(salon))
                 {
                     // Turno cerrado para la web (el resto del dia sigue abierto).
-                    if (cierre is not null && cierre.Cierra(turno)) continue;
+                    if (cierre is not null && cierre.Cierra(turno))
+                    {
+                        porWhatsApp++;
+                        continue;
+                    }
+                    var evento = eventos.FirstOrDefault(e => e.Fecha == fecha && e.Turno == turno && e.SalonId == salon.Id);
+                    if (evento is not null)
+                    {
+                        eventoDelDia ??= evento;
+                        porWhatsApp++;
+                        continue;
+                    }
                     // Ese día el salón no abre ese turno (o lo cerró el equipo).
                     if (await _diaService.TurnoCerradoAsync(fecha, turno, salon.Id)) continue;
                     abiertos++;
@@ -395,6 +414,16 @@ public class ReservaOnlineService
                     disponibles += ev.Horarios.Count(h => h.Estado == Disponible);
                     pocas += ev.Horarios.Count(h => h.Estado == Pocas);
                 }
+            }
+
+            if (abiertos == 0 && porWhatsApp > 0)
+            {
+                // Solo queda lo que se reserva por WhatsApp (una fecha
+                // especial o un evento): el cliente ve el mensaje y el botón.
+                resultado.Add(eventoDelDia is not null && cierre is null
+                    ? new PublicoDiaDto(fecha, "bloqueado", eventoDelDia.Nombre, MensajeDe(eventoDelDia))
+                    : new PublicoDiaDto(fecha, "bloqueado", cierre?.Motivo, cierre?.MensajeCliente));
+                continue;
             }
 
             string estado;
@@ -418,6 +447,7 @@ public class ReservaOnlineService
         var fueraDeRango = fecha < hoy || fecha > hoy.AddDays(DiasAdelanteDe(salones));
         var cierre = await _db.FechasBloqueadasBot.FirstOrDefaultAsync(f => f.Fecha == fecha);
         var bloqueada = fueraDeRango || cierre is { Turno: null };
+        var eventos = await _db.Eventos.AsNoTracking().Where(e => e.Fecha == fecha).ToListAsync();
 
         var lista = new List<PublicoSalonDisponibilidadDto>();
         foreach (var salon in salones)
@@ -443,6 +473,14 @@ public class ReservaOnlineService
                         PorWhatsApp: !fueraDeRango && cierre is not null));
                     continue;
                 }
+                if (eventos.Any(e => e.Turno == turno && e.SalonId == salon.Id))
+                {
+                    // Evento con menú especial: se reserva por WhatsApp.
+                    turnos.Add(new PublicoTurnoDto(Nombre(turno), true,
+                        (await HorariosDeAsync(salon.Id, turno)).Select(h => new PublicoHorarioDto(h, SinLugar)).ToList(),
+                        PorWhatsApp: true));
+                    continue;
+                }
                 if (await EnServicioAsync(fecha, turno, salon.Id))
                 {
                     // Hoy, con el turno ya empezado: el link muestra "Estamos
@@ -459,8 +497,16 @@ public class ReservaOnlineService
             lista.Add(new PublicoSalonDisponibilidadDto(salon.Id, hayLugar, turnos));
         }
 
-        return new PublicoDisponibilidadDto(fecha, bloqueada, lista, cierre?.Motivo, cierre?.MensajeCliente);
+        // El aviso de WhatsApp: el de la fecha especial o, si no hay, el del evento.
+        var eventoDelDia = eventos.FirstOrDefault(e => salones.Any(s => s.Id == e.SalonId));
+        return cierre is null && eventoDelDia is not null
+            ? new PublicoDisponibilidadDto(fecha, bloqueada, lista, eventoDelDia.Nombre, MensajeDe(eventoDelDia))
+            : new PublicoDisponibilidadDto(fecha, bloqueada, lista, cierre?.Motivo, cierre?.MensajeCliente);
     }
+
+    // Lo que ve el cliente en el link un día con evento.
+    private static string MensajeDe(Evento e) =>
+        e.MensajeCliente ?? $"Ese día tenemos {e.Nombre} con menú especial. Escribinos por WhatsApp para reservar.";
 
     // ---------------------------------------------------------------- crear
 
@@ -537,6 +583,11 @@ public class ReservaOnlineService
         if (cierre is not null && cierre.Cierra(turno))
         {
             throw new ReservaOnlineException(cierre.MensajeCliente ?? "Ese día no tomamos reservas online. Escribinos por WhatsApp y lo vemos.");
+        }
+        var evento = await EventosService.DelTurnoAsync(_db, req.Fecha, turno, salon.Id);
+        if (evento is not null)
+        {
+            throw new ReservaOnlineException(MensajeDe(evento));
         }
 
         if (await EnServicioAsync(req.Fecha, turno, salon.Id))

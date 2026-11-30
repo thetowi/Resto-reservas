@@ -6,6 +6,7 @@ import type {
   DatosRestaurante,
   Dia,
   ElementoPlano,
+  Evento,
   FechaCerradaWeb,
   FranjaHoraria,
   HorariosSalon,
@@ -22,6 +23,8 @@ import type {
   Turno,
   TurnoData,
   UsuarioCuenta,
+  Vendedor,
+  VentasEvento,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5238";
@@ -692,4 +695,71 @@ export interface SectorEstado {
 // Estado de los sectores en un turno (modal «Sectores» del panel).
 export function setSectoresTurno(fecha: string, turno: Turno, salonId: number, sectores: SectorEstado[]) {
   return request<TurnoData>("/api/sectores/turno", { method: "POST", body: JSON.stringify({ fecha, turno, salonId, sectores }) });
+}
+
+// ---- Eventos con menú especial y sus ventas ----
+
+export type GuardarEvento = Omit<Evento, "id" | "ventas" | "vendidos">;
+
+export function getEventos(desde?: string) {
+  return request<Evento[]>(`/api/eventos${desde ? `?desde=${desde}` : ""}`);
+}
+
+export function crearEvento(datos: GuardarEvento) {
+  return request<Evento>("/api/eventos", { method: "POST", body: JSON.stringify(datos) });
+}
+
+export function guardarEvento(id: number, datos: GuardarEvento) {
+  return request<Evento>(`/api/eventos/${id}`, { method: "PUT", body: JSON.stringify(datos) });
+}
+
+export function borrarEvento(id: number) {
+  return request<void>(`/api/eventos/${id}`, { method: "DELETE" });
+}
+
+export function getVentasEvento(eventoId: number) {
+  return request<VentasEvento>(`/api/eventos/${eventoId}/ventas`);
+}
+
+// Al editar, lo que no viene no se toca. vendedorId 0 = sin responsable.
+export type CambiosVenta = Partial<{
+  nombre: string;
+  telefono: string;
+  adultos: number;
+  menores: number;
+  sinCargo: number;
+  metodoPago: string;
+  pagado: number;
+  facturaEnviada: boolean;
+  tarjetaEntregada: boolean;
+  vendedorId: number;
+  comentarios: string;
+}>;
+
+export function crearVenta(eventoId: number, venta: CambiosVenta) {
+  return request<VentasEvento>(`/api/eventos/${eventoId}/ventas`, { method: "POST", body: JSON.stringify(venta) });
+}
+
+export function patchVenta(ventaId: number, cambios: CambiosVenta) {
+  return request<VentasEvento>(`/api/eventos/ventas/${ventaId}`, { method: "PATCH", body: JSON.stringify(cambios) });
+}
+
+export function borrarVenta(ventaId: number) {
+  return request<VentasEvento>(`/api/eventos/ventas/${ventaId}`, { method: "DELETE" });
+}
+
+export function getVendedores() {
+  return request<Vendedor[]>("/api/vendedores");
+}
+
+export function crearVendedor(nombre: string, color?: string) {
+  return request<Vendedor[]>("/api/vendedores", { method: "POST", body: JSON.stringify({ nombre, color: color ?? null }) });
+}
+
+export function patchVendedor(id: number, cambios: Partial<Pick<Vendedor, "nombre" | "color" | "activo" | "orden">>) {
+  return request<Vendedor[]>(`/api/vendedores/${id}`, { method: "PATCH", body: JSON.stringify(cambios) });
+}
+
+export function borrarVendedor(id: number) {
+  return request<Vendedor[]>(`/api/vendedores/${id}`, { method: "DELETE" });
 }

@@ -89,6 +89,12 @@ public static class HorariosTurnoService
                 .Include(r => r.ReservaMesas)
                 .Where(r => r.SalonId == salonId && r.Turno == turno && r.Fecha >= desde)
                 .ToListAsync();
+            // Los días con evento tienen su propia planilla (ver EventosService).
+            var conEvento = (await db.Eventos
+                .Where(e => e.SalonId == salonId && e.Turno == turno && e.Fecha >= desde)
+                .Select(e => e.Fecha)
+                .ToListAsync()).ToHashSet();
+            filas = filas.Where(r => !conEvento.Contains(r.Fecha)).ToList();
 
             var cambiados = new List<DateOnly>();
             foreach (var dia in filas.GroupBy(r => r.Fecha))

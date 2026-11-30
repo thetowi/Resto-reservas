@@ -12,6 +12,8 @@ import { useConfirm } from "./ConfirmProvider";
 import { BotonCierreWeb, FranjaCierreWeb } from "./CierreWeb";
 import { numerosDeLlegada } from "@/lib/llegada";
 import SectoresTurnoModal from "./SectoresTurno";
+import { CabeceraEvento, PanelVentas, SinPagarEnReservas, useVentasEvento, type PestanaEvento } from "./VentasEvento";
+import { todayISO } from "@/lib/date";
 
 interface Props {
   titulo: string;
@@ -45,6 +47,16 @@ export default function ShiftSection({
 }: Props) {
   const { confirmar, preguntar } = useConfirm();
   const { reservas, totalPax, totalAsistio, mesasOcupadas } = data;
+
+  // Evento con menú especial (ver components/VentasEvento.tsx): pestañas
+  // Reservas / Ventas. Arranca en Ventas antes del día y en Reservas el día
+  // del evento; se acuerda de la elegida mientras se mira ese evento.
+  const evento = data.evento ?? null;
+  const ventasEvento = useVentasEvento(evento, fecha, turno, salonId);
+  const [pestanaElegida, setPestanaElegida] = useState<{ eventoId: number; pestana: PestanaEvento } | null>(null);
+  const pestana: PestanaEvento =
+    evento && pestanaElegida?.eventoId === evento.id ? pestanaElegida.pestana : fecha > todayISO() ? "ventas" : "reservas";
+  const elegirPestana = (p: PestanaEvento) => evento && setPestanaElegida({ eventoId: evento.id, pestana: p });
   const [enviandoCierre, setEnviandoCierre] = useState(false);
 
   // "Reducir salón" (ver ReduccionesController del lado del backend): sacar
@@ -196,16 +208,36 @@ export default function ShiftSection({
     );
   }
 
+  if (evento && pestana === "ventas") {
+    return (
+      <section>
+        <div className="rounded-2xl border border-borde bg-superficie p-4.5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2 border-l-4 border-evento pl-2.5">
+            <h2 className="text-base tracking-wide uppercase">{titulo}</h2>
+          </div>
+          <CabeceraEvento
+            evento={evento}
+            pestana={pestana}
+            onPestana={elegirPestana}
+            reservas={reservas.length}
+            ventas={ventasEvento.datos?.ventas.length ?? null}
+          />
+          <PanelVentas datos={ventasEvento.datos} onDatos={ventasEvento.setDatos} error={ventasEvento.error} />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_260px]">
         <div className="rounded-2xl border border-borde bg-superficie p-4.5 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-2 border-l-4 border-arena pl-2.5">
+          <div className={`mb-3 flex items-center justify-between gap-2 border-l-4 pl-2.5 ${evento ? "border-evento" : "border-arena"}`}>
             <h2 className="text-base tracking-wide uppercase">{titulo}</h2>
             <div className="flex flex-wrap items-center justify-end gap-2">
               {admin && (
                 <>
-                  <BotonCierreWeb fecha={fecha} turno={turno} tituloTurno={titulo} cierre={cierreWeb} onCambio={onCierreWebCambio} />
+                  {!evento && <BotonCierreWeb fecha={fecha} turno={turno} tituloTurno={titulo} cierre={cierreWeb} onCambio={onCierreWebCambio} />}
                   {sectores.length > 0 ? (
                     <button
                       onClick={() => setViendoSectores(true)}
@@ -235,7 +267,26 @@ export default function ShiftSection({
             </div>
           </div>
 
-          <FranjaCierreWeb turno={turno} cierre={cierreWeb} admin={admin} onCambio={onCierreWebCambio} />
+          {evento ? (
+            <>
+              <CabeceraEvento
+                evento={evento}
+                pestana={pestana}
+                onPestana={elegirPestana}
+                reservas={reservas.length}
+                ventas={ventasEvento.datos?.ventas.length ?? null}
+              />
+              {ventasEvento.datos && <SinPagarEnReservas ventas={ventasEvento.datos.ventas} onIr={() => elegirPestana("ventas")} />}
+              {reservas.length === 0 && (
+                <div className="mb-3 rounded-lg bg-evento-suave px-3 py-6 text-center text-sm text-evento-tinta">
+                  Todavía no hay ventas pagadas. La planilla se arma sola: cada venta con seña o pago total aparece acá, a las{" "}
+                  {evento.horaInicio}.
+                </div>
+              )}
+            </>
+          ) : (
+            <FranjaCierreWeb turno={turno} cierre={cierreWeb} admin={admin} onCambio={onCierreWebCambio} />
+          )}
 
           {sectoresNoAbiertos.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg bg-arena-suave px-3 py-2 text-xs text-tinta-suave">
@@ -333,12 +384,16 @@ export default function ShiftSection({
             {capasArrastre}
           </div>
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-borde pt-2.5">
-            <button
-              onClick={() => crearReserva(fecha, turno, salonId).catch(() => {})}
-              className="rounded-lg border border-dashed border-arena px-3.5 py-1.5 text-sm hover:bg-arena-suave"
-            >
-              + Agregar reserva
-            </button>
+            {evento ? (
+              <ResumenCocina reservas={reservas} evento={evento} />
+            ) : (
+              <button
+                onClick={() => crearReserva(fecha, turno, salonId).catch(() => {})}
+                className="rounded-lg border border-dashed border-arena px-3.5 py-1.5 text-sm hover:bg-arena-suave"
+              >
+                + Agregar reserva
+              </button>
+            )}
             <div className="flex gap-4.5 text-sm text-tinta-suave">
               <span>
                 Total pax: <strong className="text-tinta">{totalPax}</strong>
@@ -457,5 +512,32 @@ export default function ShiftSection({
         </>
       )}
     </section>
+  );
+}
+
+// En la planilla de un evento: los menús para la cocina.
+function ResumenCocina({ reservas, evento }: { reservas: TurnoData["reservas"]; evento: NonNullable<TurnoData["evento"]> }) {
+  const conVenta = reservas.filter((r) => r.venta);
+  const adultos = conVenta.reduce((t, r) => t + (r.venta?.adultos ?? 0), 0);
+  const menores = conVenta.reduce((t, r) => t + (r.venta?.menores ?? 0), 0);
+  const sinCargo = conVenta.reduce((t, r) => t + (r.venta?.sinCargo ?? 0), 0);
+  const sinMesa = reservas.filter((r) => r.mesaIds.length === 0).length;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-tinta-suave">
+      <span>
+        Menús adulto: <strong className="text-tinta">{adultos}</strong>
+      </span>
+      <span>
+        Infantiles: <strong className="text-tinta">{menores}</strong>
+      </span>
+      <span>
+        Menores de {evento.edadSinCargo}: <strong className="text-tinta">{sinCargo}</strong>
+      </span>
+      {sinMesa > 0 && (
+        <span className="rounded-full bg-aviso-suave px-2 py-0.5 text-xs font-bold text-aviso">
+          {sinMesa === 1 ? "1 sin mesa" : `${sinMesa} sin mesa`}
+        </span>
+      )}
+    </div>
   );
 }

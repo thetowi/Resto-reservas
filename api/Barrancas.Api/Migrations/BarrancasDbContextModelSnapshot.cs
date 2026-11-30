@@ -321,6 +321,71 @@ namespace Barrancas.Api.Migrations
                     b.ToTable("Esperas");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.Evento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreadoPor")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("Cupo")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EdadMenuInfantil")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EdadSinCargo")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<string>("HoraInicio")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MensajeCliente")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MetodosPago")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("PrecioAdulto")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<decimal>("PrecioMenor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<int>("SalonId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Turno")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SalonId");
+
+                    b.HasIndex("Fecha", "Turno", "SalonId")
+                        .IsUnique();
+
+                    b.ToTable("Eventos");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.FechaBloqueadaBot", b =>
                 {
                     b.Property<int>("Id")
@@ -957,6 +1022,105 @@ namespace Barrancas.Api.Migrations
                     b.ToTable("Usuarios");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.Vendedor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Vendedores");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.VentaEvento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Adultos")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Comentarios")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreadaEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreadaPor")
+                        .HasColumnType("text");
+
+                    b.Property<int>("EventoId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("FacturaEnviada")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Menores")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MetodoPago")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Pagado")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<int?>("ReservaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SinCargo")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("TarjetaEntregada")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Telefono")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("VendedorId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId");
+
+                    b.HasIndex("ReservaId");
+
+                    b.HasIndex("VendedorId");
+
+                    b.ToTable("VentasEvento");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.WalkIn", b =>
                 {
                     b.Property<int>("Id")
@@ -1058,6 +1222,17 @@ namespace Barrancas.Api.Migrations
                 });
 
             modelBuilder.Entity("Barrancas.Api.Models.Espera", b =>
+                {
+                    b.HasOne("Barrancas.Api.Models.Salon", "Salon")
+                        .WithMany()
+                        .HasForeignKey("SalonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Salon");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.Evento", b =>
                 {
                     b.HasOne("Barrancas.Api.Models.Salon", "Salon")
                         .WithMany()
@@ -1234,6 +1409,24 @@ namespace Barrancas.Api.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.VentaEvento", b =>
+                {
+                    b.HasOne("Barrancas.Api.Models.Evento", "Evento")
+                        .WithMany("Ventas")
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Barrancas.Api.Models.Vendedor", "Vendedor")
+                        .WithMany()
+                        .HasForeignKey("VendedorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Evento");
+
+                    b.Navigation("Vendedor");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.WalkIn", b =>
                 {
                     b.HasOne("Barrancas.Api.Models.Mesa", "Mesa")
@@ -1251,6 +1444,11 @@ namespace Barrancas.Api.Migrations
                     b.Navigation("Mesa");
 
                     b.Navigation("Salon");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.Evento", b =>
+                {
+                    b.Navigation("Ventas");
                 });
 
             modelBuilder.Entity("Barrancas.Api.Models.Mesa", b =>

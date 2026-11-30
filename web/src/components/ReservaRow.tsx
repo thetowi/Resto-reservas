@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { patchReserva, borrarReserva } from "@/lib/api";
 import type { Mesa, Reserva, SectorTurno } from "@/lib/types";
 import { TOLERANCIA_MINUTOS, excedioTolerancia } from "@/lib/tolerancia";
+import { plata } from "@/lib/plata";
 import { useConfirm } from "./ConfirmProvider";
 import BorrarReserva, { filaConDatos } from "./BorrarReserva";
 import { AsaArrastre, type Arrastre } from "./ArrastreReservas";
@@ -160,6 +161,11 @@ export default function ReservaRow({
 
   const enTolerancia = excedioTolerancia(local, ahora, tolerancia);
 
+  // Fila de una venta de un evento: sus datos se editan en la pestaña Ventas
+  // (acá solo mesa y tildes), y no se arrastra ni se borra desde acá.
+  const venta = reserva.venta ?? null;
+  const soloLectura = venta ? { readOnly: true, title: "Se edita en la pestaña Ventas", tabIndex: -1 } : {};
+
   useEffect(() => {
     setLocal((prev) => {
       const next: Reserva = { ...reserva };
@@ -238,13 +244,14 @@ export default function ReservaRow({
       }
     >
       <td className="w-5 pr-0">
-        <AsaArrastre reserva={reserva} arrastre={arrastre} />
+        <AsaArrastre reserva={reserva} arrastre={venta ? undefined : arrastre} />
       </td>
       <td className="w-16">
         <div className="relative">
           <input
             className="celda"
             value={local.hora ?? ""}
+            {...soloLectura}
             onFocus={() => (focusedField.current = "hora")}
             onChange={(e) => commit("hora", e.target.value)}
             onBlur={() => onBlurTexto("hora")}
@@ -295,6 +302,7 @@ export default function ReservaRow({
           min={0}
           placeholder="Ej: 4"
           value={local.pax ?? ""}
+          {...soloLectura}
           onFocus={() => (focusedField.current = "pax")}
           onChange={(e) => commit("pax", e.target.value === "" ? null : Number(e.target.value))}
           onKeyDown={alPresionarTecla}
@@ -310,13 +318,14 @@ export default function ReservaRow({
           <input
             className="celda"
             value={local.nombre ?? ""}
+            {...soloLectura}
             onFocus={() => (focusedField.current = "nombre")}
             onChange={(e) => commit("nombre", e.target.value)}
             onBlur={() => onBlurTexto("nombre")}
             onKeyDown={alPresionarTecla}
             placeholder="Apellido / Nombre"
           />
-          <EtiquetaOrigen origen={reserva.origen} estado={reserva.estado} />
+          {venta ? <EtiquetaVenta venta={venta} /> : <EtiquetaOrigen origen={reserva.origen} estado={reserva.estado} />}
           {sectorDelGrupo && (
             <span
               className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap text-white shadow-sm"
@@ -332,6 +341,7 @@ export default function ReservaRow({
         <input
           className="celda"
           value={local.habTel ?? ""}
+          {...soloLectura}
           onFocus={() => (focusedField.current = "habTel")}
           onChange={(e) => commit("habTel", e.target.value)}
           onBlur={() => onBlurTexto("habTel")}
@@ -343,6 +353,7 @@ export default function ReservaRow({
         <input
           className="celda"
           value={local.comentarios ?? ""}
+          {...soloLectura}
           onFocus={() => (focusedField.current = "comentarios")}
           onChange={(e) => commit("comentarios", e.target.value)}
           onBlur={() => onBlurTexto("comentarios")}
@@ -383,7 +394,8 @@ export default function ReservaRow({
       <td className="w-14 text-right whitespace-nowrap">
         {/* Tachito: borra la reserva y deja la fila (con su horario) para
             cargar otra. La × de al lado quita la fila entera. */}
-        <BorrarReserva reserva={reserva} />
+        {!venta && <BorrarReserva reserva={reserva} />}
+        {!venta && (
         <button
           title="Quitar fila"
           className="ml-1 text-tinta-suave opacity-40 hover:text-ocupada hover:opacity-100"
@@ -394,6 +406,7 @@ export default function ReservaRow({
         >
           ×
         </button>
+        )}
       </td>
     </tr>
   );
@@ -611,6 +624,39 @@ function MesaSelector({
 // Marca las reservas que entraron solas: por el link público (/reservar) o
 // por el bot de WhatsApp. Las que quedaron "a confirmar" (grupos grandes,
 // otros salones, sin mesa libre) se resaltan para que el equipo las llame.
+// En la fila de una venta del evento: qué le falta (saldo, factura,
+// tarjeta) o, si está todo, «Evento ✓».
+function EtiquetaVenta({ venta }: { venta: NonNullable<Reserva["venta"]> }) {
+  const falta = [
+    venta.saldo > 0 ? `saldo ${plata(venta.saldo)}` : null,
+    !venta.facturaEnviada ? "factura" : null,
+    !venta.tarjetaEntregada ? "tarjeta" : null,
+  ].filter(Boolean) as string[];
+  const desglose = [
+    `${venta.adultos} ${venta.adultos === 1 ? "adulto" : "adultos"}`,
+    venta.menores ? `${venta.menores} menú infantil` : null,
+    venta.sinCargo ? `${venta.sinCargo} sin cargo` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const titulo = `Venta del evento${venta.vendedor ? ` (${venta.vendedor})` : ""}: ${desglose}.`;
+  if (falta.length === 0) {
+    return (
+      <span className="shrink-0 rounded-full bg-evento-suave px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-evento-tinta" title={titulo}>
+        Evento ✓
+      </span>
+    );
+  }
+  return (
+    <span
+      className="shrink-0 rounded-full bg-aviso-suave px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-aviso"
+      title={`${titulo} Falta: ${falta.join(", ")}.`}
+    >
+      {falta.length === 1 ? `Falta ${falta[0].startsWith("saldo") ? "saldo" : falta[0]}` : `Faltan ${falta.length}`}
+    </span>
+  );
+}
+
 function EtiquetaOrigen({ origen, estado }: { origen?: Reserva["origen"]; estado?: Reserva["estado"] }) {
   if (!origen || origen === "staff") return null;
   const canal = origen === "web" ? "Web" : "WhatsApp";

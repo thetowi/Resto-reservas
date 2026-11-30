@@ -57,6 +57,7 @@ builder.Services.AddHttpClient<AnthropicClient>();
 builder.Services.AddScoped<ReservaOnlineService>();
 builder.Services.AddScoped<ReservaWebService>();
 builder.Services.AddScoped<SectoresService>();
+builder.Services.AddScoped<EventosService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddRateLimiter(options =>
 {

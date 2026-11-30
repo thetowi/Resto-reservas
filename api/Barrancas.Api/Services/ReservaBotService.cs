@@ -83,6 +83,10 @@ public class ReservaBotService
         {
             return new(false, "Ese turno está cerrado ese día.", new());
         }
+        if (await EventosService.HayEventoAsync(_db, fecha, turno, salon.Id))
+        {
+            return new(false, "Ese turno es un evento con menú especial: se reserva hablando con el restaurante.", new());
+        }
 
         var data = await _diaService.GetTurnoAsync(fecha, turno, salon.Id);
         var ocupadas = data.MesasOcupadas.Concat(data.MesasWalkIn).ToHashSet();
@@ -140,6 +144,10 @@ public class ReservaBotService
         if (await _diaService.TurnoCerradoAsync(fecha, turno, salon.Id))
         {
             return new("rechazada", null, null, null, "Ese turno está cerrado ese día.");
+        }
+        if (await EventosService.HayEventoAsync(_db, fecha, turno, salon.Id))
+        {
+            return new("rechazada", null, null, null, "Ese turno es un evento con menú especial: se reserva hablando con el restaurante.");
         }
 
         var data = await _diaService.GetTurnoAsync(fecha, turno, salon.Id);

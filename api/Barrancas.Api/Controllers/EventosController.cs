@@ -1,0 +1,179 @@
+using Barrancas.Api.Data;
+using Barrancas.Api.Dtos;
+using Barrancas.Api.Models;
+using Barrancas.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Barrancas.Api.Controllers;
+
+/// <summary>
+/// Eventos con menú especial (ver Models/Evento.cs) y sus ventas. Armar,
+/// editar y borrar eventos es solo para Admin; vender (la pestaña Ventas del
+/// panel) lo puede hacer cualquiera del equipo.
+/// </summary>
+[ApiController]
+[Authorize]
+[Route("api/eventos")]
+public class EventosController : ControllerBase
+{
+    private readonly BarrancasDbContext _db;
+    private readonly EventosService _eventos;
+
+    public EventosController(BarrancasDbContext db, EventosService eventos)
+    {
+        _db = db;
+        _eventos = eventos;
+    }
+
+    private ActionResult Error(EventosService.ErrorEventos e) =>
+        e.Choque ? Conflict(new { error = e.Message }) : BadRequest(new { error = e.Message });
+
+    // desde: por defecto, los de hoy en adelante y los del último mes.
+    [HttpGet]
+    public async Task<ActionResult<List<EventoDto>>> Listar([FromQuery] DateOnly? desde)
+    {
+        var limite = desde ?? ReservaOnlineService.HoyLocal().AddDays(-31);
+        var eventos = await _db.Eventos.Where(e => e.Fecha >= limite).OrderBy(e => e.Fecha).ThenBy(e => e.Turno).ToListAsync();
+        var ids = eventos.Select(e => e.Id).ToList();
+        var ventas = await _db.VentasEvento.Where(v => ids.Contains(v.EventoId)).ToListAsync();
+        return Ok(eventos.Select(e => EventosService.ADto(e, ventas.Where(v => v.EventoId == e.Id).ToList())).ToList());
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost]
+    public async Task<ActionResult<EventoDto>> Crear(GuardarEventoRequest req)
+    {
+        var e = new Evento { CreadoPor = ReservaWebService.Usuario(User) };
+        try
+        {
+            await _eventos.AplicarAsync(e, req);
+        }
+        catch (EventosService.ErrorEventos ex)
+        {
+            return Error(ex);
+        }
+        _db.Eventos.Add(e);
+        await _db.SaveChangesAsync();
+        await _eventos.PrepararTurnoAsync(e);
+        await _eventos.AvisarAsync(e);
+        return Ok(await _eventos.ADtoAsync(e));
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<EventoDto>> Actualizar(int id, GuardarEventoRequest req)
+    {
+        var e = await _db.Eventos.FirstOrDefaultAsync(x => x.Id == id);
+        if (e is null) return NotFound(new { error = "No existe ese evento." });
+        var antes = (e.Fecha, e.Turno, e.SalonId);
+        try
+        {
+            await _eventos.AplicarAsync(e, req);
+        }
+        catch (EventosService.ErrorEventos ex)
+        {
+            return Error(ex);
+        }
+        await _db.SaveChangesAsync();
+
+        // Sin ventas se puede mudar de día: la planilla de antes vuelve a la normal.
+        if (antes != (e.Fecha, e.Turno, e.SalonId))
+        {
+            await _eventos.DespuesDeBorrarAsync(antes.Fecha, antes.Turno, antes.SalonId);
+            await _eventos.AvisarTurnoAsync(antes.Fecha, antes.Turno, antes.SalonId);
+        }
+        // Hora de inicio, edades o precios nuevos: las filas de las ventas al día.
+        foreach (var v in await _db.VentasEvento.Where(v => v.EventoId == e.Id).ToListAsync())
+        {
+            await _eventos.SincronizarAsync(v, e);
+        }
+        await _eventos.PrepararTurnoAsync(e);
+        await _eventos.AvisarAsync(e);
+        return Ok(await _eventos.ADtoAsync(e));
+    }
+
+    // Solo sin ventas: hay que borrarlas antes (no se pierden pagos por error).
+    [Authorize(Roles = "Admin")]
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Borrar(int id)
+    {
+        var e = await _db.Eventos.FirstOrDefaultAsync(x => x.Id == id);
+        if (e is null) return NotFound(new { error = "No existe ese evento." });
+        var ventas = await _db.VentasEvento.CountAsync(v => v.EventoId == id);
+        if (ventas > 0)
+        {
+            return Conflict(new { error = $"Este evento tiene {ventas} {(ventas == 1 ? "venta" : "ventas")}: borralas antes desde la pestaña Ventas." });
+        }
+        _db.Eventos.Remove(e);
+        await _db.SaveChangesAsync();
+        await _eventos.DespuesDeBorrarAsync(e.Fecha, e.Turno, e.SalonId);
+        await _eventos.AvisarTurnoAsync(e.Fecha, e.Turno, e.SalonId);
+        return NoContent();
+    }
+
+    // ---------------------------------------------------------------- ventas
+
+    [HttpGet("{id:int}/ventas")]
+    public async Task<ActionResult<VentasEventoDto>> Ventas(int id)
+    {
+        var e = await _db.Eventos.FirstOrDefaultAsync(x => x.Id == id);
+        if (e is null) return NotFound(new { error = "No existe ese evento." });
+        return Ok(await _eventos.VentasAsync(e));
+    }
+
+    [HttpPost("{id:int}/ventas")]
+    public async Task<ActionResult<VentasEventoDto>> CrearVenta(int id, GuardarVentaRequest req)
+    {
+        var e = await _db.Eventos.FirstOrDefaultAsync(x => x.Id == id);
+        if (e is null) return NotFound(new { error = "No existe ese evento." });
+        var v = new VentaEvento { EventoId = e.Id, CreadaPor = ReservaWebService.Usuario(User) };
+        try
+        {
+            await _eventos.AplicarVentaAsync(v, e, req, nueva: true);
+        }
+        catch (EventosService.ErrorEventos ex)
+        {
+            return Error(ex);
+        }
+        _db.VentasEvento.Add(v);
+        await _db.SaveChangesAsync();
+        await _eventos.SincronizarAsync(v, e);
+        await _eventos.AvisarAsync(e);
+        return Ok(await _eventos.VentasAsync(e));
+    }
+
+    [HttpPatch("ventas/{ventaId:int}")]
+    public async Task<ActionResult<VentasEventoDto>> ActualizarVenta(int ventaId, GuardarVentaRequest req)
+    {
+        var v = await _db.VentasEvento.FirstOrDefaultAsync(x => x.Id == ventaId);
+        if (v is null) return NotFound(new { error = "No existe esa venta." });
+        var e = await _db.Eventos.FirstAsync(x => x.Id == v.EventoId);
+        try
+        {
+            await _eventos.AplicarVentaAsync(v, e, req, nueva: false);
+        }
+        catch (EventosService.ErrorEventos ex)
+        {
+            return Error(ex);
+        }
+        await _db.SaveChangesAsync();
+        await _eventos.SincronizarAsync(v, e);
+        await _eventos.AvisarAsync(e);
+        return Ok(await _eventos.VentasAsync(e));
+    }
+
+    [HttpDelete("ventas/{ventaId:int}")]
+    public async Task<ActionResult<VentasEventoDto>> BorrarVenta(int ventaId)
+    {
+        var v = await _db.VentasEvento.FirstOrDefaultAsync(x => x.Id == ventaId);
+        if (v is null) return NotFound(new { error = "No existe esa venta." });
+        var e = await _db.Eventos.FirstAsync(x => x.Id == v.EventoId);
+        await _eventos.SacarDeLaPlanillaAsync(v);
+        _db.VentasEvento.Remove(v);
+        await _db.SaveChangesAsync();
+        await _eventos.AvisarAsync(e);
+        return Ok(await _eventos.VentasAsync(e));
+    }
+}

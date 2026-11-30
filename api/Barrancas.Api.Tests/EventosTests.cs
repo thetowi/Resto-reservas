@@ -1,0 +1,212 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Barrancas.Api.Dtos;
+using Barrancas.Api.Models;
+using Barrancas.Api.Services;
+using Xunit;
+
+namespace Barrancas.Api.Tests;
+
+/// <summary>
+/// Eventos con menú especial (/api/eventos): la planilla se arma sola con
+/// las ventas pagadas, a la hora de inicio; el link no toma ese turno.
+/// </summary>
+public class EventosTests : IClassFixture<BarrancasWebApplicationFactory>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
+    private readonly BarrancasWebApplicationFactory _factory;
+
+    public EventosTests(BarrancasWebApplicationFactory factory)
+    {
+        _factory = factory;
+    }
+
+    private async Task<HttpClient> ClienteAsync(string usuario = "admin")
+    {
+        var client = _factory.CreateClient();
+        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(usuario, usuario));
+        login.EnsureSuccessStatusCode();
+        var body = await login.Content.ReadFromJsonAsync<LoginResponse>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body!.Token);
+        return client;
+    }
+
+    private static DateOnly EnDias(int dias) => ReservaOnlineService.HoyLocal().AddDays(dias);
+
+    private static async Task<int> RestaurantAsync(HttpClient admin)
+    {
+        var meta = await admin.GetFromJsonAsync<MetaDto>("/api/meta", Json);
+        return meta!.Salones.Single(s => s.Nombre == "Restaurant").Id;
+    }
+
+    private static GuardarEventoRequest Evento(DateOnly fecha, int salonId, int? cupo = null, string hora = "21:30") =>
+        new("Cena de Nochebuena", fecha, Turno.Cena, salonId, hora, cupo, 85000, 42000, 10, 3,
+            ["Efectivo", "Transferencia"], null);
+
+    private static async Task<EventoDto> CrearEventoAsync(HttpClient admin, GuardarEventoRequest req)
+    {
+        var res = await admin.PostAsJsonAsync("/api/eventos", req, Json);
+        res.EnsureSuccessStatusCode();
+        return (await res.Content.ReadFromJsonAsync<EventoDto>(Json))!;
+    }
+
+    private static async Task<TurnoDataDto> CenaAsync(HttpClient client, DateOnly fecha, int salonId)
+    {
+        var dia = await client.GetFromJsonAsync<DiaDto>($"/api/dias/{fecha:yyyy-MM-dd}?salonId={salonId}", Json);
+        return dia!.Cena;
+    }
+
+    private static async Task<VentasEventoDto> VenderAsync(HttpClient client, int eventoId, GuardarVentaRequest req)
+    {
+        var res = await client.PostAsJsonAsync($"/api/eventos/{eventoId}/ventas", req, Json);
+        res.EnsureSuccessStatusCode();
+        return (await res.Content.ReadFromJsonAsync<VentasEventoDto>(Json))!;
+    }
+
+    private static GuardarVentaRequest Venta(string nombre, int adultos, int menores = 0, int sinCargo = 0, decimal? pagado = null, string? metodo = null) =>
+        new(nombre, "11 5555-1234", adultos, menores, sinCargo, metodo, pagado, null, null, null, null);
+
+    [Fact]
+    public async Task La_planilla_del_evento_se_arma_con_las_ventas_pagadas()
+    {
+        var admin = await ClienteAsync();
+        var salonId = await RestaurantAsync(admin);
+        var fecha = EnDias(20);
+        var ev = await CrearEventoAsync(admin, Evento(fecha, salonId));
+
+        // Sin ventas: ni una fila vacía, y el turno sabe que es un evento.
+        var cena = await CenaAsync(admin, fecha, salonId);
+        Assert.Empty(cena.Reservas);
+        Assert.Equal("21:30", cena.Evento!.HoraInicio);
+
+        // Una venta sin pagar todavía no entra a la planilla.
+        var staff = await ClienteAsync("staff");
+        var ventas = await VenderAsync(staff, ev.Id, Venta("García, Mariana", 2, 1, 1));
+        var venta = Assert.Single(ventas.Ventas);
+        Assert.Equal(85000 * 2 + 42000, venta.Total);
+        Assert.Null(venta.ReservaId);
+        Assert.Empty((await CenaAsync(admin, fecha, salonId)).Reservas);
+
+        // Con una seña entra, a la hora del evento, con lo que le falta.
+        var res = await staff.PatchAsJsonAsync($"/api/eventos/ventas/{venta.Id}",
+            new GuardarVentaRequest(null, null, null, null, null, "Transferencia", 50000, null, null, null, null), Json);
+        res.EnsureSuccessStatusCode();
+        cena = await CenaAsync(admin, fecha, salonId);
+        var fila = Assert.Single(cena.Reservas);
+        Assert.Equal("21:30", fila.Hora);
+        Assert.Equal(4, fila.Pax);
+        Assert.Equal("García, Mariana", fila.Nombre);
+        Assert.Equal(OrigenReserva.Evento, fila.Origen);
+        Assert.Equal(1, fila.Venta!.Menores);
+        Assert.Equal(1, fila.Venta.SinCargo);
+        Assert.Equal(212000 - 50000, fila.Venta.Saldo);
+        Assert.Contains("1 menú infantil", fila.Comentarios);
+
+        // Desde la planilla no se borra: se borra desde Ventas.
+        var vaciar = await admin.PostAsync($"/api/reservas/{fila.Id}/vaciar", null);
+        Assert.Equal(HttpStatusCode.Conflict, vaciar.StatusCode);
+
+        // Cambiar la hora del evento mueve las filas.
+        var cambio = await admin.PutAsJsonAsync($"/api/eventos/{ev.Id}", Evento(fecha, salonId, hora: "22:00"), Json);
+        cambio.EnsureSuccessStatusCode();
+        Assert.Equal("22:00", Assert.Single((await CenaAsync(admin, fecha, salonId)).Reservas).Hora);
+
+        // Sin pago, vuelve a salir.
+        res = await staff.PatchAsJsonAsync($"/api/eventos/ventas/{venta.Id}",
+            new GuardarVentaRequest(null, null, null, null, null, null, 0, null, null, null, null), Json);
+        res.EnsureSuccessStatusCode();
+        Assert.Empty((await CenaAsync(admin, fecha, salonId)).Reservas);
+    }
+
+    [Fact]
+    public async Task No_se_puede_vender_mas_que_el_cupo_ni_pagar_de_mas()
+    {
+        var admin = await ClienteAsync();
+        var salonId = await RestaurantAsync(admin);
+        var ev = await CrearEventoAsync(admin, Evento(EnDias(21), salonId, cupo: 6));
+
+        await VenderAsync(admin, ev.Id, Venta("Pérez", 4));
+        var excede = await admin.PostAsJsonAsync($"/api/eventos/{ev.Id}/ventas", Venta("Sosa", 2, sinCargo: 1), Json);
+        Assert.Equal(HttpStatusCode.Conflict, excede.StatusCode);
+
+        var deMas = await admin.PostAsJsonAsync($"/api/eventos/{ev.Id}/ventas", Venta("Díaz", 1, pagado: 999999, metodo: "Efectivo"), Json);
+        Assert.Equal(HttpStatusCode.BadRequest, deMas.StatusCode);
+
+        var sinMetodo = await admin.PostAsJsonAsync($"/api/eventos/{ev.Id}/ventas", Venta("Díaz", 1, pagado: 1000), Json);
+        Assert.Equal(HttpStatusCode.BadRequest, sinMetodo.StatusCode);
+    }
+
+    [Fact]
+    public async Task El_link_no_toma_el_turno_del_evento()
+    {
+        var admin = await ClienteAsync();
+        var salonId = await RestaurantAsync(admin);
+        var fecha = EnDias(22);
+        await CrearEventoAsync(admin, Evento(fecha, salonId));
+        var publico = _factory.CreateClient();
+
+        var disp = await publico.GetFromJsonAsync<PublicoDisponibilidadDto>($"/api/publico/disponibilidad?fecha={fecha:yyyy-MM-dd}&pax=2");
+        var cena = disp!.Salones.Single(s => s.SalonId == salonId).Turnos.Single(t => t.Turno == "cena");
+        Assert.True(cena.PorWhatsApp);
+        Assert.Equal("Cena de Nochebuena", disp.Motivo);
+
+        var res = await publico.PostAsJsonAsync("/api/publico/reservas",
+            new PublicoReservaRequest(fecha, salonId, "cena", "21:00", 2, "Laura Gómez", "11 5555-7777", null, null, null, true, null));
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Un_evento_con_ventas_no_se_borra_ni_se_muda()
+    {
+        var admin = await ClienteAsync();
+        var salonId = await RestaurantAsync(admin);
+        var fecha = EnDias(23);
+        var ev = await CrearEventoAsync(admin, Evento(fecha, salonId));
+        var ventas = await VenderAsync(admin, ev.Id, Venta("Romero", 2, pagado: 170000, metodo: "Efectivo"));
+
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/eventos/{ev.Id}")).StatusCode);
+        var mudar = await admin.PutAsJsonAsync($"/api/eventos/{ev.Id}", Evento(fecha.AddDays(1), salonId), Json);
+        Assert.Equal(HttpStatusCode.Conflict, mudar.StatusCode);
+
+        (await admin.DeleteAsync($"/api/eventos/ventas/{ventas.Ventas.Single().Id}")).EnsureSuccessStatusCode();
+        Assert.Empty((await CenaAsync(admin, fecha, salonId)).Reservas);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/eventos/{ev.Id}")).StatusCode);
+
+        // Sin el evento, la planilla vuelve a ser la de siempre.
+        var cena = await CenaAsync(admin, fecha, salonId);
+        Assert.Null(cena.Evento);
+        Assert.NotEmpty(cena.Reservas);
+    }
+
+    [Fact]
+    public async Task Los_responsables_son_una_lista_global()
+    {
+        var admin = await ClienteAsync();
+        var res = await admin.PostAsJsonAsync("/api/vendedores", new CrearVendedorRequest("Lucía", null));
+        res.EnsureSuccessStatusCode();
+        var lucia = (await res.Content.ReadFromJsonAsync<List<VendedorDto>>(Json))!.Single(v => v.Nombre == "Lucía");
+
+        var repetido = await admin.PostAsJsonAsync("/api/vendedores", new CrearVendedorRequest("lucía", null));
+        Assert.Equal(HttpStatusCode.BadRequest, repetido.StatusCode);
+
+        // El staff no la arma, pero la ve para elegir en cada venta.
+        var staff = await ClienteAsync("staff");
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync("/api/vendedores", new CrearVendedorRequest("Martín", null))).StatusCode);
+        Assert.Contains(await staff.GetFromJsonAsync<List<VendedorDto>>("/api/vendedores", Json) ?? [], v => v.Id == lucia.Id);
+
+        // Con ventas no se borra: se desactiva.
+        var salonId = await RestaurantAsync(admin);
+        var ev = await CrearEventoAsync(admin, Evento(EnDias(24), salonId));
+        await VenderAsync(staff, ev.Id, new GuardarVentaRequest("Acosta", null, 2, 0, 0, null, null, null, null, lucia.Id, null));
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/vendedores/{lucia.Id}")).StatusCode);
+        var baja = await admin.PatchAsJsonAsync($"/api/vendedores/{lucia.Id}", new ActualizarVendedorRequest(null, null, false, null));
+        baja.EnsureSuccessStatusCode();
+    }
+}
