@@ -302,6 +302,7 @@ export function PanelVentas({
                   onCambiar={(c) => cambiar(v, c)}
                   onSinPago={() => sinPago(v)}
                   onEditar={() => setHoja(v)}
+                  onBorrar={() => borrar(v)}
                 />
               ))}
               {lista.length === 0 && (
@@ -401,6 +402,7 @@ function FilaVenta({
   onCambiar,
   onSinPago,
   onEditar,
+  onBorrar,
 }: {
   venta: VentaEvento;
   metodos: string[];
@@ -408,6 +410,7 @@ function FilaVenta({
   onCambiar: (c: CambiosVenta) => void;
   onSinPago: () => Promise<boolean>;
   onEditar: () => void;
+  onBorrar: () => void;
 }) {
   const formato = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
   const [monto, setMonto] = useState(formato(v.pagado));
@@ -509,9 +512,26 @@ function FilaVenta({
           </span>
         )}
       </td>
-      <td className="px-2 py-2 text-right">
-        <button type="button" onClick={onEditar} aria-label={`Editar la venta de ${v.nombre}`} className="rounded-lg px-2 py-1 text-tinta-suave hover:bg-arena-suave hover:text-tinta">
+      <td className="px-2 py-2 text-right whitespace-nowrap">
+        <button
+          type="button"
+          onClick={onEditar}
+          aria-label={`Editar la venta de ${v.nombre}`}
+          title="Editar"
+          className="rounded-lg px-2 py-1 text-tinta-suave hover:bg-arena-suave hover:text-tinta"
+        >
           ✎
+        </button>
+        <button
+          type="button"
+          onClick={onBorrar}
+          aria-label={`Borrar la venta de ${v.nombre}`}
+          title="Borrar la venta"
+          className="rounded-lg px-1.5 py-1 text-tinta-suave hover:bg-ocupada-suave hover:text-ocupada"
+        >
+          <svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
+          </svg>
         </button>
       </td>
     </tr>
