@@ -166,9 +166,9 @@ public class ElementosPlanoController : ControllerBase
         return Ok(await BroadcastAsync());
     }
 
-    // Lado mínimo de una pieza: una pared o una ventana son finitas (~8 px
+    // Lado mínimo de una pieza (con Alt se achica fino hasta 2): una pared o una ventana son finitas (~8 px
     // del lienzo); antes el mínimo era 30 × 24 porque solo había carteles.
-    private const double MinimoLado = 6;
+    private const double MinimoLado = 2;
 
     private static string? ValidarTipo(string? tipo, string? variante)
     {

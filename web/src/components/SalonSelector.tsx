@@ -18,6 +18,8 @@ interface Props {
   // Salones que ese día no abren: no se muestran, pero se pueden abrir igual
   // desde el «+» (para reabrir un día puntual, por ejemplo).
   ocultos?: Salon[];
+  // Versión chica para el mapa del salón (ver PlanoSalon).
+  compacto?: boolean;
 }
 
 // Selector de salón (Restaurant, Lobby bar, etc): control segmentado, igual
@@ -27,12 +29,12 @@ interface Props {
 //
 // Un salón con reservas cargadas en otro lado (ver salonesConAviso) lleva
 // el anillo rojo que recorre el borde (.boton-salon-aviso en globals.css).
-export default function SalonSelector({ salones, salonId, onCambiar, salonesConAviso, conteos, ocultos = [] }: Props) {
+export default function SalonSelector({ salones, salonId, onCambiar, salonesConAviso, conteos, ocultos = [], compacto = false }: Props) {
   const [verOcultos, setVerOcultos] = useState(false);
   if (salones.length === 0) return null;
 
   return (
-    <div className="relative inline-flex flex-nowrap gap-1 rounded-[14px] border border-borde bg-fondo p-1">
+    <div className={`relative inline-flex flex-nowrap border border-borde bg-fondo p-1 ${compacto ? "gap-2 rounded-xl" : "gap-1 rounded-[14px]"}`}>
       {salones.map((s) => {
         const activo = s.id === salonId;
         const conAviso = !activo && (salonesConAviso?.has(s.id) ?? false);
@@ -44,7 +46,7 @@ export default function SalonSelector({ salones, salonId, onCambiar, salonesConA
             onClick={() => onCambiar(s.id)}
             aria-pressed={activo}
             title={conAviso ? `Hay reservas cargadas en ${s.nombre}` : undefined}
-            className={`relative isolate flex items-center gap-2 rounded-[10px] px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors duration-300 ${conAviso ? "boton-salon-aviso" : ""} ${
+            className={`relative isolate flex items-center gap-2 rounded-[10px] font-semibold whitespace-nowrap ${compacto ? "px-3 py-1 text-[13px]" : "px-3 py-2 text-sm"} transition-colors duration-300 ${conAviso ? "boton-salon-aviso" : ""} ${
               activo ? "bg-marca text-marca-tinta shadow-[0_2px_8px_-3px_rgba(0,0,0,0.4)]" : "text-tinta-suave hover:text-tinta"
             }`}
           >

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { HubConnectionState } from "@microsoft/signalr";
 import {
   ApiError,
@@ -84,6 +85,11 @@ interface Props {
   // encabezado del PDF exportado (ver exportarPdf) — si no viene, el PDF
   // sale con un título genérico.
   salonNombre?: string;
+  // Selector de salón que va en la barra de arriba del mapa (lo arma la
+  // página, que es la que sabe qué salones hay).
+  selectorSalon?: React.ReactNode;
+  // Link «Volver» a la izquierda de la barra (ej. a la planilla).
+  volverHref?: string;
 }
 
 // Grilla de arranque para las mesas que todavia no se acomodaron a mano
@@ -112,7 +118,7 @@ const SNAP_TOLERANCIA = 6;
 // Límites de la escala con la que el plano se encuadra solo en la pantalla
 // (1 = 100%), y la que usa antes de poder medir el contenedor.
 const ZOOM_MIN = 0.25;
-const ZOOM_MAX = 1.6;
+const ZOOM_MAX = 2.4;
 const ZOOM_DEFAULT = 0.92;
 // Zoom a mano sobre el plano entero (1 = entero, hasta 5 veces más cerca).
 const ZOOM_USUARIO_MAX = 5;
@@ -663,7 +669,14 @@ export default function PlanoSalon({
   turnoInicial,
   permiteMerienda = false,
   salonNombre,
+  selectorSalon,
+  volverHref,
 }: Props) {
+  // Dos vistas: Ver (simple: mapa, salón, turno y día) y Editar (paleta de
+  // piezas, capas, buscar, PDF…). Editar solo para quien puede editar; al
+  // tocar «Listo» vuelve a Ver.
+  const [editando, setEditando] = useState(false);
+  const lectura = soloLectura || !editando;
   const [fecha, setFecha] = useState(fechaInicial ?? todayISO());
   const [turno, setTurno] = useState<Turno>(turnoInicial ?? "almuerzo");
   const [turnoData, setTurnoData] = useState<TurnoData | null>(null);
@@ -728,7 +741,7 @@ export default function PlanoSalon({
       setTamano({
         ancho: el.clientWidth,
         alto: el.clientHeight,
-        disponible: Math.max(480, window.innerHeight - arriba - 64),
+        disponible: Math.max(420, window.innerHeight - arriba - 20),
       });
     };
     medir();
@@ -739,7 +752,8 @@ export default function PlanoSalon({
       obs.disconnect();
       window.removeEventListener("resize", medir);
     };
-  }, []);
+    // La barra de arriba cambia de alto al pasar de Ver a Editar.
+  }, [lectura]);
 
   useEffect(
     () => () => {
@@ -799,7 +813,7 @@ export default function PlanoSalon({
 
   // Escape suelta la mesa o pieza elegida en el editor.
   useEffect(() => {
-    if (soloLectura) return;
+    if (lectura) return;
     const alPresionar = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setPiezaSeleccionadaId(null);
@@ -807,7 +821,7 @@ export default function PlanoSalon({
     };
     window.addEventListener("keydown", alPresionar);
     return () => window.removeEventListener("keydown", alPresionar);
-  }, [soloLectura]);
+  }, [lectura]);
 
   // Conexion propia (independiente de la de /admin/mesas para MesasActualizado):
   // se resuscribe al grupo fecha:turno:salon cada vez que cambian, igual
@@ -906,7 +920,7 @@ export default function PlanoSalon({
       ...elementosDelSalon.map((e) => ({ x: e.posX, y: e.posY, ancho: e.ancho, alto: e.alto })),
     ];
     if (rects.length > 0) {
-      const margen = MARGEN_SILLAS + (soloLectura ? 34 : 80);
+      const margen = MARGEN_SILLAS + (lectura ? 10 : 80);
       // Sin tope en 0: una pared del borde puede quedar apenas afuera del lienzo.
       const x0 = Math.min(...rects.map((r) => r.x)) - margen;
       const y0 = Math.min(...rects.map((r) => r.y)) - margen;
@@ -915,7 +929,7 @@ export default function PlanoSalon({
       caja = { x: x0, y: y0, ancho: Math.max(480, x1 - x0), alto: Math.max(320, y1 - y0) };
     }
     return caja;
-  }, [soloLectura, mesasRender, elementosDelSalon]);
+  }, [lectura, mesasRender, elementosDelSalon]);
   // Alto del plano: el que queda en pantalla, salvo que con todo el ancho
   // el plano ya entre en menos (pantallas angostas): ahí se achica para no
   // dejar franjas vacías arriba y abajo.
@@ -960,6 +974,35 @@ export default function PlanoSalon({
     });
   }
   const zoomEnRef = useRef(zoomEn);
+
+  // Alt + rueda con una pieza elegida: la agranda o achica de a poco (4 %
+  // por paso), desde el centro. Se ve al instante y se guarda un rato
+  // después del último paso. Devuelve false si no hay pieza elegida (ahí la
+  // rueda hace zoom como siempre).
+  const guardarTamanoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function rueditaPieza(deltaY: number) {
+    if (lectura || piezaSeleccionadaId === null) return false;
+    const actual = elementos.find((e) => e.id === piezaSeleccionadaId);
+    if (!actual) return false;
+    const f = deltaY < 0 ? 1.04 : 1 / 1.04;
+    const ancho = Math.max(2, Math.round(actual.ancho * f * 2) / 2);
+    const alto = Math.max(2, Math.round(actual.alto * f * 2) / 2);
+    const posX = Math.round((actual.posX + (actual.ancho - ancho) / 2) * 2) / 2;
+    const posY = Math.round((actual.posY + (actual.alto - alto) / 2) * 2) / 2;
+    const nueva = { ...actual, ancho, alto, posX, posY };
+    setElementos((lista) => lista.map((e) => (e.id === nueva.id ? nueva : e)));
+    if (guardarTamanoTimer.current) clearTimeout(guardarTamanoTimer.current);
+    guardarTamanoTimer.current = setTimeout(() => {
+      patchElementoPlano(nueva.id, { ancho, alto, posX, posY })
+        .then(setElementos)
+        .catch(() => setError("No se pudo cambiar el tamaño"));
+    }, 450);
+    return true;
+  }
+  const rueditaPiezaRef = useRef(rueditaPieza);
+  useEffect(() => {
+    rueditaPiezaRef.current = rueditaPieza;
+  });
   useEffect(() => {
     zoomEnRef.current = zoomEn;
   });
@@ -970,6 +1013,7 @@ export default function PlanoSalon({
     if (!el) return;
     const alGirar = (e: WheelEvent) => {
       e.preventDefault();
+      if (e.altKey && rueditaPiezaRef.current(e.deltaY)) return;
       const r = el.getBoundingClientRect();
       zoomEnRef.current(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0008)), e.clientX - r.left, e.clientY - r.top);
     };
@@ -1035,7 +1079,7 @@ export default function PlanoSalon({
     if (punteros.current.size > 0) return;
     paneo.current = null;
     setPaneando(false);
-    if (!p || p.movio || soloLectura) return;
+    if (!p || p.movio || lectura) return;
     if (p.pieza !== null) {
       setMesaSeleccionadaId(null);
       setPiezaSeleccionadaId(p.pieza);
@@ -1496,115 +1540,148 @@ export default function PlanoSalon({
   }
 
   function onClickMesa(mesa: Mesa) {
-    if (!soloLectura) return;
+    if (!lectura) return;
     const reserva = reservaPorMesaId.get(mesa.id);
     if (reserva) setReservaDetalle(reserva);
   }
 
-  const mesaSeleccionada = !soloLectura ? (mesasVisibles.find((m) => m.id === mesaSeleccionadaId) ?? null) : null;
+  const mesaSeleccionada = !lectura ? (mesasVisibles.find((m) => m.id === mesaSeleccionadaId) ?? null) : null;
   const rectSeleccionada = mesaSeleccionada
     ? (mesasRender.find((r) => r.id === `mesa-${mesaSeleccionada.id}`) ?? null)
     : null;
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Barra compacta: volver, salón, día y turno; a la derecha Editar/Listo.
+          Cada grupo con aire propio para que no se mezclen. */}
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 2xl:gap-x-8">
+        {volverHref && (
+          <Link
+            href={volverHref}
+            title="Volver a reservas"
+            aria-label="Volver a reservas"
+            className="grid h-8 w-8 place-items-center rounded-[9px] border border-borde bg-superficie text-tinta hover:bg-arena-suave"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M19 12H5M11 6l-6 6 6 6" />
+            </svg>
+          </Link>
+        )}
+        {selectorSalon}
         <DateNav
+          compacto
           fecha={fecha}
           onPrev={() => setFecha((f) => addDays(f, -1))}
           onNext={() => setFecha((f) => addDays(f, 1))}
           onHoy={() => setFecha(todayISO())}
           onFecha={setFecha}
         />
-        <TurnoToggle turno={turno} onCambiar={setTurno} permiteMerienda={permiteMerienda} />
+        <TurnoToggle compacto turno={turno} onCambiar={setTurno} permiteMerienda={permiteMerienda} />
+        {!soloLectura && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditando((e) => !e);
+              setPiezaSeleccionadaId(null);
+              setMesaSeleccionadaId(null);
+            }}
+            className={`ml-auto h-8 rounded-[10px] px-3 text-[13px] font-bold whitespace-nowrap ${
+              editando ? "bg-marca text-marca-tinta" : "border border-borde bg-superficie text-tinta hover:bg-arena-suave"
+            }`}
+          >
+            {editando ? (
+              "Listo"
+            ) : (
+              <>
+                Editar<span className="hidden xl:inline"> plano</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       {error && (
         <div className="mb-3 rounded-xl bg-ocupada-suave px-4 py-2.5 text-sm text-ocupada">{error}</div>
       )}
 
-      <p className="mb-2 text-xs text-tinta-suave">
-        {soloLectura
-          ? "El color de cada mesa muestra si ya tiene una reserva asignada en el día y turno elegidos arriba. Click en una mesa ocupada para ver el detalle de la reserva."
-          : "Arrastrá las mesas y las piezas para dibujar el salón como es de verdad (se ajustan solas a la grilla y a lo demás). Agregá paredes, ventanas, ingresos, pisos y muebles desde la izquierda; los pisos y las zonas grandes se tocan una vez para elegirlos y recién ahí se arrastran. Escape suelta lo elegido."}
-      </p>
-
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      {!lectura && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Capas del plano">
-          {(
-            [
-              ["texturas", "Pisos"],
-              ["pasillos", "Pasillos"],
-              ["nombres", "Nombres"],
-            ] as const
-          ).map(([clave, texto]) => (
-            <label
-              key={clave}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-borde px-2.5 py-1 text-tinta-suave select-none hover:bg-arena-suave"
-            >
-              <input
-                type="checkbox"
-                checked={capas[clave]}
-                onChange={(e) => setCapas((c) => ({ ...c, [clave]: e.target.checked }))}
-                className="accent-[var(--color-arena)]"
-              />
-              {texto}
-            </label>
-          ))}
-        </div>
+            {(
+              [
+                ["texturas", "Pisos"],
+                ["pasillos", "Pasillos"],
+                ["nombres", "Nombres"],
+              ] as const
+            ).map(([clave, texto]) => (
+              <label
+                key={clave}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-borde px-2.5 py-1 text-tinta-suave select-none hover:bg-arena-suave"
+              >
+                <input
+                  type="checkbox"
+                  checked={capas[clave]}
+                  onChange={(e) => setCapas((c) => ({ ...c, [clave]: e.target.checked }))}
+                  className="accent-[var(--color-arena)]"
+                />
+                {texto}
+              </label>
+            ))}
+          </div>
 
-        <form onSubmit={onBuscarSubmit} className="relative flex items-center gap-1.5 text-xs">
-          <span className="text-tinta-suave">Buscar mesa:</span>
-          <input
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="ej: 11b"
-            className="w-24 rounded-md border border-borde px-2 py-1 text-xs"
-          />
-          {busqueda && (
+          <form onSubmit={onBuscarSubmit} className="relative flex items-center gap-1.5 text-xs">
+            <span className="text-tinta-suave">Buscar mesa:</span>
+            <input
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="ej: 11b"
+              className="w-24 rounded-md border border-borde px-2 py-1 text-xs"
+            />
+            {busqueda && (
+              <button
+                type="button"
+                onClick={() => setBusqueda("")}
+                title="Limpiar búsqueda"
+                className="text-tinta-suave hover:text-tinta"
+              >
+                ×
+              </button>
+            )}
+            {coincidencias.length > 0 && (
+              <div className="absolute top-full left-0 z-30 mt-1 max-h-48 w-40 overflow-auto rounded-lg border border-borde bg-superficie shadow-lg">
+                {coincidencias.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      centrarEnMesa(m.id);
+                      setBusqueda("");
+                    }}
+                    className="block w-full px-2.5 py-1.5 text-left text-xs hover:bg-arena-suave"
+                  >
+                    Mesa {m.codigo} <span className="text-tinta-suave">· {m.capacidad}p</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
+
+          <div className="flex items-center gap-2.5">
+
             <button
-              type="button"
-              onClick={() => setBusqueda("")}
-              title="Limpiar búsqueda"
-              className="text-tinta-suave hover:text-tinta"
+              onClick={exportarPdf}
+              disabled={exportando}
+              title="Exportar el plano completo a PDF (útil como referencia impresa para personal nuevo)"
+              className="rounded-md border border-borde px-2.5 py-1 text-xs hover:bg-arena-suave disabled:cursor-not-allowed disabled:opacity-50"
             >
-              ×
+              {exportando ? "Generando…" : "Exportar PDF"}
             </button>
-          )}
-          {coincidencias.length > 0 && (
-            <div className="absolute top-full left-0 z-30 mt-1 max-h-48 w-40 overflow-auto rounded-lg border border-borde bg-superficie shadow-lg">
-              {coincidencias.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    centrarEnMesa(m.id);
-                    setBusqueda("");
-                  }}
-                  className="block w-full px-2.5 py-1.5 text-left text-xs hover:bg-arena-suave"
-                >
-                  Mesa {m.codigo} <span className="text-tinta-suave">· {m.capacidad}p</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </form>
-
-        <div className="flex items-center gap-2.5">
-
-          <button
-            onClick={exportarPdf}
-            disabled={exportando}
-            title="Exportar el plano completo a PDF (útil como referencia impresa para personal nuevo)"
-            className="rounded-md border border-borde px-2.5 py-1 text-xs hover:bg-arena-suave disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {exportando ? "Generando…" : "Exportar PDF"}
-          </button>
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className={soloLectura ? "" : "grid gap-4 lg:grid-cols-[188px_minmax(0,1fr)]"}>
-      {!soloLectura && (
+      <div className={lectura ? "" : "grid gap-4 lg:grid-cols-[188px_minmax(0,1fr)]"}>
+      {!lectura && (
         <aside className="flex flex-col gap-3 lg:max-h-[calc(100dvh-160px)] lg:overflow-y-auto lg:pr-1" aria-label="Piezas del plano">
           {modelo && (
             <div className="grid gap-1.5 rounded-xl border border-arena/50 bg-arena-suave p-2.5">
@@ -1665,6 +1742,11 @@ export default function PlanoSalon({
             <p className="text-[11px] leading-snug text-tinta-suave">
               Arman el contorno alrededor de las mesas; después se ajustan como cualquier pieza.
             </p>
+            <p className="rounded-lg bg-fondo px-2 py-1.5 text-[11px] leading-snug text-tinta-suave">
+              <b className="text-tinta">Alt</b> + arrastrar la esquina: tamaño fino, sin imán y tan chico como quieras.{" "}
+              <b className="text-tinta">Alt</b> + rueda sobre la pieza elegida: la agranda o achica de a poco.{" "}
+              <b className="text-tinta">Alt</b> + arrastrar: la mueve sin que se pegue a la grilla.
+            </p>
           </div>
         </aside>
       )}
@@ -1679,7 +1761,7 @@ export default function PlanoSalon({
             height: altoPlano ?? "max(440px, calc(100dvh - 230px))",
             backgroundColor: "var(--pl-papel)",
             // La grilla de puntos solo mientras se edita.
-            backgroundImage: soloLectura ? undefined : "radial-gradient(var(--color-borde) 1px, transparent 1px)",
+            backgroundImage: lectura ? undefined : "radial-gradient(var(--color-borde) 1px, transparent 1px)",
             backgroundSize: `${GRID_STEP * zoom}px ${GRID_STEP * zoom}px`,
             backgroundPosition: `${vx}px ${vy}px`,
             cursor: paneando ? "grabbing" : vista.z > 1 ? "grab" : undefined,
@@ -1704,7 +1786,7 @@ export default function PlanoSalon({
             {/* Piezas del plano (pisos, paredes, muebles…), debajo de las
                 mesas. En lectura no reciben clicks. */}
             {elementosDelSalon.map((elemento) =>
-              soloLectura ? (
+              lectura ? (
                 <div
                   key={elemento.id}
                   className="pointer-events-none absolute"
@@ -1804,7 +1886,7 @@ export default function PlanoSalon({
                     setPiezaSeleccionadaId(null);
                     setMesaSeleccionadaId(mesa.id);
                   }}
-                  soloLectura={soloLectura}
+                  soloLectura={lectura}
                   zoom={zoom}
                   referencias={mesasRender}
                   onGuia={setGuiaActiva}
@@ -1864,6 +1946,7 @@ export default function PlanoSalon({
 
       </div>
 
+      {!lectura && (
       <div className="mt-3 flex flex-wrap gap-3.5 text-[11px] text-tinta-suave">
         <span className="inline-flex items-center gap-1.5">
           <i className="inline-block h-2.5 w-2.5 rounded-full border border-borde bg-libre" />
@@ -1894,6 +1977,7 @@ export default function PlanoSalon({
           Pasillo
         </span>
       </div>
+      )}
 
       {reservaDetalle && (
         <DetalleReservaModal reserva={reservaDetalle} onCerrar={() => setReservaDetalle(null)} />
@@ -2503,9 +2587,15 @@ function ElementoCaja({
     const contenedor = ref.current!.offsetParent as HTMLElement | null;
     if (!contenedor) return;
     const rect = contenedor.getBoundingClientRect();
-    const crudoX = Math.max(0, (e.clientX - rect.left) / zoom - offset.current.dx);
-    const crudoY = Math.max(0, (e.clientY - rect.top) / zoom - offset.current.dy);
-    const snap = calcularSnap(crudoX, crudoY, tamano.ancho, tamano.alto, `elemento-${elemento.id}`, referencias);
+    const crudoX = (e.clientX - rect.left) / zoom - offset.current.dx;
+    const crudoY = (e.clientY - rect.top) / zoom - offset.current.dy;
+    // Con Alt va suelta: sin imán a la grilla ni a las otras piezas.
+    if (e.altKey) {
+      setPos({ x: Math.round(crudoX * 2) / 2, y: Math.round(crudoY * 2) / 2 });
+      onGuia({ v: null, h: null });
+      return;
+    }
+    const snap = calcularSnap(Math.max(0, crudoX), Math.max(0, crudoY), tamano.ancho, tamano.alto, `elemento-${elemento.id}`, referencias);
     setPos({ x: snap.x, y: snap.y });
     onGuia(snap.guia);
   }
@@ -2514,8 +2604,8 @@ function ElementoCaja({
     if (!arrastrando) return;
     setArrastrando(false);
     onGuia({ v: null, h: null });
-    const redondeada = { x: Math.round(pos.x), y: Math.round(pos.y) };
-    if (redondeada.x === Math.round(elemento.posX) && redondeada.y === Math.round(elemento.posY)) return;
+    const redondeada = { x: Math.round(pos.x * 2) / 2, y: Math.round(pos.y * 2) / 2 };
+    if (Math.abs(redondeada.x - elemento.posX) < 0.5 && Math.abs(redondeada.y - elemento.posY) < 0.5) return;
     onMover(elemento, redondeada.x, redondeada.y);
   }
 
@@ -2530,16 +2620,19 @@ function ElementoCaja({
     if (!redimensionando) return;
     e.stopPropagation();
     const inicio = inicioRedimension.current;
-    const nuevoAncho = Math.max(6, inicio.ancho + (e.clientX - inicio.clientX) / zoom);
-    const nuevoAlto = Math.max(6, inicio.alto + (e.clientY - inicio.clientY) / zoom);
+    // Con Alt: fino (el mouse rinde la cuarta parte) y sin mínimo de 6.
+    const fino = e.altKey ? 0.25 : 1;
+    const minimo = e.altKey ? 2 : 6;
+    const nuevoAncho = Math.max(minimo, inicio.ancho + ((e.clientX - inicio.clientX) / zoom) * fino);
+    const nuevoAlto = Math.max(minimo, inicio.alto + ((e.clientY - inicio.clientY) / zoom) * fino);
     setTamano({ ancho: nuevoAncho, alto: nuevoAlto });
   }
 
   function onPointerUpRedimensionar(e: React.PointerEvent<HTMLDivElement>) {
     e.stopPropagation();
     setRedimensionando(false);
-    const redondeado = { ancho: Math.round(tamano.ancho), alto: Math.round(tamano.alto) };
-    if (redondeado.ancho === Math.round(elemento.ancho) && redondeado.alto === Math.round(elemento.alto)) return;
+    const redondeado = { ancho: Math.round(tamano.ancho * 2) / 2, alto: Math.round(tamano.alto * 2) / 2 };
+    if (Math.abs(redondeado.ancho - elemento.ancho) < 0.5 && Math.abs(redondeado.alto - elemento.alto) < 0.5) return;
     onRedimensionar(elemento, redondeado.ancho, redondeado.alto);
   }
 
@@ -2615,6 +2708,14 @@ function ElementoCaja({
             Quitar
           </button>
         </div>
+      )}
+      {redimensionando && (
+        <span
+          className="pointer-events-none absolute top-full left-full z-20 mt-1 ml-1 rounded-md bg-tinta px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-fondo tabular-nums"
+          style={{ transform: `scale(${1 / zoom})`, transformOrigin: "top left" }}
+        >
+          {Math.round(tamano.ancho * 2) / 2} × {Math.round(tamano.alto * 2) / 2}
+        </span>
       )}
       <div
         onPointerDown={onPointerDownRedimensionar}

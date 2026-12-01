@@ -18,6 +18,8 @@ interface Props {
   onNext: () => void;
   onHoy: () => void;
   onFecha: (fecha: string) => void;
+  // Una sola línea más chica (día + etiqueta), para el mapa del salón.
+  compacto?: boolean;
 }
 
 function Flecha({ izq }: { izq?: boolean }) {
@@ -40,7 +42,7 @@ function IconoCalendario() {
 const boton =
   "grid h-[38px] w-[38px] flex-none place-items-center rounded-[11px] border border-borde bg-superficie text-tinta transition-colors hover:bg-arena-suave";
 
-export default function DateNav({ fecha, onPrev, onNext, onHoy, onFecha }: Props) {
+export default function DateNav({ fecha, onPrev, onNext, onHoy, onFecha, compacto = false }: Props) {
   const hoy = todayISO();
   const esHoy = fecha === hoy;
   const { diaSemana, dia, mes, anio } = partesFecha(fecha);
@@ -56,11 +58,27 @@ export default function DateNav({ fecha, onPrev, onNext, onHoy, onFecha }: Props
     setLado(fecha > anterior ? "der" : "izq");
   }
 
+  const b = compacto ? `${boton} h-8! w-8! rounded-[9px]!` : boton;
+
   return (
-    <div className="flex items-center gap-2.5">
-      <button type="button" onClick={onPrev} title="Día anterior" aria-label="Día anterior" className={boton}>
+    <div className={`flex items-center ${compacto ? "gap-3.5" : "gap-2.5"}`}>
+      <button type="button" onClick={onPrev} title="Día anterior" aria-label="Día anterior" className={b}>
         <Flecha izq />
       </button>
+      {compacto ? (
+        <div className="flex w-[236px] items-center justify-center gap-2 overflow-hidden" aria-live="polite">
+          <b key={fecha} className={`text-[15px] font-bold whitespace-nowrap ${lado ? `fecha-entra-${lado}` : ""}`}>
+            {diaSemana} {dia} de {mes}
+          </b>
+          <em
+            className={`rounded-full px-1.5 py-px text-[10px] font-extrabold tracking-[0.06em] whitespace-nowrap uppercase not-italic ${
+              relativo ? "bg-arena-suave text-tinta-suave" : "bg-asistio text-[#04221c]"
+            }`}
+          >
+            {relativo || "Hoy"}
+          </em>
+        </div>
+      ) : (
       <div className="grid w-[250px] gap-[3px] overflow-hidden text-center" aria-live="polite">
         <div key={fecha} className={lado ? `fecha-entra-${lado}` : undefined}>
           <b className="block text-[21px] leading-tight font-bold tracking-[-0.01em] whitespace-nowrap">
@@ -80,7 +98,8 @@ export default function DateNav({ fecha, onPrev, onNext, onHoy, onFecha }: Props
           </span>
         </div>
       </div>
-      <button type="button" onClick={onNext} title="Día siguiente" aria-label="Día siguiente" className={boton}>
+      )}
+      <button type="button" onClick={onNext} title="Día siguiente" aria-label="Día siguiente" className={b}>
         <Flecha />
       </button>
       <button
@@ -91,7 +110,7 @@ export default function DateNav({ fecha, onPrev, onNext, onHoy, onFecha }: Props
         aria-label="Elegir fecha"
         aria-expanded={abierto}
         aria-haspopup="dialog"
-        className={`${boton} text-[#1d7a69]! [[data-theme=dark]_&]:text-[#6fd3bf]! ${abierto ? "border-asistio! bg-asistio-suave!" : ""}`}
+        className={`${b} text-[#1d7a69]! [[data-theme=dark]_&]:text-[#6fd3bf]! ${abierto ? "border-asistio! bg-asistio-suave!" : ""}`}
       >
         <IconoCalendario />
       </button>
@@ -102,9 +121,11 @@ export default function DateNav({ fecha, onPrev, onNext, onHoy, onFecha }: Props
         onClick={onHoy}
         aria-hidden={esHoy}
         tabIndex={esHoy ? -1 : 0}
-        className={`h-8 rounded-[10px] bg-marca px-3 text-[13px] font-bold whitespace-nowrap text-marca-tinta ${esHoy ? "invisible" : ""}`}
+        className={`rounded-[10px] bg-marca font-bold whitespace-nowrap text-marca-tinta ${compacto ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-[13px]"} ${
+          esHoy ? (compacto ? "hidden" : "invisible") : ""
+        }`}
       >
-        Volver a hoy
+        {compacto ? "Hoy" : "Volver a hoy"}
       </button>
       {abierto && (
         <Calendario

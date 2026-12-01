@@ -21,6 +21,8 @@ interface Props {
   // Los turnos que ofrece el salón (ver turnosDelSalon en lib/turno.ts). Si
   // viene, manda sobre permiteMerienda.
   turnos?: Turno[];
+  // Versión chica para el mapa del salón (ver PlanoSalon).
+  compacto?: boolean;
 }
 
 const NOMBRES: Record<Turno, string> = { almuerzo: "Almuerzo", merienda: "Merienda", cena: "Cena" };
@@ -49,11 +51,11 @@ function IconoTurno({ turno }: { turno: Turno }) {
 // Interruptor sol / luna (mockup capax-rediseno-panel, «Píldoras y sol/luna»):
 // una pastilla que se desliza al turno elegido. Con merienda tiene tres
 // lugares. Mismo anillo rojo de aviso que SalonSelector.
-export default function TurnoToggle({ turno, onCambiar, permiteMerienda = false, turnosConAviso, turnos: delSalon }: Props) {
+export default function TurnoToggle({ turno, onCambiar, permiteMerienda = false, turnosConAviso, turnos: delSalon, compacto = false }: Props) {
   const turnos: Turno[] = delSalon ?? (permiteMerienda ? ["almuerzo", "merienda", "cena"] : ["almuerzo", "cena"]);
   const indice = Math.max(0, turnos.indexOf(turno));
   return (
-    <div className="turno-toggle relative inline-grid rounded-[14px] border border-borde bg-fondo p-1" style={{ gridTemplateColumns: `repeat(${turnos.length}, minmax(0, 1fr))` }}>
+    <div className={`turno-toggle relative inline-grid border border-borde bg-fondo p-1 ${compacto ? "rounded-xl" : "rounded-[14px]"}`} style={{ gridTemplateColumns: `repeat(${turnos.length}, minmax(0, 1fr))` }}>
       <i
         aria-hidden="true"
         className="turno-pulgar absolute top-1 bottom-1 left-1 rounded-[10px] bg-marca shadow-[0_2px_8px_-3px_rgba(0,0,0,0.45)]"
@@ -69,7 +71,7 @@ export default function TurnoToggle({ turno, onCambiar, permiteMerienda = false,
             onClick={() => onCambiar(t)}
             aria-pressed={activo}
             title={conAviso ? `Hay reservas cargadas en ${NOMBRES[t]}` : undefined}
-            className={`relative isolate z-[1] flex items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-2 text-sm font-bold whitespace-nowrap transition-colors duration-300 ${conAviso ? "boton-salon-aviso" : ""} ${
+            className={`relative isolate z-[1] flex items-center justify-center gap-1.5 rounded-[10px] font-bold whitespace-nowrap ${compacto ? "px-4 py-1 text-[13px]" : "px-3.5 py-2 text-sm"} transition-colors duration-300 ${conAviso ? "boton-salon-aviso" : ""} ${
               activo ? "text-marca-tinta" : "text-tinta-suave hover:text-tinta"
             }`}
           >

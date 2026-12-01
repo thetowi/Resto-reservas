@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, getDia, getMeta, guardarDefaultDivisionMesa, patchMesa } from "@/lib/api";
 import { esAdmin, haySesion } from "@/lib/auth";
@@ -209,24 +208,13 @@ function PlanoPageInterno() {
   if (!listo) return null;
 
   return (
-    <div className="mx-auto max-w-[1700px] px-6 py-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <Link href="/" className="text-xs text-tinta-suave underline hover:text-tinta">
-            ← Volver a reservas
-          </Link>
-          <h1 className="mt-1 text-lg font-bold">
-            Plano del salón{" "}
-            <span className="font-normal text-tinta-suave">
-              — {formatFechaLarga(fecha)} ·{" "}
-              {turno === "almuerzo" ? "Almuerzo" : turno === "merienda" ? "Merienda" : "Cena"}
-            </span>
-          </h1>
-        </div>
-        {salonId !== null && (
-          <SalonSelector salones={salones} salonId={salonId} onCambiar={setSalonId} />
-        )}
-      </div>
+    <div className="mx-auto max-w-[1800px] px-4 py-3 sm:px-5">
+      {/* Todo lo de arriba (volver, salón, día, turno) va en la barra
+          compacta del mapa (ver PlanoSalon), para dejarle lugar al plano. */}
+      <h1 className="sr-only">
+        Plano del salón — {formatFechaLarga(fecha)} ·{" "}
+        {turno === "almuerzo" ? "Almuerzo" : turno === "merienda" ? "Merienda" : "Cena"}
+      </h1>
 
       {error && (
         <div className="mb-4 rounded-xl bg-ocupada-suave px-4 py-2.5 text-sm text-ocupada">{error}</div>
@@ -256,6 +244,8 @@ function PlanoPageInterno() {
           turnoInicial={turno}
           permiteMerienda={permiteMerienda}
           salonNombre={salones.find((s) => s.id === salonId)?.nombre}
+          volverHref="/"
+          selectorSalon={<SalonSelector compacto salones={salones} salonId={salonId} onCambiar={setSalonId} />}
         />
       )}
     </div>
