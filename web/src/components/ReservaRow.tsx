@@ -146,6 +146,20 @@ export default function ReservaRow({
   const [local, setLocal] = useState(reserva);
   const focusedField = useRef<string | null>(null);
 
+  // Animaciones al tildar (ver .fila-ola, .chk y .mesa-cierra en
+  // globals.css): «Asistió» pinta la fila de verde con el tilde y un «+N
+  // pax»; «Pidió» deja caer el candado sobre la mesa.
+  const [efecto, setEfecto] = useState<{ tipo: "asistio" | "pidio"; n: number } | null>(null);
+  const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function disparar(tipo: "asistio" | "pidio") {
+    if (reloj.current) clearTimeout(reloj.current);
+    setEfecto({ tipo, n: Date.now() });
+    reloj.current = setTimeout(() => setEfecto(null), 1100);
+  }
+  useEffect(() => () => {
+    if (reloj.current) clearTimeout(reloj.current);
+  }, []);
+
   // Mesas que no tiene sentido ofrecer en el selector de esta fila, porque
   // ya estan tomadas por otro lado: asignadas a OTRA reserva de este mismo
   // turno que todavia no se retiro (se excluye la propia reserva del
@@ -233,7 +247,7 @@ export default function ReservaRow({
 
   return (
     <tr
-      className={filaClase + claseArrastre}
+      className={filaClase + claseArrastre + (efecto?.tipo === "asistio" ? " fila-ola" : "")}
       data-reserva-id={reserva.id}
       // El grupo que ocupa un sector completo se pinta del color del sector
       // (salvo que ya se haya tildado «Asistió», que tiene su propio verde).
@@ -280,20 +294,27 @@ export default function ReservaRow({
           ocupadasPorOtros={ocupadasPorOtros}
           onCambiar={onCambiarMesas}
           etiqueta={sectorDelGrupo ? `${sectorDelGrupo.nombre} (${local.mesaIds.length})` : undefined}
+          animarCandado={efecto?.tipo === "pidio"}
         />
       </td>
       <td className="w-14 text-center">
-        <input
-          type="checkbox"
-          className="h-[18px] w-[18px] cursor-pointer"
-          checked={local.pidioMesa}
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={local.pidioMesa}
+          aria-label="Pidió mesa"
+          className={`chk chk-pidio ${local.pidioMesa ? "on" : ""}`}
           title="Tildar si la mesa fue pedida puntualmente (por llamada o el huésped la solicitó): bloquea el selector de Mesa"
           onKeyDown={alPresionarTecla}
-          onChange={(e) => {
-            commit("pidioMesa", e.target.checked);
-            enviar({ pidioMesa: e.target.checked });
+          onClick={() => {
+            const nuevo = !local.pidioMesa;
+            commit("pidioMesa", nuevo);
+            enviar({ pidioMesa: nuevo });
+            if (nuevo) disparar("pidio");
           }}
-        />
+        >
+          <IconoCandado />
+        </button>
       </td>
       <td className="w-14">
         <input
@@ -362,31 +383,57 @@ export default function ReservaRow({
         />
       </td>
       <td className="text-center">
-        <input
-          type="checkbox"
-          className="h-[18px] w-[18px] cursor-pointer"
-          checked={local.asistio}
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={local.asistio}
+          aria-label="Asistió"
+          className={`chk chk-asistio ${local.asistio ? "on" : ""} ${efecto?.tipo === "asistio" ? "pop" : ""}`}
           onKeyDown={alPresionarTecla}
-          onChange={(e) => {
-            commit("asistio", e.target.checked);
-            enviar({ asistio: e.target.checked });
+          onClick={() => {
+            const nuevo = !local.asistio;
+            commit("asistio", nuevo);
+            enviar({ asistio: nuevo });
+            if (nuevo) disparar("asistio");
           }}
-        />
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+          {efecto?.tipo === "asistio" && (
+            <span key={efecto.n} aria-hidden="true">
+              {local.pax ? <span className="chk-burbuja">+{local.pax} pax</span> : null}
+              {Array.from({ length: 8 }, (_, k) => (
+                <i
+                  key={k}
+                  className="chk-chispa"
+                  style={{ "--dx": `${Math.cos((k / 8) * Math.PI * 2) * 18}px`, "--dy": `${Math.sin((k / 8) * Math.PI * 2) * 18}px` } as React.CSSProperties}
+                />
+              ))}
+            </span>
+          )}
+        </button>
       </td>
       <td className="w-14 text-center">
-        <input
-          type="checkbox"
-          className="h-[18px] w-[18px] cursor-pointer"
-          checked={local.retirada}
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={local.retirada}
+          aria-label="Se fue"
+          className={`chk chk-sefue ${local.retirada ? "on" : ""}`}
           title={
             'Tildar cuando la reserva ya vino, comió y se fue: libera su mesa para un walk-in u otra reserva, sin borrar en qué mesa estuvo sentada (independiente de "Asistió")'
           }
           onKeyDown={alPresionarTecla}
-          onChange={(e) => {
-            commit("retirada", e.target.checked);
-            enviar({ retirada: e.target.checked });
+          onClick={() => {
+            commit("retirada", !local.retirada);
+            enviar({ retirada: !local.retirada });
           }}
-        />
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        </button>
       </td>
       <td className="w-32">
         <CeldaRecibida reserva={reserva} numero={numeroLlegada} ahora={ahora} />
@@ -452,6 +499,8 @@ interface MesaSelectorProps {
   mesas: Mesa[];
   seleccionadas: number[];
   bloqueada: boolean;
+  // Al tildar «Pidió»: el candado cae sobre la mesa con un anillo.
+  animarCandado?: boolean;
   // Reserva ya marcada "Se fue" (ver ReservaRow.tsx): las mesas elegidas se
   // siguen mostrando (historial de dónde estuvo sentada), pero atenuadas y
   // sin poder reasignarlas hasta destildar "Se fue" — mismo criterio que
@@ -479,6 +528,7 @@ function MesaSelector({
   ocupadasPorOtros,
   onCambiar,
   etiqueta,
+  animarCandado = false,
 }: MesaSelectorProps) {
   const [abierto, setAbierto] = useState(false);
   const [estilo, setEstilo] = useState<React.CSSProperties | null>(null);
@@ -545,7 +595,7 @@ function MesaSelector({
   return (
     // Ancho fijo: con muchas mesas (un grupo que ocupa un sector) la columna
     // no se estira; la lista completa está en el título y en el desplegable.
-    <div className="relative w-24 max-w-24">
+    <div className={`relative w-24 max-w-24 ${animarCandado ? "mesa-cierra" : ""}`}>
       <button
         ref={botonRef}
         type="button"
@@ -557,7 +607,8 @@ function MesaSelector({
           bloqueada ? "anillo-pedida" : ""
         } ${capacidadInsuficiente ? "text-ocupada" : ""}`}
       >
-        <span className={`min-w-0 truncate ${retirada ? "line-through" : ""}`}>
+        {bloqueada && <IconoCandado className="candado-mesa" />}
+        <span className={`min-w-0 flex-1 truncate ${retirada ? "line-through" : ""}`}>
           {codigos.length === 0
             ? "—"
             : etiqueta
@@ -677,5 +728,15 @@ function EtiquetaOrigen({ origen, estado }: { origen?: Reserva["origen"]; estado
     >
       {canal}
     </span>
+  );
+}
+
+// Candado de «Pidió mesa» (en el tilde y sobre la mesa bloqueada).
+function IconoCandado({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden="true" className={`shrink-0 ${className}`}>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
   );
 }

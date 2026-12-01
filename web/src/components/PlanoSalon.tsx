@@ -1536,7 +1536,7 @@ function SelectorForma({
         aria-pressed={mesa.forma === "redonda"}
         className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
           mesa.forma === "redonda"
-            ? "border-marca bg-marca text-white"
+            ? "border-marca bg-marca text-marca-tinta"
             : "border-borde text-tinta-suave hover:bg-arena-suave"
         }`}
       >
@@ -1547,7 +1547,7 @@ function SelectorForma({
         aria-pressed={mesa.forma === "cuadrada"}
         className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
           mesa.forma === "cuadrada"
-            ? "border-marca bg-marca text-white"
+            ? "border-marca bg-marca text-marca-tinta"
             : "border-borde text-tinta-suave hover:bg-arena-suave"
         }`}
       >
@@ -1560,7 +1560,7 @@ function SelectorForma({
           title={mesa.fijada ? "Desfijar mesa (permitir arrastrarla)" : "Fijar mesa (bloquear el arrastre)"}
           className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
             mesa.fijada
-              ? "border-marca bg-marca text-white"
+              ? "border-marca bg-marca text-marca-tinta"
               : "border-borde text-tinta-suave hover:bg-arena-suave"
           }`}
         >
@@ -1583,7 +1583,7 @@ function SelectorForma({
           title="Recordar la posición/forma/fijado/rotación de esta mitad para la próxima vez que se divida esta mesa"
           className={`rounded-md border px-2 py-1 text-[11px] font-medium disabled:opacity-60 ${
             defaultGuardado
-              ? "border-marca bg-marca text-white"
+              ? "border-marca bg-marca text-marca-tinta"
               : "border-borde text-tinta-suave hover:bg-arena-suave"
           }`}
         >

@@ -193,7 +193,7 @@ export default function ReservasWebPage() {
                   setFiltro(f.clave);
                   setFiltroElegido(true);
                 }}
-                className={`rounded-md px-3 py-1.5 text-sm ${activo ? "bg-marca text-white" : "text-tinta-suave hover:bg-arena-suave"}`}
+                className={`rounded-md px-3 py-1.5 text-sm ${activo ? "bg-marca text-marca-tinta" : "text-tinta-suave hover:bg-arena-suave"}`}
               >
                 {f.titulo}
                 <span className={`ml-1.5 rounded-full px-1.5 text-[11px] font-bold ${activo ? "bg-white/20" : "bg-arena-suave"}`}>{n}</span>

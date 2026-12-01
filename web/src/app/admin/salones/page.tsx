@@ -316,7 +316,7 @@ export default function AdminSalonesPage() {
                     aria-selected={pestana === p.id}
                     onClick={() => setPestana(p.id)}
                     className={`rounded-xl px-3.5 py-2 text-[13.5px] font-semibold transition-colors ${
-                      pestana === p.id ? "bg-marca text-white" : "text-tinta-suave hover:bg-arena-suave hover:text-tinta"
+                      pestana === p.id ? "bg-marca text-marca-tinta" : "text-tinta-suave hover:bg-arena-suave hover:text-tinta"
                     }`}
                   >
                     {p.nombre}
@@ -335,7 +335,7 @@ export default function AdminSalonesPage() {
               )}
 
               {hayCambios && (
-                <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-marca py-2.5 pr-3 pl-4 text-white shadow-[0_18px_40px_-16px_rgba(12,38,55,0.6)]">
+                <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-marca py-2.5 pr-3 pl-4 text-marca-tinta shadow-[0_18px_40px_-16px_rgba(12,38,55,0.6)]">
                   <span className="text-[13.5px]">Cambios sin guardar en {original.nombre}</span>
                   <span className="flex gap-1.5">
                     <button
@@ -447,7 +447,7 @@ function ListaSalones({
               setSobre(null);
             }}
             className={`grid grid-cols-[auto_minmax(0,1fr)] items-center rounded-xl transition-colors ${
-              sel ? "bg-marca text-white" : "hover:bg-arena-suave"
+              sel ? "bg-marca text-marca-tinta" : "hover:bg-arena-suave"
             } ${moviendo === s.id ? "opacity-50" : ""} ${sobre === s.id && moviendo !== s.id ? "ring-2 ring-asistio" : ""}`}
           >
             <button
@@ -508,7 +508,7 @@ function ListaSalones({
           type="button"
           disabled={creando || !nuevo.trim()}
           onClick={crear}
-          className="rounded-lg bg-marca px-3 py-1.5 text-[13px] font-bold text-white disabled:opacity-40"
+          className="rounded-lg bg-marca px-3 py-1.5 text-[13px] font-bold text-marca-tinta disabled:opacity-40"
         >
           + Nuevo
         </button>
@@ -750,7 +750,7 @@ function SeccionTurnos({
                       tabIndex={on ? 0 : -1}
                       onClick={() => setDias(t, alternarDia(dias, i))}
                       className={`h-[30px] w-8 rounded-lg border text-[12.5px] font-bold ${
-                        abre ? "border-marca bg-marca text-white" : "border-borde bg-superficie text-tinta-suave"
+                        abre ? "border-marca bg-marca text-marca-tinta" : "border-borde bg-superficie text-tinta-suave"
                       }`}
                     >
                       {d.corto}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { NOMBRE_CLIENTE } from "@/lib/marca";
+import { SCRIPT_TEMA_INICIAL } from "@/lib/tema";
 
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import AppConBarra from "@/components/AppConBarra";
@@ -17,23 +18,11 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "capax", statusBarStyle: "default" },
 };
 
-// Fija el tema (claro/oscuro) ANTES del primer render, leyendo la
-// preferencia guardada en localStorage o, si el usuario nunca eligio nada
-// todavia, el modo oscuro del sistema operativo. Va como script inline y
-// bloqueante a proposito (no un componente de React) para evitar el
-// "flash" de tema incorrecto que se veria si esto corriera recien despues
-// de hidratar.
-const TEMA_SCRIPT = `
-(function () {
-  try {
-    var guardado = localStorage.getItem("barrancas-theme");
-    var tema = guardado || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    // El link de reservas para clientes va siempre en modo claro.
-    if (location.pathname.indexOf("/reservar") === 0) tema = "light";
-    document.documentElement.dataset.theme = tema;
-  } catch (e) {}
-})();
-`;
+// Fija el tema (claro/oscuro) ANTES del primer render (ver lib/tema.ts):
+// el que se fijó a mano o, en automático, el del turno de la hora. Va
+// como script inline y bloqueante a propósito para evitar el «flash» de
+// tema incorrecto. El link de reservas va siempre en claro.
+const TEMA_SCRIPT = SCRIPT_TEMA_INICIAL;
 
 export default function RootLayout({
   children,

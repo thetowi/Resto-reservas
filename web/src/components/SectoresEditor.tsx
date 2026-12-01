@@ -174,7 +174,7 @@ export default function SectoresEditor({ salonId, mesas, sectores, onSectores, o
                 maxLength={40}
                 className="w-32 rounded-lg border border-borde bg-fondo px-2 py-1 text-sm"
               />
-              <button type="submit" className="rounded-lg bg-marca px-2.5 py-1 text-sm text-white">
+              <button type="submit" className="rounded-lg bg-marca px-2.5 py-1 text-sm text-marca-tinta">
                 Agregar
               </button>
               <button type="button" onClick={() => setNuevo(null)} className="px-1.5 text-sm text-tinta-suave">

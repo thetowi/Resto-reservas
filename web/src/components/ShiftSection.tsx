@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import TurnoCerrado, { Persiana } from "./TurnoCerrado";
 import { ApiError, crearReserva, reducirSalonPorTurno, toggleCierre } from "@/lib/api";
 import type { Espera, FechaCerradaWeb, Mesa, Salon, Turno, TurnoData } from "@/lib/types";
 import { excedioTolerancia, toleranciaDe } from "@/lib/tolerancia";
@@ -47,6 +48,23 @@ export default function ShiftSection({
 }: Props) {
   const { confirmar, preguntar } = useConfirm();
   const { reservas, totalPax, totalAsistio, mesasOcupadas } = data;
+
+  // Al reabrir el turno, la persiana sube sobre la planilla (TurnoCerrado).
+  const [subiendo, setSubiendo] = useState(false);
+  const estabaCerrado = useRef(data.estaCerrado);
+  const claveTurno = `${fecha}-${turno}-${salonId}`;
+  const claveAnterior = useRef(claveTurno);
+  useEffect(() => {
+    const mismoTurno = claveAnterior.current === claveTurno;
+    claveAnterior.current = claveTurno;
+    if (mismoTurno && estabaCerrado.current && !data.estaCerrado) {
+      setSubiendo(true);
+      const id = setTimeout(() => setSubiendo(false), 800);
+      estabaCerrado.current = data.estaCerrado;
+      return () => clearTimeout(id);
+    }
+    estabaCerrado.current = data.estaCerrado;
+  }, [data.estaCerrado, claveTurno]);
 
   // Evento con menú especial (ver components/VentasEvento.tsx): pestañas
   // Reservas / Ventas. Arranca en Ventas antes del día y en Reservas el día
@@ -145,7 +163,10 @@ export default function ShiftSection({
   }
 
   async function onReabrir() {
-    if (!(await confirmar(`¿Reabrir "${titulo}"? Vuelve a aceptar reservas.`))) return;
+    const texto = data.cerradoPorSalon
+      ? `¿Abrir "${titulo}" igual este día? Este salón normalmente no abre este turno.`
+      : `¿Reabrir "${titulo}"? Vuelve a aceptar reservas.`;
+    if (!(await confirmar(texto))) return;
     setEnviandoCierre(true);
     try {
       await toggleCierre(fecha, turno, salonId, undefined, false);
@@ -188,23 +209,17 @@ export default function ShiftSection({
 
   if (data.estaCerrado) {
     return (
-      <section>
-        <div className="rounded-2xl border border-borde bg-superficie p-8 text-center shadow-sm">
-          <h2 className="mb-2 text-base tracking-wide text-tinta-suave uppercase">{titulo} — Turno cerrado</h2>
-          <p className="mx-auto mb-4 max-w-md text-sm text-tinta-suave">
-            {data.motivoCierre ? `Motivo: ${data.motivoCierre}` : "No se están tomando reservas para este turno."}
-          </p>
-          {admin && (
-            <button
-              onClick={onReabrir}
-              disabled={enviandoCierre}
-              className="rounded-lg border border-arena px-4 py-2 text-sm hover:bg-arena-suave disabled:opacity-50"
-            >
-              Reabrir turno
-            </button>
-          )}
-        </div>
-      </section>
+      <TurnoCerrado
+        key={`${fecha}-${turno}-${salonId}`}
+        titulo={titulo}
+        turno={turno}
+        motivo={data.motivoCierre}
+        porSalon={!!data.cerradoPorSalon}
+        salon={salones.find((s) => s.id === salonId)}
+        admin={admin}
+        enviando={enviandoCierre}
+        onReabrir={onReabrir}
+      />
     );
   }
 
@@ -231,7 +246,8 @@ export default function ShiftSection({
   return (
     <section>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_260px]">
-        <div className="rounded-2xl border border-borde bg-superficie p-4.5 shadow-sm">
+        <div className="relative overflow-hidden rounded-2xl border border-borde bg-superficie p-4.5 shadow-sm">
+          {subiendo && <Persiana subiendo />}
           <div className={`mb-3 flex items-center justify-between gap-2 border-l-4 pl-2.5 ${evento ? "border-evento" : "border-arena"}`}>
             <h2 className="text-base tracking-wide uppercase">{titulo}</h2>
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -503,7 +519,7 @@ export default function ShiftSection({
               <button
                 onClick={onConfirmarReducir}
                 disabled={enviandoReduccion}
-                className="rounded-lg bg-marca px-3.5 py-1.5 text-sm text-white disabled:opacity-50"
+                className="rounded-lg bg-marca px-3.5 py-1.5 text-sm text-marca-tinta disabled:opacity-50"
               >
                 {enviandoReduccion ? "Guardando…" : "Confirmar"}
               </button>

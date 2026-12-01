@@ -381,7 +381,7 @@ export default function MesasPanel({
                 <button
                   type="button"
                   onClick={() => onConfirmarEditar(m)}
-                  className="rounded-md bg-marca px-2 py-1 text-xs text-white"
+                  className="rounded-md bg-marca px-2 py-1 text-xs text-marca-tinta"
                 >
                   Guardar
                 </button>
@@ -426,7 +426,7 @@ export default function MesasPanel({
                 <button
                   type="button"
                   onClick={() => onConfirmarDividir(m)}
-                  className="rounded-md bg-marca px-2 py-1 text-xs text-white"
+                  className="rounded-md bg-marca px-2 py-1 text-xs text-marca-tinta"
                 >
                   Dividir
                 </button>

@@ -110,7 +110,7 @@ export function ModalCierreWeb({
                 type="button"
                 aria-pressed={soloTurno === valor}
                 onClick={() => setSoloTurno(valor as boolean)}
-                className={`rounded-full border px-3 py-1.5 text-sm ${soloTurno === valor ? "border-transparent bg-marca font-semibold text-white" : "border-borde hover:bg-arena-suave"}`}
+                className={`rounded-full border px-3 py-1.5 text-sm ${soloTurno === valor ? "border-transparent bg-marca font-semibold text-marca-tinta" : "border-borde hover:bg-arena-suave"}`}
               >
                 {texto as string}
               </button>
@@ -157,7 +157,7 @@ export function ModalCierreWeb({
           <button type="button" onClick={onCerrar} className="rounded-lg px-3 py-1.5 text-sm text-tinta-suave hover:bg-arena-suave">
             Cancelar
           </button>
-          <button type="button" onClick={guardar} disabled={guardando} className="rounded-lg bg-marca px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="button" onClick={guardar} disabled={guardando} className="rounded-lg bg-marca px-3 py-1.5 text-sm font-semibold text-marca-tinta disabled:opacity-50">
             {guardando ? "Guardando…" : cierre ? "Guardar" : "Cerrar reservas web"}
           </button>
         </div>

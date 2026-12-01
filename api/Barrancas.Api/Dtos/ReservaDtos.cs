@@ -62,7 +62,10 @@ public record TurnoDataDto(
     // tiene sectores). Ver Models/SectorTurno.cs.
     List<SectorTurnoDto>? Sectores = null,
     // Si ese turno es un evento con menú especial (ver Models/Evento.cs).
-    EventoTurnoDto? Evento = null
+    EventoTurnoDto? Evento = null,
+    // Cerrado porque el salón no abre ese turno ese día (Admin → Salones),
+    // no porque alguien lo cerró a mano.
+    bool CerradoPorSalon = false
 );
 
 // Merienda viene null para los salones que no la ofrecen (ver

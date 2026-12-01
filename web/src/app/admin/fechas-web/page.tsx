@@ -122,7 +122,7 @@ export default function FechasWebPage() {
           </p>
         </div>
         {!form && (
-          <button type="button" onClick={() => setForm(vacio())} className="rounded-lg bg-marca px-3.5 py-2 text-sm font-semibold text-white">
+          <button type="button" onClick={() => setForm(vacio())} className="rounded-lg bg-marca px-3.5 py-2 text-sm font-semibold text-marca-tinta">
             + Agregar fechas
           </button>
         )}
@@ -156,7 +156,7 @@ export default function FechasWebPage() {
                     type="button"
                     aria-pressed={form.alcance === a.valor}
                     onClick={() => setForm({ ...form, alcance: a.valor })}
-                    className={`rounded-full border px-3 py-1.5 text-sm ${form.alcance === a.valor ? "border-transparent bg-marca font-semibold text-white" : "border-borde bg-superficie hover:bg-arena-suave"}`}
+                    className={`rounded-full border px-3 py-1.5 text-sm ${form.alcance === a.valor ? "border-transparent bg-marca font-semibold text-marca-tinta" : "border-borde bg-superficie hover:bg-arena-suave"}`}
                   >
                     {a.texto}
                   </button>
@@ -182,7 +182,7 @@ export default function FechasWebPage() {
               <button type="button" onClick={() => setForm(null)} className="rounded-lg px-3 py-1.5 text-sm text-tinta-suave hover:bg-arena-suave">
                 Cancelar
               </button>
-              <button type="button" onClick={guardar} disabled={guardando || !form.desde} className="rounded-lg bg-marca px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+              <button type="button" onClick={guardar} disabled={guardando || !form.desde} className="rounded-lg bg-marca px-3.5 py-1.5 text-sm font-semibold text-marca-tinta disabled:opacity-50">
                 {guardando ? "Guardando…" : "Guardar"}
               </button>
             </div>

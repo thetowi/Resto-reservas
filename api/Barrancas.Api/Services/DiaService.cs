@@ -78,7 +78,7 @@ public class DiaService
     // creadas por cada consulta anonima.
     public async Task<TurnoDataDto> GetTurnoAsync(DateOnly fecha, Turno turno, int salonId, bool sembrar = true)
     {
-        var (cerrado, motivoCierre) = await EstadoCierreAsync(fecha, turno, salonId);
+        var (cerrado, motivoCierre, porSalon) = await EstadoCierreAsync(fecha, turno, salonId);
 
         // Si esta cerrado no tiene sentido pre-generar las filas default del
         // turno (ver SeedTurnoSiVacioAsync): no se van a cargar reservas,
@@ -229,7 +229,7 @@ public class DiaService
 
         return new TurnoDataDto(
             fecha, turno, salonId, reservas, totalPax, totalAsistio, mesasOcupadas, mesasPedidas, mesasWalkIn,
-            cerrado, motivoCierre, mesas, sectoresDto, evento is null ? null : EventosService.ATurno(evento));
+            cerrado, motivoCierre, mesas, sectoresDto, evento is null ? null : EventosService.ATurno(evento), porSalon);
     }
 
     private static readonly string[] NombreDia = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábados", "domingos"];
@@ -240,21 +240,23 @@ public class DiaService
     /// (ver Salon.AbreEl), salvo que se haya reabierto para ese día
     /// (CierreTurno.Reabierto). Devuelve también el motivo para mostrar.
     /// </summary>
-    public async Task<(bool Cerrado, string? Motivo)> EstadoCierreAsync(DateOnly fecha, Turno turno, int salonId)
+    // PorSalon: cerrado porque el salón no abre ese turno ese día (su
+    // configuración), no porque alguien lo cerró a mano.
+    public async Task<(bool Cerrado, string? Motivo, bool PorSalon)> EstadoCierreAsync(DateOnly fecha, Turno turno, int salonId)
     {
         var cierre = await _db.CierresTurno
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Fecha == fecha && c.Turno == turno && c.SalonId == salonId);
-        if (cierre is not null) return cierre.Reabierto ? (false, null) : (true, cierre.Motivo);
+        if (cierre is not null) return cierre.Reabierto ? (false, null, false) : (true, cierre.Motivo, false);
 
         var salon = await _db.Salones.AsNoTracking().FirstOrDefaultAsync(s => s.Id == salonId);
-        if (salon is null) return (false, null);
-        if (!salon.Ofrece(turno)) return (true, $"Este salón no ofrece {turno.ToString().ToLowerInvariant()}.");
+        if (salon is null) return (false, null, false);
+        if (!salon.Ofrece(turno)) return (true, $"Este salón no ofrece {turno.ToString().ToLowerInvariant()}.", true);
         if (!salon.AbreEl(turno, fecha))
         {
-            return (true, $"Este salón no abre los {NombreDia[((int)fecha.DayOfWeek + 6) % 7]} ({turno.ToString().ToLowerInvariant()}).");
+            return (true, $"Este salón no abre los {NombreDia[((int)fecha.DayOfWeek + 6) % 7]} ({turno.ToString().ToLowerInvariant()}).", true);
         }
-        return (false, null);
+        return (false, null, false);
     }
 
     public async Task<bool> TurnoCerradoAsync(DateOnly fecha, Turno turno, int salonId) =>

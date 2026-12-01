@@ -322,7 +322,7 @@ export default function SectoresTurnoModal({
               type="button"
               onClick={confirmar}
               disabled={enviando || problemas.length > 0}
-              className="rounded-lg bg-marca px-3.5 py-1.5 text-sm text-white disabled:opacity-50"
+              className="rounded-lg bg-marca px-3.5 py-1.5 text-sm text-marca-tinta disabled:opacity-50"
             >
               {enviando ? "Guardando…" : "Confirmar"}
             </button>

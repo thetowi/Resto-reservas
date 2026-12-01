@@ -301,6 +301,9 @@ export interface TurnoData {
   sectores?: SectorTurno[];
   // Si el turno es un evento con menú especial (ver Evento).
   evento?: EventoTurno | null;
+  // Cerrado porque el salón no abre ese turno ese día (Admin → Salones), no
+  // porque alguien lo cerró a mano.
+  cerradoPorSalon?: boolean;
 }
 
 // Elemento de referencia del plano visual (no es una mesa): un cartel de

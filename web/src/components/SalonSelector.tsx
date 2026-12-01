@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import type { Salon } from "@/lib/types";
 
 interface Props {
@@ -11,6 +13,11 @@ interface Props {
   // mirando ahora. Al salón elegido nunca se le marca el aviso (no hace
   // falta avisarse a uno mismo), aunque tenga reservas.
   salonesConAviso?: Set<number>;
+  // Reservas de cada salón en el turno que se mira (el número de la píldora).
+  conteos?: Record<number, number>;
+  // Salones que ese día no abren: no se muestran, pero se pueden abrir igual
+  // desde el «+» (para reabrir un día puntual, por ejemplo).
+  ocultos?: Salon[];
 }
 
 // Selector de salón (Restaurant, Lobby bar, etc): control segmentado, igual
@@ -20,14 +27,16 @@ interface Props {
 //
 // Un salón con reservas cargadas en otro lado (ver salonesConAviso) lleva
 // el anillo rojo que recorre el borde (.boton-salon-aviso en globals.css).
-export default function SalonSelector({ salones, salonId, onCambiar, salonesConAviso }: Props) {
+export default function SalonSelector({ salones, salonId, onCambiar, salonesConAviso, conteos, ocultos = [] }: Props) {
+  const [verOcultos, setVerOcultos] = useState(false);
   if (salones.length === 0) return null;
 
   return (
-    <div className="inline-flex flex-nowrap gap-1 rounded-[13px] border border-borde bg-arena-suave p-1">
+    <div className="relative inline-flex flex-nowrap gap-1 rounded-[14px] border border-borde bg-fondo p-1">
       {salones.map((s) => {
         const activo = s.id === salonId;
         const conAviso = !activo && (salonesConAviso?.has(s.id) ?? false);
+        const n = conteos?.[s.id];
         return (
           <button
             key={s.id}
@@ -35,22 +44,63 @@ export default function SalonSelector({ salones, salonId, onCambiar, salonesConA
             onClick={() => onCambiar(s.id)}
             aria-pressed={activo}
             title={conAviso ? `Hay reservas cargadas en ${s.nombre}` : undefined}
-            className={`relative isolate rounded-[10px] px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${conAviso ? "boton-salon-aviso" : ""} ${
-              activo ? "bg-marca text-white" : "text-tinta-suave hover:text-tinta"
+            className={`relative isolate flex items-center gap-2 rounded-[10px] px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors duration-300 ${conAviso ? "boton-salon-aviso" : ""} ${
+              activo ? "bg-marca text-marca-tinta shadow-[0_2px_8px_-3px_rgba(0,0,0,0.4)]" : "text-tinta-suave hover:text-tinta"
             }`}
           >
             {s.color && (
               // El color del salón (Admin → Salones), para reconocerlo de un vistazo.
               <span
                 aria-hidden
-                className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle ring-1 ring-white/70"
-                style={{ background: s.color }}
+                className="inline-block h-2 w-2 shrink-0 rounded-full"
+                style={{ background: s.color, boxShadow: activo ? "0 0 0 2px var(--color-marca-tinta)" : undefined }}
               />
             )}
             {s.nombre}
+            {n !== undefined && (
+              <span
+                className={`rounded-full px-1.5 text-[11px] font-extrabold tabular-nums ${activo ? "bg-marca-tinta/20 text-marca-tinta" : "bg-arena-suave text-tinta-suave"}`}
+                title={`${n} ${n === 1 ? "reserva" : "reservas"} en este turno`}
+              >
+                {n}
+              </span>
+            )}
           </button>
         );
       })}
+      {ocultos.length > 0 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setVerOcultos((v) => !v)}
+            aria-expanded={verOcultos}
+            title={`${ocultos.length === 1 ? "1 salón no abre" : `${ocultos.length} salones no abren`} este día`}
+            className="rounded-[10px] px-2.5 text-sm font-bold text-tinta-suave hover:bg-arena-suave hover:text-tinta"
+          >
+            +{ocultos.length}
+          </button>
+          {verOcultos && (
+            <div className="absolute top-full right-0 z-30 mt-1.5 grid min-w-56 gap-0.5 rounded-xl border border-borde bg-superficie p-1.5 shadow-lg">
+              <small className="px-2.5 pt-1 pb-1.5 text-[11px] text-tinta-suave">No abren este día</small>
+              {ocultos.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => {
+                    setVerOcultos(false);
+                    onCambiar(s.id);
+                  }}
+                  className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-arena-suave"
+                >
+                  {s.color && <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: s.color }} />}
+                  {s.nombre}
+                  <span className="ml-auto text-[11px] text-tinta-suave">cerrado</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

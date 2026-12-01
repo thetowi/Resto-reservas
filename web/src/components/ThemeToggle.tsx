@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { guardarModo } from "@/lib/tema";
 
-const STORAGE_KEY = "barrancas-theme";
 
 type Tema = "light" | "dark";
 
@@ -32,7 +32,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
   function alternar() {
     const nuevo: Tema = tema === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = nuevo;
-    localStorage.setItem(STORAGE_KEY, nuevo);
+    guardarModo(nuevo === "dark" ? "oscuro" : "claro");
     setTema(nuevo);
   }
 

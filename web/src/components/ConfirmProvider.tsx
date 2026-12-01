@@ -105,7 +105,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 autoFocus={peticion.tipo === "confirm"}
                 onClick={() => cerrar(peticion.tipo === "confirm" ? true : valor)}
-                className="rounded-lg bg-marca px-3 py-1.5 text-sm text-white"
+                className="rounded-lg bg-marca px-3 py-1.5 text-sm text-marca-tinta"
               >
                 {peticion.tipo === "confirm" ? peticion.textoConfirmar : "Aceptar"}
               </button>

@@ -25,11 +25,40 @@ interface Props {
 
 const NOMBRES: Record<Turno, string> = { almuerzo: "Almuerzo", merienda: "Merienda", cena: "Cena" };
 
-// Control segmentado, igual que SalonSelector (mismo anillo rojo de aviso).
+// Sol (almuerzo), sol bajando en el horizonte (merienda) y luna (cena).
+function IconoTurno({ turno }: { turno: Turno }) {
+  return (
+    <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true" className="shrink-0">
+      {turno === "almuerzo" ? (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </>
+      ) : turno === "merienda" ? (
+        <>
+          <path d="M7 17a5 5 0 0 1 10 0" />
+          <path d="M3 17h18M12 6v3M5.6 9.6l1.5 1.5M18.4 9.6l-1.5 1.5M8 21h8" />
+        </>
+      ) : (
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+      )}
+    </svg>
+  );
+}
+
+// Interruptor sol / luna (mockup capax-rediseno-panel, «Píldoras y sol/luna»):
+// una pastilla que se desliza al turno elegido. Con merienda tiene tres
+// lugares. Mismo anillo rojo de aviso que SalonSelector.
 export default function TurnoToggle({ turno, onCambiar, permiteMerienda = false, turnosConAviso, turnos: delSalon }: Props) {
   const turnos: Turno[] = delSalon ?? (permiteMerienda ? ["almuerzo", "merienda", "cena"] : ["almuerzo", "cena"]);
+  const indice = Math.max(0, turnos.indexOf(turno));
   return (
-    <div className="inline-flex gap-1 rounded-[13px] border border-borde bg-arena-suave p-1">
+    <div className="turno-toggle relative inline-grid rounded-[14px] border border-borde bg-fondo p-1" style={{ gridTemplateColumns: `repeat(${turnos.length}, minmax(0, 1fr))` }}>
+      <i
+        aria-hidden="true"
+        className="turno-pulgar absolute top-1 bottom-1 left-1 rounded-[10px] bg-marca shadow-[0_2px_8px_-3px_rgba(0,0,0,0.45)]"
+        style={{ width: `calc((100% - 8px) / ${turnos.length})`, transform: `translateX(${indice * 100}%)` }}
+      />
       {turnos.map((t) => {
         const activo = t === turno;
         const conAviso = !activo && (turnosConAviso?.has(t) ?? false);
@@ -40,10 +69,11 @@ export default function TurnoToggle({ turno, onCambiar, permiteMerienda = false,
             onClick={() => onCambiar(t)}
             aria-pressed={activo}
             title={conAviso ? `Hay reservas cargadas en ${NOMBRES[t]}` : undefined}
-            className={`relative isolate rounded-[10px] px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${conAviso ? "boton-salon-aviso" : ""} ${
-              activo ? "bg-marca text-white" : "text-tinta-suave hover:text-tinta"
+            className={`relative isolate z-[1] flex items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-2 text-sm font-bold whitespace-nowrap transition-colors duration-300 ${conAviso ? "boton-salon-aviso" : ""} ${
+              activo ? "text-marca-tinta" : "text-tinta-suave hover:text-tinta"
             }`}
           >
+            <IconoTurno turno={t} />
             {NOMBRES[t]}
           </button>
         );

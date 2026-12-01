@@ -12,6 +12,8 @@ import type { ResumenReservasWeb } from "@/lib/types";
 import { SimboloCapax, WordmarkCapax } from "./MarcaCapax";
 import AvisosDispositivo from "./AvisosDispositivo";
 import { IconoTema } from "./ThemeToggle";
+import { aplicarTema, guardarModo, leerModo, temaActual, temaPara, type ModoTema } from "@/lib/tema";
+import { turnoPorDefecto } from "@/lib/turno";
 
 // Barra lateral del panel (opción 3 del mockup capax-barra-lateral-logo):
 // cerrada muestra solo los iconos, el circulito de capax y la burbuja de
@@ -52,7 +54,6 @@ function contextoPlano() {
     return "/plano";
   }
 }
-const STORAGE_TEMA = "barrancas-theme";
 
 type Icono = "campana" | "reloj" | "reservas" | "web" | "mapa" | "reportes" | "imprimir" | "mesas" | "salones" | "eventos" | "fechas" | "restaurante" | "usuarios" | "chinche" | "llave" | "luna" | "sol" | "salir";
 
@@ -186,6 +187,8 @@ export default function BarraLateral() {
   const [tocada, setTocada] = useState(false);
   const [menuUsuario, setMenuUsuario] = useState(false);
   const [tema, setTema] = useState<"light" | "dark">("light");
+  // Automático (según el turno), o fijo en claro / oscuro (ver lib/tema.ts).
+  const [modo, setModo] = useState<ModoTema>("auto");
   const [animar, setAnimar] = useState(false);
   const [avisos, setAvisos] = useState<ResumenReservasWeb | null>(null);
   const [vistaCel, setVistaCel] = useState<"res" | "mesas">("res");
@@ -198,7 +201,8 @@ export default function BarraLateral() {
     setAdmin(esAdmin());
     setNombre(getNombre());
     setFija(leerFija());
-    setTema(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    setTema(temaActual());
+    setModo(leerModo());
     setAnimar(!introMarcaVista());
     marcarIntroMarcaVista();
     // Si este navegador tiene los avisos prendidos, se le recuerda al
@@ -298,16 +302,31 @@ export default function BarraLateral() {
     }
   }
 
-  function alternarTema() {
-    const nuevo = tema === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = nuevo;
-    try {
-      localStorage.setItem(STORAGE_TEMA, nuevo);
-    } catch {
-      // sin almacenamiento: vale para esta visita
+  // El ícono sigue al tema real (en automático lo cambia el panel al
+  // cambiar de turno).
+  useEffect(() => {
+    const obs = new MutationObserver(() => setTema(temaActual()));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => obs.disconnect();
+  }, []);
+
+  // Automático → claro → oscuro → automático.
+  function alternarTema(e: React.MouseEvent<HTMLElement>) {
+    const nuevo: ModoTema = modo === "auto" ? "claro" : modo === "claro" ? "oscuro" : "auto";
+    setModo(nuevo);
+    guardarModo(nuevo);
+    // En el panel, el automático lo resuelve el turno elegido (escucha el aviso).
+    if (nuevo !== "auto" || pathname !== "/") {
+      aplicarTema(temaPara(nuevo, turnoPorDefecto()), e.currentTarget);
     }
-    setTema(nuevo);
   }
+  const textoTema = modo === "auto" ? "Modo automático" : modo === "claro" ? "Modo claro" : "Modo oscuro";
+  const ayudaTema =
+    modo === "auto"
+      ? "Automático: claro en almuerzo y merienda, oscuro en cena. Tocá para fijarlo en claro."
+      : modo === "claro"
+        ? "Fijo en claro. Tocá para fijarlo en oscuro."
+        : "Fijo en oscuro. Tocá para volver al automático según el turno.";
 
   // «Salir» cierra también la sesión recordada de este dispositivo y le
   // saca los avisos (ver api/Controllers/AuthController.cs → salir).
@@ -436,9 +455,9 @@ export default function BarraLateral() {
               {it.texto}
             </Link>
           ))}
-          <button type="button" onClick={alternarTema}>
+          <button type="button" onClick={alternarTema} title={ayudaTema}>
             <IconoTema oscuro={tema === "dark"} />
-            {tema === "dark" ? "Modo claro" : "Modo oscuro"}
+            {textoTema}
           </button>
           <Link href="/cambiar-password">
             <Ico n="llave" size={20} />
@@ -553,13 +572,17 @@ export default function BarraLateral() {
           type="button"
           className="bl-item bl-tema"
           onClick={alternarTema}
-          data-nombre={tema === "dark" ? "Modo claro" : "Modo oscuro"}
-          aria-label={tema === "dark" ? "Pasar a modo claro" : "Pasar a modo oscuro"}
+          data-nombre={textoTema}
+          title={ayudaTema}
+          aria-label={`${textoTema}. ${ayudaTema}`}
         >
           {/* El sol que pierde los rayos y se recorta en luna (el mismo del
               link de reservas, ver ThemeToggle). */}
-          <IconoTema oscuro={tema === "dark"} />
-          <span className="bl-texto">{tema === "dark" ? "Modo claro" : "Modo oscuro"}</span>
+          <span className="relative inline-flex">
+            <IconoTema oscuro={tema === "dark"} />
+            {modo === "auto" && <span className="bl-tema-auto">A</span>}
+          </span>
+          <span className="bl-texto">{textoTema}</span>
         </button>
         <button type="button" className="bl-usuario" onClick={() => setMenuUsuario((m) => !m)} aria-expanded={menuUsuario} aria-haspopup="menu">
           <span className="bl-avatar">{(nombre ?? "?").trim().charAt(0).toUpperCase()}</span>

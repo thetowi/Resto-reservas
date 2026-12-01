@@ -240,7 +240,7 @@ export default function AdminMesasPage() {
           onClick={() => setVista("lista")}
           aria-pressed={vista === "lista"}
           className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
-            vista === "lista" ? "bg-marca text-white" : "text-tinta-suave hover:bg-superficie"
+            vista === "lista" ? "bg-marca text-marca-tinta" : "text-tinta-suave hover:bg-superficie"
           }`}
         >
           Lista
@@ -249,7 +249,7 @@ export default function AdminMesasPage() {
           onClick={() => setVista("plano")}
           aria-pressed={vista === "plano"}
           className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
-              vista === "plano" ? "bg-marca text-white" : "text-tinta-suave hover:bg-superficie"
+              vista === "plano" ? "bg-marca text-marca-tinta" : "text-tinta-suave hover:bg-superficie"
           }`}
         >
           Plano
@@ -258,7 +258,7 @@ export default function AdminMesasPage() {
           onClick={() => setVista("sectores")}
           aria-pressed={vista === "sectores"}
           className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
-            vista === "sectores" ? "bg-marca text-white" : "text-tinta-suave hover:bg-superficie"
+            vista === "sectores" ? "bg-marca text-marca-tinta" : "text-tinta-suave hover:bg-superficie"
           }`}
         >
           Sectores
@@ -501,7 +501,7 @@ function FormularioMesa({ placeholder, onCancelar, onGuardar, capacidadMaxima }:
       <button
         disabled={!codigo.trim() || capacidadInvalida}
         onClick={() => onGuardar(codigo.trim(), Number(capacidad))}
-        className="rounded-lg bg-marca px-3 py-1.5 text-sm text-white disabled:opacity-40"
+        className="rounded-lg bg-marca px-3 py-1.5 text-sm text-marca-tinta disabled:opacity-40"
       >
         Guardar
       </button>

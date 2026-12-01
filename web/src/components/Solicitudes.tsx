@@ -237,7 +237,7 @@ export function DialogoAprobar({ r, onCerrar, onHecho }: { r: ReservaWeb; onCerr
                   aria-pressed={on}
                   onClick={() => setElegidas(on ? seleccion.filter((x) => x !== m.id) : [...seleccion, m.id])}
                   className={`grid h-11 w-[52px] place-items-center rounded-[10px] border text-[13px] leading-tight font-bold ${
-                    on ? "border-arena bg-marca text-white" : "border-borde bg-arena-suave/60 hover:bg-arena-suave"
+                    on ? "border-arena bg-marca text-marca-tinta" : "border-borde bg-arena-suave/60 hover:bg-arena-suave"
                   }`}
                 >
                   {m.codigo}
@@ -313,7 +313,7 @@ export function DialogoRechazar({ r, onCerrar, onHecho }: { r: ReservaWeb; onCer
               type="button"
               aria-pressed={motivo === m}
               onClick={() => setMotivo(m)}
-              className={`rounded-full border px-3 py-1.5 text-[13px] ${motivo === m ? "border-arena bg-marca text-white" : "border-borde hover:bg-arena-suave"}`}
+              className={`rounded-full border px-3 py-1.5 text-[13px] ${motivo === m ? "border-arena bg-marca text-marca-tinta" : "border-borde hover:bg-arena-suave"}`}
             >
               {m}
             </button>

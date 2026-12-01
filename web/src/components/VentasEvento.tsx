@@ -117,7 +117,7 @@ export function CabeceraEvento({
               {n !== null && (
                 <span
                   className={`rounded-full px-2 text-[11.5px] font-extrabold ${
-                    on ? (p === "ventas" ? "bg-evento text-white" : "bg-marca text-white") : "bg-arena-suave text-tinta-suave"
+                    on ? (p === "ventas" ? "bg-evento text-marca-tinta" : "bg-marca text-marca-tinta") : "bg-arena-suave text-tinta-suave"
                   }`}
                 >
                   {n}

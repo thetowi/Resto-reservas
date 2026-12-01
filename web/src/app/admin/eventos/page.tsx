@@ -252,7 +252,7 @@ export default function AdminEventosPage() {
               role="tab"
               aria-selected={vista === v}
               onClick={() => setVista(v)}
-              className={`rounded-[10px] px-3.5 py-1.5 text-sm font-semibold ${vista === v ? "bg-marca text-white" : "text-tinta-suave hover:text-tinta"}`}
+              className={`rounded-[10px] px-3.5 py-1.5 text-sm font-semibold ${vista === v ? "bg-marca text-marca-tinta" : "text-tinta-suave hover:text-tinta"}`}
             >
               {t}
             </button>
@@ -582,7 +582,7 @@ function FichaEvento({
                   type="button"
                   aria-pressed={on}
                   onClick={() => alternarMetodo(m)}
-                  className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold ${on ? "border-marca bg-marca text-white" : "border-borde bg-superficie text-tinta-suave"}`}
+                  className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold ${on ? "border-marca bg-marca text-marca-tinta" : "border-borde bg-superficie text-tinta-suave"}`}
                 >
                   {m}
                 </button>
@@ -660,7 +660,7 @@ function FichaEvento({
             type="button"
             onClick={onGuardar}
             disabled={guardando || !hayCambios}
-            className="rounded-lg bg-marca px-4 py-2 text-[13.5px] font-bold text-white disabled:opacity-40"
+            className="rounded-lg bg-marca px-4 py-2 text-[13.5px] font-bold text-marca-tinta disabled:opacity-40"
           >
             {guardando ? "Guardando…" : form.id === null ? "Crear evento" : "Guardar"}
           </button>
@@ -734,7 +734,7 @@ function Responsables({
           onChange={(e) => setNuevo(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && agregar()}
         />
-        <button type="button" disabled={!nuevo.trim()} onClick={agregar} className="rounded-lg bg-marca px-3.5 py-2 text-[13px] font-bold text-white disabled:opacity-40">
+        <button type="button" disabled={!nuevo.trim()} onClick={agregar} className="rounded-lg bg-marca px-3.5 py-2 text-[13px] font-bold text-marca-tinta disabled:opacity-40">
           + Agregar
         </button>
       </div>

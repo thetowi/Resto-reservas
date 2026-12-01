@@ -102,7 +102,7 @@ export default function DateNav({ fecha, onPrev, onNext, onHoy, onFecha }: Props
         onClick={onHoy}
         aria-hidden={esHoy}
         tabIndex={esHoy ? -1 : 0}
-        className={`h-8 rounded-[10px] bg-marca px-3 text-[13px] font-bold whitespace-nowrap text-white ${esHoy ? "invisible" : ""}`}
+        className={`h-8 rounded-[10px] bg-marca px-3 text-[13px] font-bold whitespace-nowrap text-marca-tinta ${esHoy ? "invisible" : ""}`}
       >
         Volver a hoy
       </button>
@@ -244,7 +244,7 @@ function Calendario({ fecha, hoy, ancla, onElegir, onCerrar }: CalendarioProps) 
               aria-label={`${n} de ${nombreMes(Number(d.slice(5, 7)))}${gente ? `, ${gente} reservados` : ""}`}
               aria-pressed={sel}
               className={`relative h-[38px] rounded-[10px] text-sm tabular-nums transition-colors ${
-                sel ? "bg-marca font-bold text-white" : "hover:bg-arena-suave"
+                sel ? "bg-marca font-bold text-marca-tinta" : "hover:bg-arena-suave"
               } ${fuera && !sel ? "opacity-40" : ""} ${d === hoy && !sel ? "font-bold shadow-[inset_0_0_0_2px_var(--color-asistio)]" : ""}`}
             >
               {n}
@@ -264,7 +264,7 @@ function Calendario({ fecha, hoy, ancla, onElegir, onCerrar }: CalendarioProps) 
           más larga = más gente
         </span>
         {diasEntre(hoy, fecha) !== 0 || mes !== hoy.slice(0, 7) ? (
-          <button type="button" onClick={() => onElegir(hoy)} className="h-7 rounded-[9px] bg-marca px-3 text-[13px] font-bold text-white">
+          <button type="button" onClick={() => onElegir(hoy)} className="h-7 rounded-[9px] bg-marca px-3 text-[13px] font-bold text-marca-tinta">
             Hoy
           </button>
         ) : null}

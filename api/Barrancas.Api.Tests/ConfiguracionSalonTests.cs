@@ -155,6 +155,7 @@ public class ConfiguracionSalonTests : IClassFixture<BarrancasWebApplicationFact
         var dia = await admin.GetFromJsonAsync<DiaDto>($"/api/dias/{lunes:yyyy-MM-dd}?salonId={salon.Id}", Json);
         Assert.True(dia!.Cena.EstaCerrado);
         Assert.Contains("lunes", dia.Cena.MotivoCierre);
+        Assert.True(dia.Cena.CerradoPorSalon);
         Assert.Empty(dia.Cena.Reservas); // no se arma la planilla de un turno cerrado
         Assert.False(dia.Almuerzo.EstaCerrado);
 

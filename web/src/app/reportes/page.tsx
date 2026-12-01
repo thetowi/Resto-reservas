@@ -316,7 +316,7 @@ export default function ReportesPage() {
                 <button
                   autoFocus
                   onClick={descargarPdf}
-                  className="rounded-lg bg-marca px-3.5 py-1.5 text-sm text-white"
+                  className="rounded-lg bg-marca px-3.5 py-1.5 text-sm text-marca-tinta"
                 >
                   Descargar PDF
                 </button>

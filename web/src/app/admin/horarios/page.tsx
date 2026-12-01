@@ -289,7 +289,7 @@ function EditorTurno({
             type="button"
             onClick={guardar}
             disabled={!cambiado || guardando || repetidas.size > 0}
-            className="rounded-[10px] bg-marca px-4 py-2 text-sm font-semibold text-white disabled:opacity-40 [[data-theme=dark]_&]:bg-asistio [[data-theme=dark]_&]:text-[#04221c]"
+            className="rounded-[10px] bg-marca px-4 py-2 text-sm font-semibold text-marca-tinta disabled:opacity-40 [[data-theme=dark]_&]:bg-asistio [[data-theme=dark]_&]:text-[#04221c]"
           >
             {guardando ? "Guardando…" : "Guardar"}
           </button>

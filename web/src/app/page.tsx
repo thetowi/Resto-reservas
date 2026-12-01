@@ -8,7 +8,9 @@ import { EVENTO_AVISOS_WEB, EVENTO_IMPRIMIR, guardarContextoPlano } from "@/comp
 import { esAdmin, haySesion } from "@/lib/auth";
 import { addDays, todayISO } from "@/lib/date";
 import { crearConexion } from "@/lib/signalr";
-import { turnoPorDefecto, turnoPorDefectoSinMerienda, turnosDelSalon } from "@/lib/turno";
+import { salonAbreElDia, turnoPorDefecto, turnoPorDefectoSinMerienda, turnosDelDia, turnosDelSalon } from "@/lib/turno";
+import { EVENTO_MODO, aplicarTema, leerModo, temaPara } from "@/lib/tema";
+import { LOGOS_CLIENTE, NOMBRE_PUBLICO } from "@/lib/marca";
 import type { Dia, Espera, FechaCerradaWeb, Mesa, Meta, Reserva, Salon, Turno, TurnoData } from "@/lib/types";
 import DateNav from "@/components/DateNav";
 import ReporteImpresion from "@/components/ReporteImpresion";
@@ -221,16 +223,58 @@ export default function HomePage() {
   // Si el salon elegido deja de ofrecer el turno que se estaba mirando (lo
   // cambiaron desde /admin/salones, o se cambio de salon), hay que sacarlo
   // de ahi para no dejarlo viendo un turno que ya no puede elegir.
+  // También si ese día el salón no abre ese turno (ej. la Parrilla, que a la
+  // noche abre solo los viernes): se pasa a uno que sí abra.
   useEffect(() => {
     if (!listo || !meta || salonId === null) return;
     const salon = meta.salones.find((s) => s.id === salonId);
     if (!salon) return;
-    const ofrecidos = turnosDelSalon(salon);
+    const delDia = turnosDelDia(salon, fecha);
+    const ofrecidos = delDia.length > 0 ? delDia : turnosDelSalon(salon);
     if (ofrecidos.includes(turno)) return;
     const sinMerienda = turnoPorDefectoSinMerienda();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setTurno(ofrecidos.includes(sinMerienda) ? sinMerienda : ofrecidos[0]);
-  }, [listo, meta, salonId, turno]);
+  }, [listo, meta, salonId, turno, fecha]);
+
+  // Salones que ese día no abren ningún turno (ej. la Parrilla, que abre
+  // solo viernes y sábados): no se muestran en el selector, salvo que
+  // tengan reservas cargadas ese día. Si el elegido es uno de esos, se pasa
+  // al primero que abra (se puede volver desde el «+» del selector).
+  const salonVisible = useCallback(
+    (s: Salon) => {
+      const r = resumenSalones[s.id];
+      return salonAbreElDia(s, fecha) || (!!r && r.almuerzo + r.merienda + r.cena > 0);
+    },
+    [fecha, resumenSalones],
+  );
+  const salonElegidoAMano = useRef<number | null>(null);
+  useEffect(() => {
+    if (!listo || !meta || salonId === null) return;
+    const actual = meta.salones.find((s) => s.id === salonId);
+    if (!actual || salonVisible(actual) || salonElegidoAMano.current === salonId) return;
+    const primero = meta.salones.find(salonVisible);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (primero) setSalonId(primero.id);
+  }, [listo, meta, salonId, salonVisible]);
+
+  // Modo claro / oscuro según el turno (ver lib/tema.ts): almuerzo y
+  // merienda en claro, cena en oscuro, salvo que se haya fijado a mano.
+  // Al cambiar de turno, el modo nuevo se abre en círculo desde el selector.
+  const selectorTurnoRef = useRef<HTMLDivElement>(null);
+  const turnoAnterior = useRef<Turno | null>(null);
+  useEffect(() => {
+    if (!listo) return;
+    const cambio = turnoAnterior.current !== null && turnoAnterior.current !== turno;
+    turnoAnterior.current = turno;
+    aplicarTema(temaPara(leerModo(), turno), cambio ? selectorTurnoRef.current : null);
+  }, [listo, turno]);
+  // Si en la barra lateral vuelven al automático, el modo sigue al turno.
+  useEffect(() => {
+    const alCambiarModo = () => aplicarTema(temaPara(leerModo(), turnoAnterior.current ?? turnoPorDefecto()), selectorTurnoRef.current);
+    window.addEventListener(EVENTO_MODO, alCambiarModo);
+    return () => window.removeEventListener(EVENTO_MODO, alCambiarModo);
+  }, []);
 
   const suscribirA = useCallback(async (f: string, s: number) => {
     const conexion = conexionRef.current;
@@ -494,6 +538,22 @@ export default function HomePage() {
 
   const cierreWebDelDia = cierresWeb.find((c) => c.fecha === fecha) ?? null;
 
+  // Selector de salón: los que abren ese día (y el elegido), con la cantidad
+  // de reservas del turno; los demás van al «+».
+  const salonesVisibles = meta?.salones.filter((s) => s.id === salonId || salonVisible(s)) ?? [];
+  const salonesOcultos = meta?.salones.filter((s) => !salonesVisibles.includes(s)) ?? [];
+  const turnoDia = dia ? (turno === "almuerzo" ? dia.almuerzo : turno === "merienda" ? dia.merienda : dia.cena) : null;
+  const conteosSalones: Record<number, number> = Object.fromEntries(
+    salonesVisibles.map((s) => [
+      s.id,
+      s.id === salonId && turnoDia ? turnoDia.reservas.filter((r) => r.pax !== null).length : (resumenSalones[s.id]?.[turno] ?? 0),
+    ]),
+  );
+  const turnosParaElegir = (() => {
+    const delDia = turnosDelDia(salonActual, fecha);
+    return delDia.length > 0 ? delDia : turnosDelSalon(salonActual);
+  })();
+
   return (
     <div>
       {/* Toda la UI interactiva se oculta al imprimir: lo unico que debe
@@ -515,6 +575,16 @@ export default function HomePage() {
             donde estaban, como controles segmentados con su etiqueta (y el
             anillo rojo de siempre en el salón con reservas). El
             logo, los accesos y la cuenta están en la barra lateral. */}
+        {/* Logo del restaurante (claro u oscuro según el modo, ver
+            .logo-cliente) y la fecha, juntos a la izquierda. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
+        <span className="flex items-center gap-5">
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG del cliente, sin optimizar */}
+          <img src={LOGOS_CLIENTE.barra} alt={NOMBRE_PUBLICO} className="logo-cliente logo-cliente-claro h-8 w-auto" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- idem, para el modo oscuro */}
+          <img src={LOGOS_CLIENTE.barraOscuro} alt={NOMBRE_PUBLICO} className="logo-cliente logo-cliente-oscuro h-8 w-auto" />
+          <span aria-hidden className="hidden h-9 w-px bg-borde xl:block" />
+        </span>
         <DateNav
           fecha={fecha}
           onPrev={() => setFecha((f) => addDays(f, -1))}
@@ -522,6 +592,7 @@ export default function HomePage() {
           onHoy={() => setFecha(todayISO())}
           onFecha={setFecha}
         />
+        </div>
         <div className="ml-auto flex flex-wrap items-end gap-4">
           <div className="grid gap-1.5">
             <span className="flex items-center gap-3 pl-1 text-[10.5px] font-bold tracking-[0.12em] text-tinta-suave uppercase">
@@ -537,20 +608,25 @@ export default function HomePage() {
             </span>
             {meta && salonId !== null && (
               <SalonSelector
-                salones={meta.salones}
+                salones={salonesVisibles}
                 salonId={salonId}
-                onCambiar={setSalonId}
+                onCambiar={(id) => {
+                  salonElegidoAMano.current = id;
+                  setSalonId(id);
+                }}
                 salonesConAviso={salonesConReservas}
+                conteos={conteosSalones}
+                ocultos={salonesOcultos}
               />
             )}
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-1.5" ref={selectorTurnoRef}>
             <span className="pl-1 text-[10.5px] font-bold tracking-[0.12em] text-tinta-suave uppercase">Turno</span>
             <TurnoToggle
               turno={turno}
               onCambiar={setTurno}
               permiteMerienda={salonActual?.permiteMerienda ?? false}
-              turnos={turnosDelSalon(salonActual)}
+              turnos={turnosParaElegir}
               turnosConAviso={turnosConAviso}
             />
           </div>
@@ -578,7 +654,7 @@ export default function HomePage() {
           onFecha={setFecha}
           turno={turno}
           onTurno={setTurno}
-          salones={meta.salones}
+          salones={salonesVisibles}
           salonId={salonId}
           onSalon={setSalonId}
           dia={dia}

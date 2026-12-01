@@ -1,29 +1,28 @@
 @import "tailwindcss";
 
-/* Paleta "Navy & Teal" (reemplaza a la vieja "Vino y Piedra"), pensada para
-   acoplarse al logo nuevo: el navy (--color-arena/--color-marca) es el color
-   corporativo/tecnologico de marca — tipografia, mesas y lineas del plano,
-   fondos oscuros — y el teal (--color-asistio) queda reservado como acento
-   de "accion completada" (el check de Asistió). El blanco roto
-   (--color-fondo en claro) mantiene el diseño limpio sin la dureza de un
-   blanco puro. */
+/* Paleta «Negro y caramelo» (2026-12, mockup capax-rediseno-panel.html,
+   opción C): los colores del logo de Barrancas. Negro para el texto y los
+   botones activos, el caramelo del río (--color-arena) como acento, y los
+   colores de estado de siempre (verde asistió, rojo reservada, naranja
+   pedida, morado walk-in), afinados a la paleta. En oscuro (cena) el
+   caramelo pasa a ser el color principal: ver :root[data-theme="dark"]. */
 :root {
   color-scheme: light;
-  --color-tinta: #13242e;
-  --color-tinta-suave: #768188;
-  --color-arena: #143d58;
-  --color-arena-suave: #e3e8eb;
-  --color-fondo: #f0f3f6;
-  --color-borde: #c8d2da;
+  --color-tinta: #111111;
+  --color-tinta-suave: #6b6a66;
+  --color-arena: #a87a4c;
+  --color-arena-suave: #efeeeb;
+  --color-fondo: #f4f4f2;
+  --color-borde: #dcdbd6;
 
   --color-superficie: #ffffff;
-  --color-marca: #0c2637;
+  --color-marca: #111111;
 
-  --color-libre: #dae1e6;
-  --color-ocupada: #c00000;
-  --color-ocupada-suave: #fdeaea;
-  --color-asistio: #32b49d;
-  --color-asistio-suave: #e0f4f0;
+  --color-libre: #e8e7e3;
+  --color-ocupada: #c63a32;
+  --color-ocupada-suave: #f8e0de;
+  --color-asistio: #2c9a6b;
+  --color-asistio-suave: #dcf1e6;
   /* Mesa ocupada por un walk-in (no una reserva real): antes era un azul
      calmo, pero contra el fondo navy nuevo quedaba casi invisible (mesa
      libre y walk-in se confundian). Un morado si se distingue bien tanto
@@ -46,8 +45,8 @@
   /* Sillitas del plano (ver MesaCaja en PlanoSalon.tsx): un gris neutro que
      no compite con los colores de estado de la mesa (libre/ocupada/walk-in),
      asi se distinguen las sillas del cuerpo de la mesa a simple vista. */
-  --color-silla: #b9c3ca;
-  --color-silla-borde: #8fa0aa;
+  --color-silla: #c9c8c3;
+  --color-silla-borde: #a3a29c;
 
   /* Colores de fila de la grilla de reservas (ReservaRow.tsx), SEPARADOS a
      proposito de --color-arena-suave/--color-asistio-suave de arriba: esas
@@ -64,9 +63,9 @@
      .celda" más abajo en este archivo que fuerza texto oscuro sobre esta
      fila, necesaria porque el texto claro del modo oscuro quedaría
      invisible sobre un verde tan claro). */
-  --color-fila-zebra: #e6eaf0;
-  --color-fila-zebra-hover: #d9dfe9;
-  --color-fila-asistio: #c1f7c1;
+  --color-fila-zebra: #f6f6f4;
+  --color-fila-zebra-hover: #eeede9;
+  --color-fila-asistio: #dff3e7;
 
   /* Cartel de referencia del plano (Ventana, Cocina, Bodega, etc. — ver
      PlanoSalon.tsx): antes usaba --color-arena-suave, que en modo oscuro es
@@ -81,12 +80,15 @@
   --color-evento: #9c7a3c;
   --color-evento-suave: #f6efdc;
   --color-evento-tinta: #6e531f;
-  --color-asistio-oscuro: #1d7a69;
+  --color-asistio-oscuro: #1e7a52;
   /* Comensales de un evento: menú infantil y menores sin cargo. */
   --color-infantil: #2f5f8f;
   --color-infantil-suave: #e7f0fb;
   --color-sincargo: #6a43a0;
   --color-sincargo-suave: #f1e9fb;
+  /* Texto sobre --color-marca (botones activos): blanco sobre el negro;
+     en oscuro, oscuro sobre el caramelo. */
+  --color-marca-tinta: #ffffff;
 }
 
 @theme inline {
@@ -98,9 +100,10 @@
   --color-borde: var(--color-borde);
   --color-superficie: var(--color-superficie);
   --color-marca: var(--color-marca);
+  --color-marca-tinta: var(--color-marca-tinta);
   --color-libre: var(--color-libre);
-  --color-ocupada: #e0001a;
-  --color-ocupada-suave: #fdeaea;
+  --color-ocupada: var(--color-ocupada);
+  --color-ocupada-suave: var(--color-ocupada-suave);
   --color-asistio: var(--color-asistio);
   --color-asistio-suave: var(--color-asistio-suave);
   --color-walkin: var(--color-walkin);
@@ -374,7 +377,7 @@ body {
    claro (mismo --color-tinta que el resto de la fila) en vez del oscuro
    fijo de esta regla — ver el override justo debajo. */
 .bg-fila-asistio .celda {
-  color: #13242e;
+  color: #111111;
 }
 
 :root[data-theme="dark"] .bg-fila-asistio .celda {
@@ -459,15 +462,15 @@ select option {
      checkboxes y las barras de scroll. Ver tambien "color-scheme: light" en
      :root y la regla de "select option" mas abajo. */
   color-scheme: dark;
-  --color-fondo: #000000;
-  --color-superficie: #0e0e0f;
-  --color-tinta: #f2f2f2;
-  --color-tinta-suave: #8c8c8c;
-  --color-borde: #242426;
-  --color-libre: #1a1a1c;
-  --color-ocupada-suave: #260f12;
-  --color-asistio-suave: #102f29;
-  --color-asistio-oscuro: #5fd3bd;
+  --color-fondo: #090909;
+  --color-superficie: #131313;
+  --color-tinta: #f2f1ee;
+  --color-tinta-suave: #8f8e89;
+  --color-borde: #2a2a2a;
+  --color-libre: #1f1f1f;
+  --color-ocupada-suave: #3a1513;
+  --color-asistio-suave: #0f2f20;
+  --color-asistio-oscuro: #5fd3a4;
   --color-infantil: #9cc3ec;
   --color-infantil-suave: #15253a;
   --color-sincargo: #c4a8ee;
@@ -478,31 +481,34 @@ select option {
   --color-walkin-suave: #221a33;
   --color-aviso: #e0a942;
   --color-aviso-suave: #2a2210;
-  --color-silla: #232326;
-  --color-silla-borde: #36363a;
+  --color-silla: #262626;
+  --color-silla-borde: #3a3a3a;
   /* arena = acento de foco/filete del titulo/borde punteado de "+ Agregar":
      un azul acero que se lee sobre negro. marca = fondo de botones
      primarios y de la pastilla activa (Salon/Turno): el navy de la marca,
      con texto blanco arriba (contraste 9.4:1). El teal de --color-asistio
      no se redefine — es un acento fijo de "accion completada" en los dos
      temas. */
-  --color-arena: #4d8ab8;
-  --color-arena-suave: #1c1c1f;
-  --color-marca: #174a6e;
+  --color-arena: #d2a77c;
+  --color-arena-suave: #1f1f1f;
+  --color-marca: #c4986f;
 
   /* Zebra apenas visible sobre la superficie (no compite con los colores
      de estado). --color-fila-asistio: un verde oscuro y apagado — con este
      tono el texto vuelve a ser claro en vez del oscuro fijo que usa la fila
      en modo claro (ver el override de ".bg-fila-asistio .celda" mas arriba
      en este archivo). */
-  --color-fila-zebra: #141416;
-  --color-fila-zebra-hover: #1a1a1d;
-  --color-fila-asistio: #1d4a35;
+  --color-fila-zebra: #181818;
+  --color-fila-zebra-hover: #202020;
+  --color-fila-asistio: #12301f;
 
   /* Mismo criterio que en claro: un khaki propio, dorado para que se note
      contra el fondo negro, distinto de --color-libre en oscuro. */
   --color-referencia: #d1a94f;
   --color-referencia-suave: #2a2414;
+  --color-ocupada: #e65f57;
+  --color-asistio: #3ec08a;
+  --color-marca-tinta: #140e08;
 }
 /* La impresion tiene que verse siempre igual (tinta oscura sobre papel
    blanco), sin importar si la pantalla estaba en modo oscuro al apretar
@@ -1290,8 +1296,8 @@ tr.fila-destino-fuerte > td:first-child { box-shadow: inset 3px 0 0 var(--color-
    de capax y la burbuja de Reservas web; se despliega al pasar el mouse
    (o tocando el circulito, en tablet) y con la chinche queda fija y corre
    la pantalla (.barra-fija en <html>). */
-:root { --bl-fondo: #0f2a3d; --bl-borde: transparent; --bl-tinta: #d9e3ea; --bl-suave: #8fa6b5; --bl-ancho: 68px; --bl-abierta: 236px; }
-:root[data-theme="dark"] { --bl-fondo: #0e0e0f; --bl-borde: #242426; --bl-tinta: #d6d6d6; --bl-suave: #8c8c8c; }
+:root { --bl-fondo: #111111; --bl-borde: transparent; --bl-tinta: #e9e7e2; --bl-suave: #a3a29c; --bl-ancho: 68px; --bl-abierta: 236px; }
+:root[data-theme="dark"] { --bl-fondo: #000000; --bl-borde: #1f1f1f; --bl-tinta: #e9e7e2; --bl-suave: #8f8e89; }
 html.con-barra body { padding-left: var(--bl-ancho); transition: padding-left 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .barra-lateral { position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; width: var(--bl-ancho); display: flex; flex-direction: column; gap: 4px;
@@ -1568,3 +1574,134 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .pc-tag.pc-tag-evento { background: var(--color-evento-suave); color: var(--color-evento-tinta); }
 .pc-aviso.pc-evento { background: var(--color-evento-suave); color: var(--color-evento-tinta); }
 .pc-nota-evento { font-size: 12px; color: var(--color-evento-tinta); background: var(--color-evento-suave); border-radius: 10px; padding: 8px 10px; }
+
+/* Barra lateral: el ítem activo con el filete caramelo, y la «A» del modo
+   automático sobre el sol/luna. */
+.bl-item.activo { box-shadow: inset 3px 0 0 #c4986f; }
+.bl-tema-auto { position: absolute; right: -6px; bottom: -4px; font-size: 9px; font-weight: 800; line-height: 1;
+  background: #c4986f; color: #140e08; border-radius: 99px; padding: 2px 4px; }
+
+/* Interruptor de turno (TurnoToggle): la pastilla se desliza al turno. */
+.turno-pulgar { transition: transform 0.45s cubic-bezier(0.6, 0.05, 0.25, 1.2), background-color 0.45s; }
+@media (prefers-reduced-motion: reduce) { .turno-pulgar { transition: none; } }
+
+/* Logo del restaurante en el encabezado del panel: la versión clara u
+   oscura según el modo. */
+.logo-cliente-oscuro { display: none; }
+:root[data-theme="dark"] .logo-cliente-claro { display: none; }
+:root[data-theme="dark"] .logo-cliente-oscuro { display: block; }
+
+/* Cambio de modo al cambiar de turno (ver lib/tema.ts aplicarTema): el modo
+   nuevo se abre en círculo desde el selector de turno. */
+.tema-circulo::view-transition-old(root),
+.tema-circulo::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.tema-circulo::view-transition-new(root) { animation: tema-revelar 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes tema-revelar {
+  from { clip-path: circle(0 at var(--tema-x, 85%) var(--tema-y, 5%)); }
+  to { clip-path: circle(150vmax at var(--tema-x, 85%) var(--tema-y, 5%)); }
+}
+
+/* ---------------------------------------------------------------- tildes animados
+   (ReservaRow, mockup capax-rediseno-panel): «Asistió» y «Pidió». */
+.chk { position: relative; width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--color-borde);
+  background: var(--color-superficie); display: inline-grid; place-items: center; cursor: pointer; padding: 0;
+  transition: background-color 0.2s, border-color 0.2s; vertical-align: middle; }
+.chk:hover { border-color: var(--color-tinta-suave); }
+.chk svg { width: 14px; height: 14px; }
+.chk-asistio svg { stroke: #fff; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 24; stroke-dashoffset: 24; }
+.chk-asistio.on { background: var(--color-asistio); border-color: var(--color-asistio); }
+.chk-asistio.on svg { stroke-dashoffset: 0; transition: stroke-dashoffset 0.35s 0.08s ease-out; }
+.chk-pidio { border-radius: 50%; color: transparent; }
+.chk-pidio svg { opacity: 0; transform: translateY(3px); transition: opacity 0.2s, transform 0.3s; }
+.chk-pidio:hover svg { opacity: 0.35; color: var(--color-tinta-suave); transform: none; }
+.chk-pidio.on { background: var(--color-pedida); border-color: var(--color-pedida); color: #fff; }
+.chk-pidio.on svg { opacity: 1; transform: none; color: #fff; }
+.chk.pop { animation: chk-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes chk-pop { 40% { transform: scale(1.28); } }
+.chk-burbuja { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); font-size: 11px; font-weight: 800;
+  color: var(--color-asistio); white-space: nowrap; pointer-events: none; animation: chk-sube 1s ease-out forwards; z-index: 2; }
+@keyframes chk-sube { from { opacity: 0; transform: translate(-50%, 4px); } 20% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -24px); } }
+.chk-chispa { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--color-asistio);
+  pointer-events: none; animation: chk-chispa 0.55s ease-out forwards; }
+@keyframes chk-chispa { from { opacity: 1; transform: translate(-50%, -50%); }
+  to { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))); } }
+
+/* La fila se pinta de verde de izquierda a derecha, celda por celda. */
+.fila-ola { background-color: var(--color-superficie) !important; }
+.fila-ola > td { background-image: linear-gradient(var(--color-asistio-suave), var(--color-asistio-suave));
+  background-repeat: no-repeat; background-size: 0 100%; animation: fila-lavar 0.32s ease-out forwards; }
+.fila-ola > td:nth-child(2) { animation-delay: 0.04s; } .fila-ola > td:nth-child(3) { animation-delay: 0.08s; }
+.fila-ola > td:nth-child(4) { animation-delay: 0.12s; } .fila-ola > td:nth-child(5) { animation-delay: 0.16s; }
+.fila-ola > td:nth-child(6) { animation-delay: 0.2s; } .fila-ola > td:nth-child(7) { animation-delay: 0.24s; }
+.fila-ola > td:nth-child(8) { animation-delay: 0.28s; } .fila-ola > td:nth-child(9) { animation-delay: 0.32s; }
+.fila-ola > td:nth-child(n + 10) { animation-delay: 0.36s; }
+@keyframes fila-lavar { to { background-size: 100% 100%; } }
+
+/* «Pidió»: el candado cae sobre la mesa y se marca un anillo. */
+.candado-mesa { color: var(--color-pedida); }
+.mesa-cierra .candado-mesa { animation: candado-cae 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes candado-cae { from { transform: translateY(-14px) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.mesa-cierra::after { content: ""; position: absolute; inset: -4px; border-radius: 10px; border: 2px solid var(--color-pedida);
+  animation: mesa-anillo 0.7s ease-out forwards; pointer-events: none; }
+@keyframes mesa-anillo { from { opacity: 0.9; transform: scale(0.9); } to { opacity: 0; transform: scale(1.25); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .chk.pop, .chk-burbuja, .chk-chispa, .fila-ola > td, .mesa-cierra .candado-mesa, .mesa-cierra::after { animation: none; }
+  .chk-burbuja, .chk-chispa { display: none; }
+  .fila-ola > td { background-size: 100% 100%; }
+}
+
+/* ---------------------------------------------------------------- turno cerrado
+   (components/TurnoCerrado.tsx) */
+/* A mano: baja una persiana de tablillas, una por una, y aparece el cartel. */
+.tc-persiana { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-rows: repeat(9, 1fr); pointer-events: none; }
+.tc-persiana i { display: block; transform-origin: top; transform: scaleY(0);
+  background: repeating-linear-gradient(180deg, var(--color-fila-zebra) 0 calc(100% - 3px), var(--color-borde) calc(100% - 3px) 100%);
+  animation: tc-tablilla 0.32s cubic-bezier(0.5, 0, 0.3, 1) forwards; animation-delay: calc(var(--n) * 55ms); }
+@keyframes tc-tablilla { to { transform: scaleY(1); } }
+/* Al reabrir: la persiana sube sobre la planilla (ShiftSection). */
+.tc-persiana.tc-sube { z-index: 30; }
+.tc-persiana.tc-sube i { transform: scaleY(1); animation: tc-tablilla-sube 0.28s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+  animation-delay: calc((8 - var(--n)) * 40ms); }
+@keyframes tc-tablilla-sube { to { transform: scaleY(0); } }
+.tc-cartel { position: absolute; left: 50%; top: 50%; z-index: 2; display: grid; justify-items: center; gap: 8px; min-width: 280px;
+  padding: 22px 28px; text-align: center; border: 1px solid var(--color-borde); border-radius: 18px; background: var(--color-superficie);
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.5); opacity: 0; transform: translate(-50%, -50%) scale(0.8);
+  animation: tc-cartel 0.45s 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) forwards; }
+@keyframes tc-cartel { to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.tc-candado { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--color-ocupada-suave); color: var(--color-ocupada); }
+.tc-arco { animation: tc-arco 0.4s 0.9s ease-out both; }
+@keyframes tc-arco { from { transform: translateY(-5px); } to { transform: none; } }
+
+/* El salón no abre ese turno ese día: un cartel de «Cerrado» colgado de un
+   clavo que entra cayendo y se balancea hasta quedar quieto. */
+.tc-colgado { position: relative; display: grid; justify-items: center; padding-top: 34px; transform-origin: 50% 0;
+  animation: tc-balanceo 2.4s cubic-bezier(0.25, 0.6, 0.35, 1) both; }
+.tc-clavo { position: absolute; top: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--color-arena);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+.tc-hilos { position: absolute; top: 6px; width: 124px; height: 34px;
+  background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--color-arena) 50%, transparent calc(50% + 1px)) left / 50% 100% no-repeat,
+              linear-gradient(to bottom left, transparent calc(50% - 1px), var(--color-arena) 50%, transparent calc(50% + 1px)) right / 50% 100% no-repeat; }
+.tc-cartel-colgado { display: grid; gap: 2px; min-width: 190px; padding: 14px 22px 16px; border: 2px solid var(--color-arena); border-radius: 14px;
+  background: var(--color-superficie); box-shadow: 0 18px 30px -18px rgba(0, 0, 0, 0.45); }
+@keyframes tc-balanceo {
+  0% { transform: translateY(-140%) rotate(0); opacity: 0; }
+  18% { transform: translateY(0) rotate(0); opacity: 1; }
+  30% { transform: rotate(9deg); } 44% { transform: rotate(-7deg); } 58% { transform: rotate(4.5deg); }
+  72% { transform: rotate(-2.5deg); } 86% { transform: rotate(1deg); } 100% { transform: rotate(0); }
+}
+.tc-texto { animation: tc-aparece 0.4s 0.6s ease-out both; }
+@keyframes tc-aparece { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-persiana i { animation: none; transform: scaleY(1); }
+  .tc-persiana.tc-sube { display: none; }
+  .tc-cartel { animation: none; opacity: 1; transform: translate(-50%, -50%); }
+  .tc-arco, .tc-colgado, .tc-texto { animation: none; }
+}
+/* «Se fue»: el mismo tilde, en gris (sin festejo). */
+.chk-sefue svg { stroke: var(--color-superficie); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.chk-sefue.on { background: var(--color-tinta-suave); border-color: var(--color-tinta-suave); }
+.chk-sefue.on svg { opacity: 1; }

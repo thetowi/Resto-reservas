@@ -171,7 +171,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={cargando}
-            className="h-[42px] w-full rounded-[10px] bg-marca text-sm font-semibold text-white disabled:opacity-60 [[data-theme=dark]_&]:bg-asistio [[data-theme=dark]_&]:text-[#04221c]"
+            className="h-[42px] w-full rounded-[10px] bg-marca text-sm font-semibold text-marca-tinta disabled:opacity-60 [[data-theme=dark]_&]:bg-asistio [[data-theme=dark]_&]:text-[#04221c]"
           >
             {cargando ? "Ingresando…" : "Ingresar"}
           </button>

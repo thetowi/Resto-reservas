@@ -241,7 +241,7 @@ export default function EsperaPanel({ fecha, turno, salonId, lista, onListaActua
           <button
             disabled={enviando || (!nombre.trim() && !habTel.trim())}
             onClick={onAgregar}
-            className="flex-1 rounded-lg bg-marca px-2 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+            className="flex-1 rounded-lg bg-marca px-2 py-1.5 text-xs font-medium text-marca-tinta disabled:opacity-40"
           >
             + Agregar
           </button>

@@ -249,7 +249,7 @@ export default function DatosRestaurantePage() {
                 type="button"
                 onClick={guardar}
                 disabled={guardando || !cambios}
-                className="rounded-lg bg-marca px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className="rounded-lg bg-marca px-4 py-2 text-sm font-semibold text-marca-tinta disabled:opacity-50"
               >
                 {guardando ? "Guardando…" : "Guardar"}
               </button>
