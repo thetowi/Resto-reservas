@@ -533,7 +533,22 @@ function MesaSelector({
   const [abierto, setAbierto] = useState(false);
   const [estilo, setEstilo] = useState<React.CSSProperties | null>(null);
   const botonRef = useRef<HTMLButtonElement>(null);
-  const deshabilitada = bloqueada || retirada;
+  // Mesa pedida: el botón no se deshabilita (así se puede tocar), pero en
+  // vez de abrir la lista vibra y avisa cómo destrabarla.
+  const [vibrando, setVibrando] = useState(false);
+  const vibraTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (vibraTimer.current) clearTimeout(vibraTimer.current);
+  }, []);
+
+  function vibrar() {
+    if (vibraTimer.current) clearTimeout(vibraTimer.current);
+    // Si ya estaba vibrando, se corta y se vuelve a arrancar la animación.
+    setVibrando(false);
+    requestAnimationFrame(() => setVibrando(true));
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(60);
+    vibraTimer.current = setTimeout(() => setVibrando(false), 1800);
+  }
 
   // Dos filtros sobre las opciones a mostrar:
   // 1) Una base ya dividida al toque (ver MesasPanel.tsx) queda en 0 pax
@@ -574,6 +589,10 @@ function MesaSelector({
   // no queda con las opciones recortadas/invisibles. position:fixed hace
   // que el popover no dependa del contenedor con scroll de la tabla.
   function alTocarBoton() {
+    if (bloqueada) {
+      vibrar();
+      return;
+    }
     if (abierto) {
       setAbierto(false);
       return;
@@ -599,13 +618,14 @@ function MesaSelector({
       <button
         ref={botonRef}
         type="button"
-        disabled={deshabilitada}
+        disabled={retirada}
+        aria-disabled={bloqueada || retirada}
         title={titulo}
         onClick={alTocarBoton}
         onKeyDown={alPresionarTecla}
         className={`selector-mesas celda flex w-full min-w-0 items-center justify-between gap-1 text-left disabled:cursor-not-allowed disabled:opacity-60 ${
-          bloqueada ? "anillo-pedida" : ""
-        } ${capacidadInsuficiente ? "text-ocupada" : ""}`}
+          bloqueada ? "anillo-pedida cursor-not-allowed opacity-60" : ""
+        } ${vibrando ? "mesa-vibra" : ""} ${capacidadInsuficiente ? "text-ocupada" : ""}`}
       >
         {bloqueada && <IconoCandado className="candado-mesa" />}
         <span className={`min-w-0 flex-1 truncate ${retirada ? "line-through" : ""}`}>
@@ -619,6 +639,11 @@ function MesaSelector({
         </span>
         {capacidadInsuficiente && <span aria-hidden="true">⚠</span>}
       </button>
+      {vibrando && (
+        <span role="status" className="mesa-vibra-aviso">
+          Destildá «Pidió mesa» para cambiarla
+        </span>
+      )}
 
       {abierto && (
         <>

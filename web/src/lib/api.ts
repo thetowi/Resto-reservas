@@ -505,20 +505,56 @@ export function getElementosPlano() {
   return request<ElementoPlano[]>("/api/elementos-plano");
 }
 
-export function crearElementoPlano(etiqueta: string, posX: number, posY: number, salonId: number) {
+// Pieza nueva del plano: sin `pieza` queda un cartel como los de antes.
+export function crearElementoPlano(
+  etiqueta: string,
+  posX: number,
+  posY: number,
+  salonId: number,
+  pieza?: { tipo: string; variante?: string | null; ancho: number; alto: number },
+) {
   return request<ElementoPlano[]>("/api/elementos-plano", {
     method: "POST",
-    body: JSON.stringify({ etiqueta, posX, posY, salonId }),
+    body: JSON.stringify({ etiqueta, posX, posY, salonId, ...pieza }),
   });
 }
 
 export function patchElementoPlano(
   id: number,
-  payload: Partial<{ etiqueta: string; posX: number; posY: number; ancho: number; alto: number }>,
+  payload: Partial<{
+    etiqueta: string;
+    posX: number;
+    posY: number;
+    ancho: number;
+    alto: number;
+    tipo: string;
+    variante: string;
+    rotacion: number;
+  }>,
 ) {
   return request<ElementoPlano[]>(`/api/elementos-plano/${id}`, {
     method: "PATCH",
     body: JSON.stringify(payload),
+  });
+}
+
+// Arma el plano de un salón con varias piezas de una vez; con `reemplazar`
+// primero quita las que ya tenía (ver «Armar como el modelo» en PlanoSalon).
+export interface PiezaLote {
+  etiqueta: string;
+  posX: number;
+  posY: number;
+  ancho: number;
+  alto: number;
+  tipo: string;
+  variante?: string | null;
+  rotacion?: number;
+}
+
+export function crearLoteElementosPlano(salonId: number, reemplazar: boolean, piezas: PiezaLote[]) {
+  return request<ElementoPlano[]>("/api/elementos-plano/lote", {
+    method: "POST",
+    body: JSON.stringify({ salonId, reemplazar, piezas }),
   });
 }
 

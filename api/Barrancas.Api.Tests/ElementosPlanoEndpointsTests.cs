@@ -87,4 +87,88 @@ public class ElementosPlanoEndpointsTests : IClassFixture<BarrancasWebApplicatio
 
         Assert.DoesNotContain(lista!, e => e.Id == elemento.Id);
     }
+
+    [Fact]
+    public async Task Crear_una_pieza_guarda_tipo_variante_y_tamano()
+    {
+        var client = await ClienteAutenticadoAsync();
+        var salonId = await ObtenerSalonIdAsync(client);
+
+        var res = await client.PostAsJsonAsync("/api/elementos-plano",
+            new CrearElementoPlanoRequest(null, 0, 0, salonId, "pared", null, 400, 8));
+        res.EnsureSuccessStatusCode();
+        var pared = (await res.Content.ReadFromJsonAsync<List<ElementoPlanoDto>>())!.Last();
+        Assert.Equal("pared", pared.Tipo);
+        Assert.Equal("", pared.Etiqueta);
+        Assert.Equal(400, pared.Ancho);
+        Assert.Equal(8, pared.Alto);
+
+        var piso = await client.PostAsJsonAsync("/api/elementos-plano",
+            new CrearElementoPlanoRequest(null, 0, 0, salonId, "piso", "madera", 300, 200));
+        var creado = (await piso.Content.ReadFromJsonAsync<List<ElementoPlanoDto>>())!.Last();
+        Assert.Equal("madera", creado.Variante);
+    }
+
+    [Fact]
+    public async Task Actualizar_gira_la_pieza_y_rechaza_tipos_o_giros_raros()
+    {
+        var client = await ClienteAutenticadoAsync();
+        var salonId = await ObtenerSalonIdAsync(client);
+        var creado = await client.PostAsJsonAsync("/api/elementos-plano",
+            new CrearElementoPlanoRequest("Ingreso", 0, 0, salonId, "ingreso"));
+        var elemento = (await creado.Content.ReadFromJsonAsync<List<ElementoPlanoDto>>())!.Last();
+
+        var giro = await client.PatchAsJsonAsync($"/api/elementos-plano/{elemento.Id}",
+            new ActualizarElementoPlanoRequest(null, null, null, null, null, Rotacion: 90));
+        giro.EnsureSuccessStatusCode();
+        var lista = await giro.Content.ReadFromJsonAsync<List<ElementoPlanoDto>>();
+        Assert.Equal(90, lista!.Single(e => e.Id == elemento.Id).Rotacion);
+
+        var malGiro = await client.PatchAsJsonAsync($"/api/elementos-plano/{elemento.Id}",
+            new ActualizarElementoPlanoRequest(null, null, null, null, null, Rotacion: 45));
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, malGiro.StatusCode);
+
+        var malTipo = await client.PostAsJsonAsync("/api/elementos-plano",
+            new CrearElementoPlanoRequest("x", 0, 0, salonId, "nave-espacial"));
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, malTipo.StatusCode);
+    }
+
+    [Fact]
+    public async Task Lote_reemplaza_las_piezas_del_salon()
+    {
+        var client = await ClienteAutenticadoAsync();
+        var salonId = await ObtenerSalonIdAsync(client);
+        await client.PostAsJsonAsync("/api/elementos-plano", new CrearElementoPlanoRequest("Viejo", 0, 0, salonId));
+
+        var res = await client.PostAsJsonAsync("/api/elementos-plano/lote", new CrearLoteElementosRequest(salonId, true,
+        [
+            new PiezaLoteRequest(null, 0, 0, 500, 10, "pared"),
+            new PiezaLoteRequest("Pileta", 100, 100, 200, 300, "pileta"),
+            new PiezaLoteRequest(null, 120, 380, 9, 9, "banqueta", "agua"),
+        ]));
+        res.EnsureSuccessStatusCode();
+        var lista = (await res.Content.ReadFromJsonAsync<List<ElementoPlanoDto>>())!.Where(e => e.SalonId == salonId).ToList();
+
+        Assert.Equal(3, lista.Count);
+        Assert.DoesNotContain(lista, e => e.Etiqueta == "Viejo");
+        Assert.Contains(lista, e => e.Tipo == "banqueta" && e.Variante == "agua");
+    }
+
+    [Fact]
+    public async Task Lote_con_una_pieza_invalida_no_guarda_nada()
+    {
+        var client = await ClienteAutenticadoAsync();
+        var salonId = await ObtenerSalonIdAsync(client);
+        var antes = (await client.GetFromJsonAsync<List<ElementoPlanoDto>>("/api/elementos-plano"))!.Count;
+
+        var res = await client.PostAsJsonAsync("/api/elementos-plano/lote", new CrearLoteElementosRequest(salonId, false,
+        [
+            new PiezaLoteRequest(null, 0, 0, 500, 10, "pared"),
+            new PiezaLoteRequest(null, 0, 0, 10, 10, "ovni"),
+        ]));
+
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, res.StatusCode);
+        var despues = (await client.GetFromJsonAsync<List<ElementoPlanoDto>>("/api/elementos-plano"))!.Count;
+        Assert.Equal(antes, despues);
+    }
 }

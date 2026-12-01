@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesa pedida · capax</title>
+<style>
+:root{
+  --fondo:#f4f4f2;--sup:#fff;--tinta:#111;--suave:#6b6a66;--borde:#dcdbd6;--libre:#e8e7e3;
+  --ocupada:#c63a32;--walkin:#8f5ad1;--marca:#111;--marca-t:#fff;
+  --oro:#c39a2b;--oro-claro:#f3d77a;--oro-osc:#9a7419;--oro-rgb:195,154,43;
+  --naranja:#b8722c;--naranja-rgb:184,114,44;
+}
+:root[data-theme="dark"]{
+  --fondo:#090909;--sup:#131313;--tinta:#f2f1ee;--suave:#8f8e89;--borde:#2a2a2a;--libre:#1f1f1f;
+  --ocupada:#e65f57;--marca:#c4986f;--marca-t:#140e08;
+  --oro:#e2bd55;--oro-claro:#fbe7a1;--oro-osc:#b88f2a;--oro-rgb:226,189,85;
+}
+@property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:background .3s,color .3s}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
+h1{margin:0;font-size:22px;letter-spacing:-.01em}
+header p{margin:4px 0 0;color:var(--suave);max-width:620px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px}
+.ctrl button{font:inherit;font-weight:600;font-size:13px;border:1px solid var(--borde);background:var(--sup);color:var(--tinta);border-radius:9px;padding:7px 12px;cursor:pointer}
+.ctrl button.on{background:var(--marca);color:var(--marca-t);border-color:var(--marca)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.op{background:var(--sup);border:1px solid var(--borde);border-radius:16px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:10px}
+.op h2{margin:0;font-size:15px;display:flex;gap:8px;align-items:baseline}
+.op h2 b{font-size:12px;color:var(--suave);font-weight:700;letter-spacing:.08em}
+.op .desc{margin:0;color:var(--suave);font-size:12.5px;min-height:54px}
+.op.actual{border-style:dashed}
+.panel-t{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--suave);text-transform:uppercase}
+.panel-t span{text-transform:none;letter-spacing:0;font-weight:500}
+.mesas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:6px 4px}
+.t{position:relative;border:1px solid var(--borde);background:var(--libre);color:var(--suave);border-radius:9px;padding:8px 2px 7px;text-align:center;font-weight:700;font-size:12px;line-height:1.15;cursor:pointer;user-select:none}
+.t small{display:block;font-size:9px;font-weight:500;opacity:.75}
+.t.oc{background:var(--ocupada);border-color:var(--ocupada);color:#fff}
+.t.wi{background:var(--walkin);border-color:var(--walkin);color:#fff}
+.ley{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--suave);align-items:center}
+.ley i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.ley .l{background:var(--libre);border:1px solid var(--borde)}.ley .o{background:var(--ocupada)}.ley .w{background:var(--walkin)}
+.ley .p{width:auto;height:auto;margin-right:5px;display:inline-grid;place-items:center}
+.pie{font-size:11.5px;color:var(--suave);border-top:1px solid var(--borde);padding-top:8px}
+
+/* candado (badge) */
+.cand{position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(140deg,var(--oro-claro),var(--oro) 55%,var(--oro-osc));color:#3b2a05;
+  box-shadow:0 0 0 2px var(--sup),0 2px 5px rgba(0,0,0,.25);pointer-events:none;overflow:hidden;z-index:2}
+.cand svg{width:11px;height:11px}
+.ley .cand{position:static;width:15px;height:15px;box-shadow:0 0 0 1.5px var(--sup)}
+.ley .cand svg{width:8px;height:8px}
+
+/* ACTUAL */
+@keyframes pulso-nar{0%,100%{box-shadow:0 0 0 2px rgba(var(--naranja-rgb),.55),0 0 8px 2px rgba(var(--naranja-rgb),.35)}50%{box-shadow:0 0 0 3px rgba(var(--naranja-rgb),.9),0 0 13px 3px rgba(var(--naranja-rgb),.55)}}
+.opH .t.ped{border-color:var(--naranja);animation:pulso-nar 1.8s ease-in-out infinite}
+.opH .punto{position:absolute;top:-5px;right:-5px;width:12px;height:12px;border-radius:50%;background:var(--ocupada);border:2px solid #fff;animation:pp 1.8s ease-in-out infinite}
+@keyframes pp{50%{transform:scale(1.2)}}
+
+/* A · Sello que cae */
+.opA .t.ped{box-shadow:inset 0 0 0 2px var(--oro)}
+.opA .cand{animation:a-cae .6s cubic-bezier(.3,1.6,.5,1) both}
+.opA .cand::after{content:"";position:absolute;inset:-4px;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.85) 50%,transparent 65%);transform:translateX(-120%);animation:a-brillo 5s 1s ease-in-out infinite}
+@keyframes a-cae{0%{transform:translateY(-22px) rotate(-25deg) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+@keyframes a-brillo{0%,78%{transform:translateX(-120%)}92%,100%{transform:translateX(120%)}}
+
+/* B · Filo dorado que recorre el borde */
+.opB .t.ped{box-shadow:0 0 0 1.5px rgba(var(--oro-rgb),.75)}
+.opB .t.ped::before{content:"";position:absolute;inset:-3px;border-radius:12px;padding:2.5px;
+  background:conic-gradient(from var(--ang),transparent 0 62%,rgba(var(--oro-rgb),.0) 64%,var(--oro) 78%,var(--oro-claro) 84%,transparent 88%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  animation:b-gira 2.6s linear infinite;pointer-events:none}
+@keyframes b-gira{to{--ang:360deg}}
+.opB .cand{animation:b-entra .35s ease-out both}
+@keyframes b-entra{from{transform:scale(0)}to{transform:none}}
+
+/* C · Lámina dorada */
+.opC .t.ped{border:2px solid var(--oro);overflow:hidden;padding:7px 1px 6px}
+.opC .t.ped::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,236,170,.55) 46%,rgba(255,255,255,.7) 50%,rgba(255,236,170,.55) 54%,transparent 70%);transform:translateX(-130%);animation:c-lamina 4s 0.4s ease-in-out infinite;pointer-events:none}
+@keyframes c-lamina{0%,70%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+.opC .mini{display:inline-grid;place-items:center;width:13px;height:13px;border-radius:4px;background:linear-gradient(140deg,var(--oro-claro),var(--oro));color:#3b2a05;vertical-align:-2px;margin-right:2px}
+.opC .mini svg{width:8px;height:8px}
+
+/* D · Candado colgado que se balancea + halo dorado */
+@keyframes d-halo{0%,100%{box-shadow:0 0 0 2px rgba(var(--oro-rgb),.6),0 0 6px 1px rgba(var(--oro-rgb),.25)}50%{box-shadow:0 0 0 2.5px rgba(var(--oro-rgb),.95),0 0 14px 3px rgba(var(--oro-rgb),.45)}}
+.opD .t.ped{border-color:var(--oro);animation:d-halo 2.4s ease-in-out infinite}
+.opD .cand{top:-12px;right:-6px;transform-origin:50% -4px;animation:d-cuelga 4s ease-in-out infinite}
+.opD .cand::before{content:"";position:absolute}
+.opD .gancho{position:absolute;top:-15px;right:3px;width:2px;height:6px;background:var(--oro);border-radius:2px;z-index:1}
+@keyframes d-cuelga{0%,60%,100%{transform:rotate(0)}68%{transform:rotate(16deg)}76%{transform:rotate(-12deg)}84%{transform:rotate(7deg)}92%{transform:rotate(-3deg)}}
+
+/* E · Cerradura: el candado se cierra con un clic */
+.opE .t.ped{box-shadow:0 0 0 2px var(--sup),0 0 0 4px var(--oro)}
+.opE .cand .arco{transform:translateY(-3px);animation:e-cierra .35s .45s cubic-bezier(.5,0,.6,1.6) forwards}
+.opE .cand{animation:e-aparece .4s ease-out both}
+.opE .t.ped::after{content:"";position:absolute;inset:-4px;border-radius:12px;border:2px solid var(--oro);opacity:0;animation:e-onda .7s .78s ease-out}
+@keyframes e-aparece{from{transform:scale(0) rotate(-40deg)}to{transform:none}}
+@keyframes e-cierra{to{transform:none}}
+@keyframes e-onda{0%{opacity:.9;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}
+.opE .t.ped.clic{animation:e-golpe .25s 0.8s ease-out}
+@keyframes e-golpe{50%{transform:scale(.94)}}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+.nota{margin-top:22px;color:var(--suave);font-size:12.5px;max-width:760px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Mesa pedida en «Mesas disponibles»</h1>
+      <p>Cinco propuestas con candado y dorado, más la actual para comparar. Tocá cualquier mesa para marcarla o desmarcarla como pedida y ver la animación de entrada.</p>
+    </div>
+    <div class="ctrl">
+      <button id="repetir">Repetir animaciones</button>
+      <button data-tema="light" class="on">Claro · almuerzo</button>
+      <button data-tema="dark">Oscuro · cena</button>
+    </div>
+  </header>
+  <div class="grid" id="grid"></div>
+  <p class="nota">Las mesas pedidas siguen en rojo (ocupada): el dorado y el candado se suman encima, no tapan el estado. Con «reducir movimiento» del sistema, todas quedan quietas con el candado visible.</p>
+</div>
+<script>
+const CAND='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/><path class="arco" d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>';
+const OPS=[
+  {k:'H',t:'Hoy',n:'Actual',d:'Anillo naranja que late y punto rojo en la esquina. Sin candado.',actual:true},
+  {k:'A',t:'A',n:'Sello que cae',d:'El candado dorado cae a la esquina y rebota. Borde dorado fino por dentro. Quieto, con un destello sobre el candado cada 5 s.'},
+  {k:'B',t:'B',n:'Filo dorado',d:'Una luz dorada recorre el borde de la mesa sin parar. Candado fijo en la esquina.'},
+  {k:'C',t:'C',n:'Lámina dorada',d:'Marco dorado y un brillo que cruza la mesa cada 4 s, como papel metalizado. El candado va junto al número.'},
+  {k:'D',t:'D',n:'Candado colgado',d:'Halo dorado que respira y un candado colgando de la esquina que se balancea cada tanto.'},
+  {k:'E',t:'E',n:'Cerradura',d:'El candado aparece abierto y se cierra con un clic: la mesa se hunde y sale una onda dorada. Después queda quieta, con doble filete dorado.'},
+];
+const MESAS=[[11,2,''],[12,4,'oc'],[13,4,''],[14,6,'oc ped'],[15,2,''],[16,4,'oc'],[17,4,''],[18,6,'oc ped'],[19,2,'oc'],[20,4,''],[21,4,'wi'],[22,6,''],[23,2,''],[24,4,''],[25,4,'oc ped'],[26,6,'']];
+function mesaHTML(k,[c,p,cl]){
+  const ped=cl.includes('ped');
+  let extra='';
+  if(ped){
+    if(k==='H') extra='<span class="punto"></span>';
+    else if(k==='C') extra='';
+    else extra=(k==='D'?'<span class="gancho"></span>':'')+'<span class="cand">'+CAND+'</span>';
+  }
+  const cod=(ped&&k==='C')?'<span class="mini">'+CAND+'</span>'+c:c;
+  return `<div class="t ${cl} ${ped&&k==='E'?'clic':''}" data-c="${c}">${cod}<small>${p}p</small>${extra}</div>`;
+}
+function leyenda(k){
+  const p=k==='H'?'<i class="p" style="width:10px;height:10px;border-radius:50%;border:2px solid var(--naranja)"></i>':k==='C'?'<span class="opC"><span class="mini" style="margin-right:5px">'+CAND+'</span></span>':'<span class="cand" style="margin-right:5px">'+CAND+'</span>';
+  return `<div class="ley"><span><i class="l"></i>Libre</span><span><i class="o"></i>Ocupada</span><span><i class="w"></i>Walk-in</span><span style="display:inline-flex;align-items:center">${p}Pedida</span></div>`;
+}
+const estado={};OPS.forEach(o=>estado[o.k]=MESAS.map(m=>[...m]));
+function pintar(k){
+  const el=document.querySelector(`#op${k} .mesas`);
+  el.innerHTML=estado[k].map(m=>mesaHTML(k,m)).join('');
+}
+document.getElementById('grid').innerHTML=OPS.map(o=>`
+  <section class="op op${o.k} ${o.actual?'actual':''}" id="op${o.k}">
+    <h2><b>${o.t}</b>${o.n}</h2>
+    <p class="desc">${o.d}</p>
+    <div class="panel-t">Mesas disponibles <span>Total salón: <b>64 pax</b></span></div>
+    <div class="mesas"></div>
+    ${leyenda(o.k)}
+  </section>`).join('');
+OPS.forEach(o=>pintar(o.k));
+document.getElementById('grid').addEventListener('click',e=>{
+  const t=e.target.closest('.t');if(!t)return;const k=t.closest('.op').id.slice(2);
+  const m=estado[k].find(x=>x[0]==+t.dataset.c);
+  if(m[2].includes('ped')) m[2]=m[3]||'oc'; else {m[3]=m[2]==='wi'?'wi':'oc';m[2]=m[3]+' ped';}
+  t.outerHTML=mesaHTML(k,m);
+});
+document.getElementById('repetir').onclick=()=>OPS.forEach(o=>pintar(o.k));
+document.querySelectorAll('[data-tema]').forEach(b=>b.onclick=()=>{
+  document.documentElement.dataset.theme=b.dataset.tema;
+  document.querySelectorAll('[data-tema]').forEach(x=>x.classList.toggle('on',x===b));
+});
+</script>
+</body>
+</html>

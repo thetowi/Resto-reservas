@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plano del salón · capax</title>
+<style>
+:root{
+  --fondo:#f4f4f2;--sup:#fff;--tinta:#111;--suave:#6b6a66;--borde:#dcdbd6;--marca:#111;--marca-t:#fff;--arena:#a87a4c;--arena-suave:#efeeeb;
+  --ocupada:#c63a32;--walkin:#8f5ad1;--oro:#c39a2b;--oro-claro:#f3d77a;--oro-osc:#9a7419;
+}
+:root[data-theme="dark"]{
+  --fondo:#090909;--sup:#131313;--tinta:#f2f1ee;--suave:#8f8e89;--borde:#2a2a2a;--marca:#c4986f;--marca-t:#140e08;--arena:#d2a77c;--arena-suave:#1f1b17;
+  --ocupada:#e65f57;--oro:#e2bd55;--oro-claro:#fbe7a1;--oro-osc:#b88f2a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:background .3s,color .3s}
+.wrap{max-width:1320px;margin:0 auto;padding:24px 20px 60px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+h1{margin:0;font-size:22px;letter-spacing:-.01em}
+header p{margin:4px 0 0;color:var(--suave);max-width:640px}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px}
+.seg{display:inline-flex;background:var(--sup);border:1px solid var(--borde);border-radius:11px;padding:3px;gap:2px}
+.seg button{font:inherit;font-size:13px;font-weight:600;border:0;background:transparent;color:var(--suave);border-radius:8px;padding:6px 11px;cursor:pointer}
+.seg button.on{background:var(--marca);color:var(--marca-t)}
+.estilos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.est{background:var(--sup);border:1.5px solid var(--borde);border-radius:14px;padding:12px 14px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.est.on{border-color:var(--arena);box-shadow:0 0 0 3px color-mix(in srgb,var(--arena) 22%,transparent)}
+.est b{display:block;font-size:14px}
+.est b i{font-style:normal;color:var(--arena);margin-right:6px}
+.est span{display:block;color:var(--suave);font-size:12.5px;margin-top:3px}
+.est small{display:block;margin-top:6px;font-size:12px;color:var(--suave)}
+.est small em{font-style:normal;color:var(--tinta)}
+@media (max-width:820px){.estilos{grid-template-columns:1fr}}
+.lienzo-card{background:var(--sup);border:1px solid var(--borde);border-radius:18px;padding:14px;display:grid;grid-template-columns:auto 1fr;gap:14px}
+.lienzo-card.sin-paleta{grid-template-columns:1fr}
+.barra{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:12px;color:var(--suave);margin:2px 2px 10px}
+.capas{display:flex;flex-wrap:wrap;gap:6px}
+.capas label{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--borde);border-radius:999px;padding:3px 10px;cursor:pointer;user-select:none}
+.capas input{accent-color:var(--arena);margin:0}
+.paleta[hidden]{display:none}
+.paleta{width:206px;display:flex;flex-direction:column;gap:12px;border-right:1px solid var(--borde);padding-right:14px}
+.paleta h2{margin:0 0 6px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--suave)}
+.piezas{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pieza{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--borde);border-radius:10px;padding:7px 4px 6px;font-size:11px;color:var(--tinta);background:var(--fondo);cursor:grab}
+.pieza svg{width:40px;height:24px}
+.pieza:hover{border-color:var(--arena)}
+.ayuda{font-size:11.5px;color:var(--suave);border-top:1px dashed var(--borde);padding-top:10px}
+@media (max-width:820px){.lienzo-card{grid-template-columns:1fr}.paleta{width:auto;border-right:0;border-bottom:1px solid var(--borde);padding:0 0 12px}.piezas{grid-template-columns:repeat(4,1fr)}}
+.mapa-wrap{position:relative;min-width:0}
+svg#plano{display:block;width:100%;height:auto;border-radius:12px;background:var(--p-papel);transition:background .3s}
+.ley{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:var(--suave);margin-top:10px;align-items:center}
+.ley i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid var(--borde)}
+.ley .sep{width:1px;height:14px;background:var(--borde)}
+.tip{position:absolute;pointer-events:none;background:var(--tinta);color:var(--fondo);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.35;box-shadow:0 8px 24px rgb(0 0 0 / .2);opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;max-width:220px;z-index:5}
+.tip.on{opacity:1;transform:none}
+.tip b{display:block;font-size:13px}
+.flot{position:absolute;display:none;gap:2px;background:var(--sup);border:1px solid var(--borde);border-radius:10px;padding:3px;box-shadow:0 8px 20px rgb(0 0 0 / .14);font-size:12px;z-index:4}
+.editando .flot{display:flex}
+.flot button{font:inherit;font-size:12px;border:0;background:transparent;color:var(--tinta);padding:5px 9px;border-radius:7px;cursor:pointer}
+.flot button:hover{background:var(--arena-suave)}
+.flot .med{padding:5px 9px;color:var(--suave);border-right:1px solid var(--borde)}
+.notas{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:18px}
+.nota{background:var(--sup);border:1px solid var(--borde);border-radius:14px;padding:14px 16px}
+.nota h2{margin:0 0 8px;font-size:14px}
+.nota ul{margin:0;padding-left:18px;color:var(--suave);font-size:12.5px}
+.nota li{margin:3px 0}
+.nota li b{color:var(--tinta);font-weight:600}
+
+/* ============ tokens del plano por estilo ============ */
+.estA{--p-papel:#ffffff;--p-muro:#1d1d1b;--p-muro-borde:#1d1d1b;--p-vidrio:#ffffff;--p-vidrio-l:#1d1d1b;--p-puerta:#1d1d1b;
+  --p-madera:#ffffff;--p-madera-l:#efefec;--p-porc:#fbfbfa;--p-porc-l:#e7e7e3;--p-cer:#f8f8f6;--p-cer-l:#e2e2de;--p-piedra:#f4f3f0;--p-piedra-l:#dedcd6;
+  --p-mueble:#f6f6f4;--p-mueble-l:#7a7973;--p-col:#1d1d1b;--p-texto:#62615c;--p-texto-fuerte:#1d1d1b;
+  --p-mesa:#ffffff;--p-mesa-l:#1d1d1b;--p-silla:#ffffff;--p-silla-l:#1d1d1b;--p-num:#1d1d1b;
+  --p-pasillo:transparent;--p-pasillo-l:#9b9a94;--p-servicio:#a87a4c;--p-zona:transparent;--p-afuera:#9b9a94}
+:root[data-theme="dark"] .estA{--p-papel:#0e1013;--p-muro:#d9dde3;--p-muro-borde:#d9dde3;--p-vidrio:#0e1013;--p-vidrio-l:#d9dde3;--p-puerta:#d9dde3;
+  --p-madera:#0e1013;--p-madera-l:#171a1f;--p-porc:#11141a;--p-porc-l:#1d2128;--p-cer:#10151b;--p-cer-l:#1e252d;--p-piedra:#14171c;--p-piedra-l:#252a31;
+  --p-mueble:#151920;--p-mueble-l:#8b919b;--p-col:#d9dde3;--p-texto:#8b919b;--p-texto-fuerte:#e7e9ec;
+  --p-mesa:#0e1013;--p-mesa-l:#d9dde3;--p-silla:#0e1013;--p-silla-l:#aab0b9;--p-num:#e7e9ec;--p-pasillo-l:#5d636d;--p-servicio:#d2a77c;--p-afuera:#5d636d}
+
+.estB{--p-papel:#f4f4f2;--p-muro:#141414;--p-muro-borde:#141414;--p-vidrio:#f6efe6;--p-vidrio-l:#a87a4c;--p-puerta:#a87a4c;
+  --p-madera:#f1e9de;--p-madera-l:#e5d8c6;--p-porc:#f8f7f4;--p-porc-l:#e6e3dc;--p-cer:#eef2f3;--p-cer-l:#dbe3e6;--p-piedra:#e6e1da;--p-piedra-l:#d6cfc5;
+  --p-mueble:#ffffff;--p-mueble-l:#cbc4b8;--p-col:#141414;--p-texto:#76664f;--p-texto-fuerte:#141414;
+  --p-mesa:#e8e7e3;--p-mesa-l:#d4d2cb;--p-silla:#cfcdc6;--p-silla-l:#b9b7b0;--p-num:#2a2a28;
+  --p-pasillo:transparent;--p-pasillo-l:#c2b4a2;--p-servicio:#a87a4c;--p-zona:transparent;--p-afuera:#b1a593}
+:root[data-theme="dark"] .estB{--p-papel:#090909;--p-muro:#d8d3ca;--p-muro-borde:#d8d3ca;--p-vidrio:#1b1610;--p-vidrio-l:#d2a77c;--p-puerta:#d2a77c;
+  --p-madera:#16120e;--p-madera-l:#201a14;--p-porc:#121212;--p-porc-l:#1c1c1c;--p-cer:#0f1416;--p-cer-l:#1a2226;--p-piedra:#1a1714;--p-piedra-l:#28231e;
+  --p-mueble:#1b1b1b;--p-mueble-l:#3c3730;--p-col:#d8d3ca;--p-texto:#a08a70;--p-texto-fuerte:#f2f1ee;
+  --p-mesa:#222;--p-mesa-l:#333;--p-silla:#2b2b2b;--p-silla-l:#3d3d3d;--p-num:#e9e7e2;--p-pasillo-l:#5a4e40;--p-servicio:#d2a77c;--p-afuera:#6d6253}
+
+.estC{--p-papel:#fbfbfa;--p-muro:#2b2b2b;--p-muro-borde:#2b2b2b;--p-vidrio:#e9f1f6;--p-vidrio-l:#5d8fb0;--p-puerta:#2b2b2b;
+  --p-madera:#fbfbfa;--p-madera-l:#fbfbfa;--p-porc:#fbfbfa;--p-porc-l:#fbfbfa;--p-cer:#f1f1ef;--p-cer-l:#f1f1ef;--p-piedra:#f1f1ef;--p-piedra-l:#f1f1ef;
+  --p-mueble:#ecebe7;--p-mueble-l:#ecebe7;--p-col:#2b2b2b;--p-texto:#6b6a66;--p-texto-fuerte:#111;
+  --p-mesa:#ffffff;--p-mesa-l:#cfcdc6;--p-silla:#e3e2de;--p-silla-l:#e3e2de;--p-num:#111;
+  --p-pasillo:#f3e9dc;--p-pasillo-l:#c9a57d;--p-servicio:#a87a4c;--p-afuera:#9b9a94}
+:root[data-theme="dark"] .estC{--p-papel:#0d0d0d;--p-muro:#cfcac2;--p-muro-borde:#cfcac2;--p-vidrio:#101a21;--p-vidrio-l:#6fa3c6;--p-puerta:#cfcac2;
+  --p-madera:#0d0d0d;--p-madera-l:#0d0d0d;--p-porc:#0d0d0d;--p-porc-l:#0d0d0d;--p-cer:#151515;--p-cer-l:#151515;--p-piedra:#151515;--p-piedra-l:#151515;
+  --p-mueble:#1c1c1c;--p-mueble-l:#1c1c1c;--p-col:#cfcac2;--p-texto:#8f8e89;--p-texto-fuerte:#f2f1ee;
+  --p-mesa:#1a1a1a;--p-mesa-l:#3a3a3a;--p-silla:#2a2a2a;--p-silla-l:#2a2a2a;--p-num:#f2f1ee;--p-pasillo:#1e1913;--p-pasillo-l:#7d6448;--p-servicio:#d2a77c}
+
+/* tokens de exterior (pileta) */
+.estA{--p-deck:#ffffff;--p-deck-l:#ededea;--p-cesped:#ffffff;--p-cesped-l:#c9cfc4;--p-agua:#f3f8fa;--p-agua-l:#a9c3d0;--p-agua-borde:#dcdbd6;--p-arbol:transparent;--p-arbol-l:#8f9a88;--p-reposera:#ffffff;--p-reposera-l:#1d1d1b;--p-sombrilla:transparent;--p-sombrilla-l:#7a7973}
+:root[data-theme="dark"] .estA{--p-deck:#0e1013;--p-deck-l:#171a1f;--p-cesped:#0e1013;--p-cesped-l:#2c3a2c;--p-agua:#0f1820;--p-agua-l:#33536a;--p-agua-borde:#262b33;--p-arbol-l:#56705a;--p-reposera:#0e1013;--p-reposera-l:#aab0b9;--p-sombrilla-l:#8b919b}
+.estB{--p-deck:#eadcc6;--p-deck-l:#dccaae;--p-cesped:#e2ebd6;--p-cesped-l:#c9d8b6;--p-agua:#cfe7f1;--p-agua-l:#a6d0e2;--p-agua-borde:#f3efe8;--p-arbol:#c9dab5;--p-arbol-l:#a9c08f;--p-reposera:#ffffff;--p-reposera-l:#cbc4b8;--p-sombrilla:#a87a4c;--p-sombrilla-l:#f4ead9}
+:root[data-theme="dark"] .estB{--p-deck:#1d1710;--p-deck-l:#2a2117;--p-cesped:#101a0f;--p-cesped-l:#1b2a19;--p-agua:#0b2633;--p-agua-l:#143d52;--p-agua-borde:#2b2721;--p-arbol:#172614;--p-arbol-l:#2c4526;--p-reposera:#232323;--p-reposera-l:#3c3730;--p-sombrilla:#d2a77c;--p-sombrilla-l:#3b2e20}
+.estC{--p-deck:#f1ece4;--p-deck-l:#f1ece4;--p-cesped:#ecf2e7;--p-cesped-l:#ecf2e7;--p-agua:#dcedf4;--p-agua-l:#dcedf4;--p-agua-borde:#e3e2de;--p-arbol:#d6e3cb;--p-arbol-l:#d6e3cb;--p-reposera:#ffffff;--p-reposera-l:#d4d2cb;--p-sombrilla:#d9c3a6;--p-sombrilla-l:#d9c3a6}
+:root[data-theme="dark"] .estC{--p-deck:#17140f;--p-deck-l:#17140f;--p-cesped:#111a10;--p-cesped-l:#111a10;--p-agua:#0c2230;--p-agua-l:#0c2230;--p-agua-borde:#222;--p-arbol:#18261a;--p-arbol-l:#18261a;--p-reposera:#1e1e1e;--p-reposera-l:#333;--p-sombrilla:#3a2f22;--p-sombrilla-l:#3a2f22}
+.bg-deck{fill:var(--p-deck)}.ln-deck{stroke:var(--p-deck-l);stroke-width:1}
+.bg-cesped{fill:var(--p-cesped)}.ln-cesped{stroke:var(--p-cesped-l);stroke-width:.8;fill:none}
+.bg-agua{fill:var(--p-agua)}.ln-agua{stroke:var(--p-agua-l);stroke-width:.9;fill:none}
+.borde-cesped{fill:none;stroke:var(--p-cesped-l);stroke-width:1}
+.estA .borde-cesped{stroke:var(--p-mueble-l);stroke-dasharray:4 3}
+.arbol circle{fill:var(--p-arbol);stroke:var(--p-arbol-l);stroke-width:1}
+.arbol .arbol-in{fill:none;stroke-dasharray:2 3;opacity:.8}
+.arbol .tronco{fill:var(--p-arbol-l);stroke:none}
+.estB .arbol{filter:drop-shadow(0 3px 3px rgb(0 0 0 / .1))}
+.borde-pileta{fill:none;stroke:var(--p-agua-borde);stroke-width:9;stroke-linejoin:round}
+.agua{fill:var(--p-agua)}
+.agua-linea{fill:none;stroke:var(--p-vidrio-l);stroke-width:1.2}
+.estA .agua-linea{stroke:var(--p-muro);stroke-width:1.4}
+.escalera line{stroke:var(--p-vidrio-l);stroke-width:1.1}
+.estA .escalera line{stroke:var(--p-muro)}
+.taburete-agua{fill:var(--oro);stroke:var(--p-papel);stroke-width:1}
+.reposera rect{fill:var(--p-reposera);stroke:var(--p-reposera-l);stroke-width:.9}
+.reposera line{stroke:var(--p-reposera-l);stroke-width:.8}
+.sombrilla circle{fill:var(--p-sombrilla);stroke:var(--p-sombrilla-l);stroke-width:.8;opacity:.85}
+.sombrilla line{stroke:var(--p-sombrilla-l);stroke-width:.6}
+.sombrilla .sombrilla-c{fill:var(--p-sombrilla-l);opacity:1}
+.estA .sombrilla circle{stroke-dasharray:2 2}
+.cerco{fill:none;stroke:var(--p-vidrio-l);stroke-width:2;stroke-dasharray:10 2}
+.heladera{fill:var(--p-vidrio);stroke:var(--p-mueble-l);stroke-width:1}
+.marmol{fill:var(--p-papel);stroke:var(--p-mueble-l);stroke-width:.6}
+.estB .col-lobby{fill:#6f5b45}
+:root[data-theme="dark"] .estB .col-lobby{fill:#8a7158}
+.barra-int{fill:var(--p-piedra);stroke:var(--p-mueble-l);stroke-width:.7}
+.banqueta{fill:var(--p-silla);stroke:var(--p-silla-l);stroke-width:.8}
+.etq-agua{fill:color-mix(in srgb,var(--p-vidrio-l) 85%,var(--p-texto-fuerte))}
+.estA .etq-agua{fill:var(--p-texto)}
+
+/* ============ piezas del plano ============ */
+.bg-madera{fill:var(--p-madera)}.ln-madera{stroke:var(--p-madera-l);stroke-width:1}
+.bg-porc{fill:var(--p-porc)}.ln-porc{stroke:var(--p-porc-l);stroke-width:.8;fill:none}
+.bg-cer{fill:var(--p-cer)}.ln-cer{stroke:var(--p-cer-l);stroke-width:.6;fill:none}
+.bg-piedra{fill:var(--p-piedra)}.ln-piedra{stroke:var(--p-piedra-l);stroke-width:.8;fill:none}
+.muro{fill:var(--p-muro)}
+.muro-int{fill:var(--p-muro)}
+.vidrio{fill:var(--p-vidrio);stroke:var(--p-vidrio-l);stroke-width:.9}
+.vidrio-l{stroke:var(--p-vidrio-l);stroke-width:.9}
+.hueco{fill:var(--p-porc)}
+.hoja{stroke:var(--p-puerta);stroke-width:1.6;fill:none}
+.arco{stroke:var(--p-puerta);stroke-width:.7;fill:none;stroke-dasharray:2 2}
+.mueble{fill:var(--p-mueble);stroke:var(--p-mueble-l);stroke-width:1}
+.mueble-l{stroke:var(--p-mueble-l);stroke-width:.7;fill:none}
+.columna{fill:var(--p-col)}
+.etq{fill:var(--p-texto);font-size:8px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;text-anchor:middle;dominant-baseline:middle}
+.etq-s{fill:var(--p-texto);font-size:6.3px;letter-spacing:.06em;text-anchor:middle;dominant-baseline:middle}
+.estA .etq,.estA .etq-s,.estA .cota{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}
+.afuera{fill:var(--p-afuera);font-size:7px;letter-spacing:.3em;text-anchor:middle}
+.pasillo-banda{fill:var(--p-pasillo)}
+.pasillo{stroke:var(--p-pasillo-l);stroke-width:1.1;fill:none;stroke-dasharray:5 4}
+.flecha{fill:var(--p-pasillo-l)}
+.servicio{stroke:var(--p-servicio);stroke-width:1.3;fill:none;stroke-dasharray:1.5 3.5;stroke-linecap:round}
+.cota{fill:var(--p-texto);font-size:7px;text-anchor:middle}
+.cota-l{stroke:var(--p-texto);stroke-width:.6}
+.estB .mueble{filter:drop-shadow(0 1.5px 1.5px rgb(0 0 0 / .08))}
+.estC .zona-icono circle{fill:var(--p-texto-fuerte)}
+.estC .zona-icono path,.estC .zona-icono rect{stroke:var(--p-papel)}
+.zona-icono{display:none}
+.estC .zona-icono{display:inline}
+.solo-A,.solo-C,.solo-BC{display:none}
+.estA .solo-A{display:inline}
+.estC .solo-C{display:inline}
+.estB .solo-BC,.estC .solo-BC{display:inline}
+
+/* mesas */
+.mesa{cursor:pointer}
+.mesa .tab{fill:var(--p-mesa);stroke:var(--p-mesa-l);stroke-width:1}
+.mesa .div{stroke:var(--p-mesa-l);stroke-width:.7}
+.mesa .silla{fill:var(--p-silla);stroke:var(--p-silla-l);stroke-width:.8}
+.mesa .num{fill:var(--p-num);font-size:10px;font-weight:700;text-anchor:middle}
+.mesa .pax{fill:var(--p-num);opacity:.6;font-size:6.2px;text-anchor:middle}
+.estC .mesa .num{font-size:11.5px}
+.mesa.oc .tab{fill:var(--ocupada);stroke:var(--ocupada)}
+.mesa.wi .tab{fill:var(--walkin);stroke:var(--walkin)}
+.mesa.oc .num,.mesa.oc .pax,.mesa.wi .num,.mesa.wi .pax{fill:#fff}
+.mesa.oc .div,.mesa.wi .div{stroke:rgb(255 255 255 / .35)}
+.estA .mesa.oc .silla{fill:color-mix(in srgb,var(--ocupada) 25%,var(--p-papel));stroke:var(--ocupada)}
+.mesa:hover .tab{filter:brightness(.96)}
+.mesa.res .tab{stroke:var(--arena);stroke-width:2.5}
+.tag rect{fill:var(--sup);stroke:var(--borde);stroke-width:.6}
+.tag text{fill:var(--tinta);font-size:6px;font-weight:600;text-anchor:middle;dominant-baseline:middle}
+/* pedida: filo dorado + sello */
+.filo{fill:none;stroke:var(--oro);stroke-width:2.4;stroke-dasharray:22 60;stroke-linecap:round;animation:filo 2.6s linear infinite}
+.filo-base{fill:none;stroke:var(--oro);stroke-width:1.2;opacity:.8}
+@keyframes filo{to{stroke-dashoffset:-82}}
+.sello{transform-box:fill-box;transform-origin:center;animation:sello-cae .6s cubic-bezier(.3,1.6,.5,1) both}
+.sello circle{fill:url(#oro);stroke:var(--p-papel);stroke-width:1.6}
+.sello .cand{fill:#3b2a05}.sello .cand-a{stroke:#3b2a05;fill:none;stroke-width:1.1;stroke-linecap:round}
+@keyframes sello-cae{0%{transform:translateY(-16px) rotate(-25deg) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+
+/* capas */
+.sin-pisos .capa-pisos-tex{display:none}
+.sin-pasillos .capa-pasillos{display:none}
+.sin-etq .capa-etq{display:none}
+.sin-medidas .capa-medidas{display:none}
+/* edición */
+.capa-edicion{display:none}
+.editando .capa-edicion{display:inline}
+.grilla{stroke:var(--p-texto);stroke-width:.3;opacity:.35}
+.sel{fill:none;stroke:var(--arena);stroke-width:1.2;stroke-dasharray:3 2}
+.asa{fill:var(--sup);stroke:var(--arena);stroke-width:1.2}
+.sel-med{fill:var(--arena);font-size:7.5px;font-weight:700;text-anchor:middle}
+.ley-mapa{font-size:11.5px}
+
+@media (prefers-reduced-motion:reduce){.filo,.sello{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="titulo">Plano del Lobby bar</h1>
+      <p id="bajada">Tu mismo plano de hoy (mismas mesas, en el mismo lugar), dibujado como un plano 2D de verdad.</p>
+    </div>
+    <div class="ctrls">
+      <div class="seg" id="salon"><button data-salon="R">Restaurant</button><button data-salon="L" class="on">Lobby bar</button><button data-salon="P">Pileta</button></div>
+      <div class="seg" id="modo"><button data-modo="servicio" class="on">Servicio</button><button data-modo="edicion">Edición</button></div>
+      <div class="seg" id="tema"><button data-tema="light" class="on">Claro</button><button data-tema="dark">Oscuro</button></div>
+    </div>
+  </header>
+
+  <div class="estilos" id="estilos">
+    <button class="est on" data-est="B"><b><i>A</i>Corporativo</b><span>Pisos con su textura suave (madera, porcelanato, cerámico, piedra), paredes negras gruesas y detalles en caramelo, la paleta de capax. Las mesas son como las de hoy.</span><small><em>+</em> Se ve como el salón y combina con el resto del sistema</small></button>
+    <button class="est" data-est="A"><b><i>B</i>Técnico</b><span>Plano de arquitecto: línea fina, letra técnica, cotas en metros, escala y norte. Casi todo en blanco y negro, así el estado de las mesas es lo único con color.</span><small><em>+</em> El más profesional y legible · <em>−</em> más frío</small></button>
+    <button class="est" data-est="C"><b><i>C</i>Servicio</b><span>Señalética: los pisos se aplanan y resaltan los pasillos como carriles con flechas, la ruta de la cocina y los íconos de ingreso, cocina y cava.</span><small><em>+</em> El más práctico en pleno servicio · <em>−</em> menos «salón»</small></button>
+  </div>
+
+  <div class="lienzo-card sin-paleta" id="card">
+    <aside class="paleta" id="paleta" hidden>
+      <div><h2>Estructura</h2><div class="piezas" id="pz-estructura"></div></div>
+      <div><h2>Pisos</h2><div class="piezas" id="pz-pisos"></div></div>
+      <div><h2>Muebles</h2><div class="piezas" id="pz-muebles"></div></div>
+      <div><h2>Zonas</h2><div class="piezas" id="pz-zonas"></div></div>
+      <div><h2>Exterior</h2><div class="piezas" id="pz-exterior"></div></div>
+      <p class="ayuda">Arrastrá una pieza al plano. Las paredes se dibujan punto a punto y se enganchan a 90°; ventanas y puertas se pegan solas a la pared más cercana. Los pisos se pintan como áreas.</p>
+    </aside>
+    <div class="mapa-wrap" id="mapaWrap">
+      <div class="barra">
+        <span id="info">Pasá el mouse por una mesa para ver la reserva.</span>
+        <div class="capas" id="capas">
+          <label><input type="checkbox" data-capa="pisos" checked>Pisos</label>
+          <label><input type="checkbox" data-capa="pasillos" checked>Pasillos</label>
+          <label><input type="checkbox" data-capa="etq" checked>Nombres</label>
+          <label><input type="checkbox" data-capa="medidas">Medidas</label>
+        </div>
+      </div>
+      <svg id="plano" viewBox="-34 -44 808 640" role="img" aria-label="Plano del salón Restaurant"></svg>
+      <div class="flot" id="flot"><span class="med" id="flotMed">Ventana · 5,82 m</span><button>Girar</button><button>Duplicar</button><button>Borrar</button></div>
+      <div class="tip" id="tip"></div>
+      <div class="ley" id="ley"></div>
+    </div>
+  </div>
+
+  <div class="notas">
+    <div class="nota"><h2>Tus carteles de hoy pasan a ser piezas</h2><ul>
+      <li><b>Ventana</b> → ventana dentro de la pared, con sus paños.</li>
+      <li><b>Entrada</b> → ingreso: hueco en la pared con puerta doble y flecha desde la vereda.</li>
+      <li><b>Columna</b> → columna maciza del tamaño real.</li>
+      <li><b>Isla</b> y <b>Mueble</b> → isla de servicio y aparador, dibujados como muebles.</li>
+      <li><b>Bodega</b> → cava vidriada con estantes y su puerta.</li>
+      <li><b>Cocina</b> → recinto con paredes, piso cerámico y puerta vaivén.</li>
+      <li><b>Jardín</b> → césped con sus árboles.</li>
+      <li><b>Pileta</b> → la pileta con su forma, borde, escalera, taburetes en el agua, solárium con reposeras y sombrillas, y cerco de vidrio.</li>
+      <li><b>Barra Aqua Bar</b> → barra con sus banquetas alrededor.</li>
+      <li><b>Barra</b> del Lobby → mostrador con tapa de mármol y contrabarra con heladeras y café.</li>
+      <li><b>Ingreso al hotel</b> → hall de porcelanato con la recepción y la flecha de ingreso.</li>
+    </ul></div>
+    <div class="nota"><h2>Qué se suma</h2><ul>
+      <li><b>Paredes</b> con grosor, y el contorno del salón.</li>
+      <li><b>Pisos</b> por zona: madera, porcelanato, cerámico, piedra, alfombra o deck.</li>
+      <li><b>Pasillos</b> de circulación y la <b>ruta de cocina</b> (punteado caramelo).</li>
+      <li><b>Medidas</b> en metros y capas que se prenden y apagan.</li>
+      <li>Las mesas no cambian de lugar ni de forma; la pedida lleva el sello dorado.</li>
+    </ul></div>
+    <div class="nota"><h2>Dónde se ve</h2><ul>
+      <li><b>Mapa del salón</b> en modo Servicio: solo se mira y se tocan mesas.</li>
+      <li><b>Administrar mesas → Plano</b> en modo Edición, con las piezas a la izquierda.</li>
+      <li>El <b>PDF exportado</b> sale con el mismo estilo.</li>
+      <li>Cada salón (Lobby bar, Parrilla) tiene su propio plano.</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+const S=v=>Math.round(v*100)/100;
+// ---------------- datos (mismas posiciones que el plano de hoy) ----------------
+const X0=12,Y0=10,X1=728,Y1=543,T=8; // interior y grosor de muro
+const MESAS_R=[
+  ['14',83,68,'r6',6],['24',193,64,'h2',2],
+  ['13',53,150,'4',4],['12',53,222,'4',4],['11',53,308,'4',4],
+  ['23',150,150,'2',2],['22',150,222,'2',2],['21',150,308,'2',2],
+  ['33',240,150,'4',4],['32',240,222,'4',4],['31',240,308,'4',4],
+  ['44',337,107,'h2',2],
+  ['45',430,65,'6',6],['46',523,65,'2',2],['47',580,65,'2',2],['60',665,65,'4',4],
+  ['43',423,135,'2',2],['53',523,135,'2',2],['54',595,135,'2',2],['55',666,135,'2',2],
+  ['42',440,222,'4',4],['52',555,222,'4',4],['41',440,308,'4',4],['51',555,308,'4',4],['40',440,393,'4',4],['50',555,393,'4',4],
+];
+const EST_R={ // estado de servicio (ejemplo)
+  '13':{c:'oc',n:'García, Mariana',h:'21:00',p:4,com:'Aniversario'},
+  '32':{c:'oc',n:'Pérez, Roberto',h:'20:30',p:4,ped:1,com:'Pidió esta mesa'},
+  '45':{c:'oc',n:'Sosa, Martín',h:'21:15',p:6,com:'Cumpleaños'},
+  '42':{c:'oc',n:'Rodríguez, Ana',h:'20:30',p:4},
+  '60':{c:'oc',n:'Fernández, Lucas',h:'21:30',p:3,ped:1,com:'Ventana'},
+  '14':{c:'oc',n:'Ibarra, Sofía',h:'20:00',p:6},
+  '54':{c:'wi',n:'Walk-in',h:'20:10',p:2},
+  '22':{c:'oc',n:'López, Carla',h:'21:00',p:2},
+  '51':{c:'oc',n:'Méndez, Pablo',h:'21:45',p:4},
+};
+let MESAS=[],EST={};
+const CAND='<rect class="cand" x="-3" y="-0.5" width="6" height="4.6" rx="1"/><path class="cand-a" d="M-1.9 -0.5V-2.2a1.9 1.9 0 0 1 3.8 0V-0.5"/>';
+
+// ---------------- dibujo ----------------
+function mesa([id,cx,cy,t,pax]){
+  const e=EST[id]||{};const cls=['mesa',e.c||''].join(' ');
+  let s='',w=34,h=34,round=false,R=21;
+  const silla=(x,y,ww,hh)=>`<rect class="silla" x="${S(x)}" y="${S(y)}" width="${ww}" height="${hh}" rx="2"/>`;
+  if(t==='2'){s+=silla(cx-7,cy-27,14,7)+silla(cx-7,cy+20,14,7);}
+  if(t==='h2'){s+=silla(cx-27,cy-7,7,14)+silla(cx+20,cy-7,7,14);}
+  if(t==='4'){w=68;for(const dx of[-24,10])s+=silla(cx+dx,cy-27,14,7)+silla(cx+dx,cy+20,14,7);}
+  if(t==='6'){w=102;for(const dx of[-41,-7,27])s+=silla(cx+dx,cy-27,14,7)+silla(cx+dx,cy+20,14,7);}
+  const GIROS={r2:[270,90],r3:[0,120,240],r4:[0,90,180,270],r6:[0,60,120,180,240,300]};
+  if(GIROS[t]){round=true;R={r2:16,r3:18,r4:19,r6:21}[t];for(const g of GIROS[t])s+=`<g transform="rotate(${g} ${cx} ${cy})">${silla(cx-6,cy-R-10,12,7)}</g>`;}
+  let tab;
+  if(round) tab=`<circle class="tab" cx="${cx}" cy="${cy}" r="${R}"/>`;
+  else{tab=`<rect class="tab" x="${cx-w/2}" y="${cy-h/2}" width="${w}" height="${h}" rx="4"/>`;
+    for(let k=1;k<w/34;k++){const x=cx-w/2+34*k;tab+=`<line class="div" x1="${x}" y1="${cy-h/2}" x2="${x}" y2="${cy-h/2+5}"/><line class="div" x1="${x}" y1="${cy+h/2-5}" x2="${x}" y2="${cy+h/2}"/>`;}}
+  let ped='';
+  if(e.ped){
+    const shape=round?`<circle cx="${cx}" cy="${cy}" r="${R+2.5}"/>`:`<rect x="${cx-w/2-2.5}" y="${cy-h/2-2.5}" width="${w+5}" height="${h+5}" rx="6"/>`;
+    ped=shape.replace(/^<(\w+)/,'<$1 class="filo-base"')+shape.replace(/^<(\w+)/,'<$1 class="filo" pathLength="82"');
+    const sx=round?S(cx+R*.76):cx+w/2,sy=round?S(cy-R*.76):cy-h/2;
+    ped+=`<g class="sello"><g transform="translate(${sx} ${sy})"><circle r="7.5"/>${CAND}</g></g>`;
+  }
+  const tag=e.n?`<g class="tag capa-etq"><rect x="${cx-34}" y="${cy+(round?R+12:29)}" width="68" height="11" rx="5.5"/><text x="${cx}" y="${cy+(round?R+17.8:34.8)}">${e.n.split(',')[0]} · ${e.h}</text></g>`:'';
+  return `<g class="${cls}" data-id="${id}">${s}${tab}<text class="num" x="${cx}" y="${cy+1.5}">${id}</text><text class="pax" x="${cx}" y="${cy+9.5}">${pax}p</text>${ped}${tag}</g>`;
+}
+function ventana(x1,x2,y){ // ventana en muro horizontal superior
+  let s=`<rect class="vidrio" x="${x1}" y="${y}" width="${x2-x1}" height="${T}"/><line class="vidrio-l" x1="${x1}" y1="${y+T/2}" x2="${x2}" y2="${y+T/2}"/>`;
+  const n=Math.round((x2-x1)/48);for(let k=1;k<n;k++){const x=S(x1+(x2-x1)*k/n);s+=`<line class="vidrio-l" x1="${x}" y1="${y}" x2="${x}" y2="${y+T}"/>`;}
+  return s;
+}
+function dibujarRestaurant(){
+  const d=[];
+  d.push(`<defs>
+   <pattern id="pMadera" width="60" height="9" patternUnits="userSpaceOnUse"><rect class="bg-madera" width="60" height="9"/><line class="ln-madera" x1="0" y1="8.5" x2="60" y2="8.5"/><line class="ln-madera" x1="38" y1="0" x2="38" y2="9"/></pattern>
+   <pattern id="pMadera2" width="60" height="18" patternUnits="userSpaceOnUse"><rect class="bg-madera" width="60" height="18"/><line class="ln-madera" x1="0" y1="8.5" x2="60" y2="8.5"/><line class="ln-madera" x1="0" y1="17.5" x2="60" y2="17.5"/><line class="ln-madera" x1="38" y1="0" x2="38" y2="9"/><line class="ln-madera" x1="12" y1="9" x2="12" y2="18"/></pattern>
+   <pattern id="pPorc" width="30" height="30" patternUnits="userSpaceOnUse"><rect class="bg-porc" width="30" height="30"/><path class="ln-porc" d="M30 0V30H0"/></pattern>
+   <pattern id="pCer" width="10" height="10" patternUnits="userSpaceOnUse"><rect class="bg-cer" width="10" height="10"/><path class="ln-cer" d="M10 0V10H0"/></pattern>
+   <pattern id="pPiedra" width="24" height="16" patternUnits="userSpaceOnUse"><rect class="bg-piedra" width="24" height="16"/><path class="ln-piedra" d="M0 8H24M0 16H24M12 0V8M0 8V16M24 8V16"/></pattern>
+   <pattern id="pGrilla" width="10" height="10" patternUnits="userSpaceOnUse"><path class="grilla" d="M10 0V10H0" fill="none"/></pattern>
+   <linearGradient id="oro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--oro-claro)"/><stop offset=".55" stop-color="var(--oro)"/><stop offset="1" stop-color="var(--oro-osc)"/></linearGradient>
+  </defs>`);
+  // pisos: base (color plano) + textura (capa)
+  d.push(`<g>
+    <rect class="bg-madera" x="${X0}" y="${Y0}" width="${X1-X0}" height="${Y1-Y0}"/>
+    <rect class="bg-porc" x="292" y="${Y0}" width="96" height="84"/>
+    <rect class="bg-porc" x="296" y="420" width="${X1-296}" height="${Y1-420}"/>
+    <rect class="bg-cer" x="${X0}" y="430" width="278" height="${Y1-430}"/>
+    <rect class="bg-piedra" x="622" y="178" width="100" height="230"/>
+   </g>
+   <g class="capa-pisos-tex">
+    <rect fill="url(#pMadera2)" x="${X0}" y="${Y0}" width="${X1-X0}" height="${Y1-Y0}"/>
+    <rect fill="url(#pPorc)" x="292" y="${Y0}" width="96" height="84"/>
+    <rect fill="url(#pPorc)" x="296" y="420" width="${X1-296}" height="${Y1-420}"/>
+    <rect fill="url(#pCer)" x="${X0}" y="430" width="278" height="${Y1-430}"/>
+    <rect fill="url(#pPiedra)" x="622" y="178" width="100" height="230"/>
+   </g>`);
+  // pasillos
+  d.push(`<g class="capa-pasillos">
+    <path class="pasillo-banda" d="M322 ${Y0} H356 V88 H404 V412 H376 V96 H304 V412 H276 V88 H322Z"/>
+    <path class="pasillo-banda" d="M276 404 H404 V440 H276Z"/>
+    <path class="pasillo-banda" d="M404 404 H${X1} V440 H404Z"/>
+    <path class="pasillo" d="M339 14 V92 M290 92 H390 M290 92 V422 M390 92 V422 M262 422 H${X1-10}"/>
+    ${[[339,40,90],[339,70,90],[290,180,90],[290,300,90],[390,180,90],[390,300,90],[470,422,0],[620,422,0]].map(([x,y,a])=>`<path class="flecha" transform="translate(${x} ${y}) rotate(${a})" d="M-3.5 -3 L2.5 0 L-3.5 3Z"/>`).join('')}
+    <path class="servicio" d="M262 432 V422 H300 V300 Q300 245 306 245"/>
+    <text class="etq-s capa-etq" x="219" y="418" style="fill:var(--p-servicio)">ruta de cocina</text>
+   </g>`);
+  // muebles fijos
+  d.push(`<g>
+    <rect class="mueble" x="20" y="363" width="267" height="42" rx="3"/>
+    ${[1,2,3,4,5].map(k=>`<line class="mueble-l" x1="${20+267*k/6}" y1="367" x2="${20+267*k/6}" y2="401"/>`).join('')}
+    <line class="mueble-l" x1="24" y1="398" x2="283" y2="398"/>
+    <rect class="mueble" x="306" y="192" width="68" height="106" rx="6"/>
+    <rect class="mueble-l" x="314" y="200" width="52" height="90" rx="3"/>
+    <rect class="columna" x="329" y="144" width="22" height="22"/>
+    <rect class="columna" x="329" y="327" width="22" height="22"/>
+   </g>`);
+  // cava (bodega) vidriada con estantes
+  d.push(`<g>
+    <rect x="622" y="178" width="100" height="230" fill="none" stroke="var(--p-vidrio-l)" stroke-width="2.2"/>
+    <rect x="624.5" y="180.5" width="95" height="225" fill="none" stroke="var(--p-papel)" stroke-width=".8"/>
+    <rect class="hueco" x="620" y="262" width="5" height="34" style="fill:var(--p-piedra)"/>
+    <path class="hoja" d="M622 262 L604 268"/><path class="arco" d="M604 268 A19 19 0 0 1 622 296"/>
+    <rect class="mueble" x="704" y="186" width="12" height="214"/>
+    <rect class="mueble" x="630" y="186" width="70" height="10"/>
+    <rect class="mueble" x="630" y="390" width="70" height="10"/>
+    ${Array.from({length:17},(_,k)=>`<circle cx="710" cy="${193+k*12.5}" r="3.2" fill="none" stroke="var(--p-mueble-l)" stroke-width=".7"/>`).join('')}
+   </g>`);
+  // cocina: paredes interiores, puerta vaivén, mesadas
+  d.push(`<g>
+    <rect class="mueble" x="${X0+2}" y="${Y1-26}" width="270" height="24"/>
+    <rect class="mueble" x="${X0+2}" y="440" width="24" height="76"/>
+    ${[0,1,2,3].map(k=>`<circle cx="${70+k*22}" cy="${Y1-14}" r="6.5" fill="none" stroke="var(--p-mueble-l)" stroke-width=".8"/>`).join('')}
+    <rect class="mueble" x="120" y="462" width="96" height="34" rx="2"/>
+    <rect class="muro-int" x="${X0}" y="425" width="230" height="5"/>
+    <rect class="muro-int" x="280" y="425" width="15" height="5"/>
+    <rect class="muro-int" x="290" y="425" width="5" height="${Y1-425}"/>
+    <path class="hoja" d="M246 427.5 L246 446"/><path class="arco" d="M246 446 A18 18 0 0 0 264 427.5"/>
+    <path class="hoja" d="M278 427.5 L278 409"/><path class="arco" d="M278 409 A18 18 0 0 0 260 427.5"/>
+   </g>`);
+  // muros exteriores con ventanas e ingreso
+  d.push(`<g>
+    <path class="muro" fill-rule="evenodd" d="M${X0-T} ${Y0-T} H${X1+T} V${Y1+T} H${X0-T}Z M${X0} ${Y0} V${Y1} H${X1} V${Y0}Z"/>
+    ${ventana(22,313,Y0-T)}${ventana(365,716,Y0-T)}
+    <rect class="hueco" x="320" y="${Y0-T-.5}" width="38" height="${T+1}"/>
+    <path class="hoja" d="M320 ${Y0} L320 ${Y0+19}"/><path class="arco" d="M320 ${Y0+19} A19 19 0 0 0 339 ${Y0}"/>
+    <path class="hoja" d="M358 ${Y0} L358 ${Y0+19}"/><path class="arco" d="M358 ${Y0+19} A19 19 0 0 1 339 ${Y0}"/>
+   </g>`);
+  // afuera + ingreso
+  d.push(`<g>
+    <text class="afuera" x="370" y="-24">V E R E D A</text>
+    <path d="M339 -18 V-6" stroke="var(--p-puerta)" stroke-width="1.4"/><path d="M335 -10 L339 -4 L343 -10" fill="none" stroke="var(--p-puerta)" stroke-width="1.4"/>
+    <g class="capa-etq"><text class="etq" x="268" y="-12" style="fill:var(--p-texto-fuerte)">Ingreso principal</text></g>
+   </g>`);
+  // etiquetas de zonas
+  d.push(`<g class="capa-etq">
+    <text class="etq" x="153" y="384">Aparador</text>
+    <text class="etq" x="340" y="238">Isla</text><text class="etq-s" x="340" y="250">de servicio</text>
+    <text class="etq" x="672" y="300" transform="rotate(-90 672 300)">Cava</text>
+    <text class="etq" x="160" y="450">Cocina</text>
+    <text class="etq-s solo-BC" x="340" y="135">columna</text>
+    <text class="etq-s" x="560" y="490">hall · porcelanato</text>
+   </g>`);
+  // íconos de señalética (estilo C)
+  const ico=(x,y,inner)=>`<g class="zona-icono capa-etq" transform="translate(${x} ${y})"><circle r="10"/>${inner}</g>`;
+  d.push(ico(178,-12,'<path d="M-3 -5 H3 V5 H-3Z M1 0 h0.1" fill="none" stroke-width="1.4"/>')+
+         ico(160,470,'<path d="M-4 1 H4 V4 H-4Z M-2 -4 V-1 M0 -4 V-1 M2 -4 V-1" fill="none" stroke-width="1.3"/>')+
+         ico(672,340,'<path d="M-1.5 -5 H1.5 V-2 L3 0 V5 H-3 V0 L-1.5 -2Z" fill="none" stroke-width="1.3"/>'));
+  // cotas, escala y norte
+  d.push(`<g class="capa-medidas">
+    <line class="cota-l" x1="${X0}" y1="${Y1+22}" x2="${X1}" y2="${Y1+22}"/><line class="cota-l" x1="${X0}" y1="${Y1+17}" x2="${X0}" y2="${Y1+27}"/><line class="cota-l" x1="${X1}" y1="${Y1+17}" x2="${X1}" y2="${Y1+27}"/>
+    <text class="cota" x="${(X0+X1)/2}" y="${Y1+19}">14,32 m</text>
+    <line class="cota-l" x1="${X0-22}" y1="${Y0}" x2="${X0-22}" y2="${Y1}"/><line class="cota-l" x1="${X0-27}" y1="${Y0}" x2="${X0-17}" y2="${Y0}"/><line class="cota-l" x1="${X0-27}" y1="${Y1}" x2="${X0-17}" y2="${Y1}"/>
+    <text class="cota" transform="rotate(-90 ${X0-25} ${(Y0+Y1)/2})" x="${X0-25}" y="${(Y0+Y1)/2}">10,66 m</text>
+    <text class="cota" x="153" y="358">5,34 m</text>
+    <text class="cota" x="672" y="172">2,00 × 4,60 m</text>
+   </g>
+   <g class="solo-A">
+    <g transform="translate(560 572)"><rect x="0" y="-3" width="50" height="4" fill="var(--p-muro)"/><rect x="50" y="-3" width="50" height="4" fill="none" stroke="var(--p-muro)" stroke-width=".8"/><rect x="100" y="-3" width="100" height="4" fill="var(--p-muro)"/>
+     <text class="cota" x="0" y="10">0</text><text class="cota" x="50" y="10">1</text><text class="cota" x="100" y="10">2</text><text class="cota" x="200" y="10">4 m</text></g>
+    <g transform="translate(745 -20)"><circle r="11" fill="none" stroke="var(--p-muro)" stroke-width=".8"/><path d="M0 -9 L4 6 L0 3 L-4 6Z" fill="var(--p-muro)"/><text class="cota" y="-15">N</text></g>
+    <text class="cota" x="12" y="574" style="text-anchor:start">SALÓN RESTAURANT · PLANTA · ESC. 1:100</text>
+   </g>`);
+  // mesas
+  d.push(`<g id="mesas">${MESAS.map(mesa).join('')}</g>`);
+  // edición
+  d.push(`<g class="capa-edicion">
+    <rect fill="url(#pGrilla)" x="${X0}" y="${Y0}" width="${X1-X0}" height="${Y1-Y0}" opacity=".9"/>
+    <rect class="sel" x="19" y="${Y0-T-3}" width="297" height="${T+6}"/>
+    ${[[19,Y0-T-3],[316,Y0-T-3],[19,Y0+3],[316,Y0+3]].map(([x,y])=>`<rect class="asa" x="${x-3}" y="${y-3}" width="6" height="6" rx="1.5"/>`).join('')}
+    <line x1="22" y1="${Y0-T-12}" x2="313" y2="${Y0-T-12}" stroke="var(--arena)" stroke-width=".8"/>
+    
+    ${[[X0-T,Y0-T],[X1+T,Y0-T],[X1+T,Y1+T],[X0-T,Y1+T]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.2" fill="var(--sup)" stroke="var(--arena)" stroke-width="1.2"/>`).join('')}
+   </g>`);
+  return d.join('');
+}
+// ---------------- salón Pileta (mismas posiciones que el plano de hoy) ----------------
+const MESAS_P=[
+  ['P22',305,82,'4',4],['P21',305,185,'4',4],['P20',305,288,'4',4],
+  ['P05',443,47,'2',2],['P13',443,116,'4',4],['P12',443,220,'4',4],['P11',443,323,'4',4],['P10',443,427,'4',4],
+  ['P04',541,47,'2',2],['P03',541,116,'2',2],['P02',541,220,'2',2],['P01',541,358,'2',2],
+];
+const EST_P={
+  'P21':{c:'oc',n:'Domínguez, Laura',h:'13:00',p:4,ped:1,com:'Sombra, lejos de la pileta'},
+  'P12':{c:'oc',n:'Herrera, Tomás',h:'13:30',p:4},
+  'P10':{c:'oc',n:'Ruiz, Valentina',h:'12:45',p:3,com:'Cumpleaños'},
+  'P03':{c:'wi',n:'Walk-in',h:'13:10',p:2},
+  'P05':{c:'oc',n:'Castro, Nicolás',h:'14:00',p:2},
+};
+const AGUA='M640 80 C720 74 800 76 826 96 C842 110 842 130 842 150 L842 380 C842 420 815 440 780 440 C740 440 720 425 690 428 C650 432 630 448 606 436 C592 428 598 400 600 380 L600 130 C600 98 612 82 640 80Z';
+function arbol(x,y,r){return `<g class="arbol"><circle cx="${x}" cy="${y}" r="${r}"/><circle class="arbol-in" cx="${x}" cy="${y}" r="${S(r*.58)}"/><circle class="tronco" cx="${x}" cy="${y}" r="2.2"/></g>`;}
+function reposera(x,y){return `<g class="reposera"><rect x="${x-5}" y="${y}" width="10" height="25" rx="2"/><line x1="${x-5}" y1="${y+8}" x2="${x+5}" y2="${y+8}"/></g>`;}
+function sombrilla(x,y,r){let s=`<g class="sombrilla"><circle cx="${x}" cy="${y}" r="${r}"/>`;for(let k=0;k<8;k++){const a=k*Math.PI/4;s+=`<line x1="${x}" y1="${y}" x2="${S(x+r*Math.cos(a))}" y2="${S(y+r*Math.sin(a))}"/>`;}return s+`<circle class="sombrilla-c" cx="${x}" cy="${y}" r="1.6"/></g>`;}
+function dibujarPileta(){
+  const d=[];
+  d.push(`<defs>
+   <pattern id="pSolado" width="40" height="40" patternUnits="userSpaceOnUse"><rect class="bg-piedra" width="40" height="40"/><path class="ln-piedra" d="M40 0V40H0"/></pattern>
+   <pattern id="pDeck" width="70" height="8" patternUnits="userSpaceOnUse"><rect class="bg-deck" width="70" height="8"/><line class="ln-deck" x1="0" y1="7.5" x2="70" y2="7.5"/><line class="ln-deck" x1="46" y1="0" x2="46" y2="8"/></pattern>
+   <pattern id="pCesped" width="14" height="14" patternUnits="userSpaceOnUse"><rect class="bg-cesped" width="14" height="14"/><path class="ln-cesped" d="M3 6 l1 -3 l1 3 M10 13 l1 -3 l1 3"/></pattern>
+   <pattern id="pAgua" width="46" height="18" patternUnits="userSpaceOnUse"><rect class="bg-agua" width="46" height="18"/><path class="ln-agua" d="M4 6 q5 -3 10 0 t10 0 M26 14 q5 -3 10 0 t10 0"/></pattern>
+   <pattern id="pGrilla" width="10" height="10" patternUnits="userSpaceOnUse"><path class="grilla" d="M10 0V10H0" fill="none"/></pattern>
+   <linearGradient id="oro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--oro-claro)"/><stop offset=".55" stop-color="var(--oro)"/><stop offset="1" stop-color="var(--oro-osc)"/></linearGradient>
+   <clipPath id="clipJardin"><rect x="22" y="10" width="214" height="412" rx="8"/></clipPath>
+  </defs>`);
+  // pisos: solado de piedra en todo el sector, césped, deck y agua
+  d.push(`<g>
+    <rect class="bg-piedra" x="12" y="6" width="854" height="626"/>
+    <rect class="bg-cesped" x="22" y="10" width="214" height="412" rx="8"/>
+    <rect class="bg-deck" x="574" y="30" width="284" height="428" rx="8"/>
+   </g>
+   <g class="capa-pisos-tex">
+    <rect fill="url(#pSolado)" x="12" y="6" width="854" height="626"/>
+    <rect fill="url(#pCesped)" x="22" y="10" width="214" height="412" rx="8"/>
+    <rect fill="url(#pDeck)" x="574" y="30" width="284" height="428" rx="8"/>
+   </g>
+   <rect x="12" y="6" width="854" height="626" fill="none" stroke="var(--p-mueble-l)" stroke-width="1"/>
+   <rect class="borde-cesped" x="22" y="10" width="214" height="412" rx="8"/>`);
+  // jardín: árboles
+  d.push(`<g clip-path="url(#clipJardin)">${arbol(62,58,32)}${arbol(176,42,24)}${arbol(70,196,26)}${arbol(196,150,20)}${arbol(118,334,34)}${arbol(212,396,18)}${arbol(36,412,16)}</g>`);
+  // pileta: borde (piedra) + agua + textura + escalera + taburetes en el agua
+  d.push(`<g>
+    <path class="borde-pileta" d="${AGUA}"/>
+    <path class="agua" d="${AGUA}"/>
+    <path class="capa-pisos-tex" fill="url(#pAgua)" d="${AGUA}"/>
+    <path class="agua-linea" d="${AGUA}"/>
+    <g class="escalera"><line x1="808" y1="98" x2="834" y2="98"/><line x1="808" y1="106" x2="834" y2="106"/><line x1="808" y1="114" x2="834" y2="114"/><line x1="806" y1="92" x2="806" y2="118"/><line x1="836" y1="92" x2="836" y2="118"/></g>
+    ${[[614,394],[617,412],[630,424],[648,428],[667,426]].map(([x,y])=>`<circle class="taburete-agua" cx="${x}" cy="${y}" r="4.4"/>`).join('')}
+   </g>`);
+  // solárium: reposeras y sombrillas, cerco de vidrio
+  d.push(`<g>
+    ${Array.from({length:11},(_,k)=>reposera(614+k*22,38)).join('')}
+    ${sombrilla(669,50,14)}${sombrilla(779,50,14)}
+    ${[150,230,310].map(y=>reposera(584,y)).join('')}
+    <path class="cerco" d="M570 26 H862 V462 H570"/>
+   </g>`);
+  // barra Acqua Bar
+  d.push(`<g>
+    <rect class="mueble" x="352" y="530" width="202" height="88" rx="9"/>
+    <rect class="barra-int" x="367" y="545" width="172" height="58" rx="4"/>
+    <line class="mueble-l" x1="375" y1="596" x2="531" y2="596"/>
+    ${Array.from({length:9},(_,k)=>`<circle class="banqueta" cx="${S(368+k*21.25)}" cy="519" r="5"/>`).join('')}
+    ${[552,574,596].map(y=>`<circle class="banqueta" cx="340" cy="${y}" r="5"/><circle class="banqueta" cx="566" cy="${y}" r="5"/>`).join('')}
+   </g>`);
+  // pasillos y ruta de la barra
+  d.push(`<g class="capa-pasillos">
+    <path class="pasillo-banda" d="M359 22 H387 V462 H486 V22 H514 V490 H574 V500 H304 V490 H359Z"/>
+    <path class="pasillo-banda" d="M276 476 H304 V632 H276Z"/>
+    <path class="pasillo" d="M373 24 V476 M500 24 V476 M290 476 H566 M290 476 V628"/>
+    ${[[373,150,-90],[373,380,-90],[500,150,-90],[500,300,-90],[290,560,-90],[420,476,0]].map(([x,y,a])=>`<path class="flecha" transform="translate(${x} ${y}) rotate(${a})" d="M-3.5 -3 L2.5 0 L-3.5 3Z"/>`).join('')}
+    <path class="servicio" d="M453 511 V486 H380 M453 486 H496"/>
+    <text class="etq-s capa-etq" x="461" y="500" style="fill:var(--p-servicio);text-anchor:start">ruta de la barra</text>
+   </g>`);
+  // acceso
+  d.push(`<g>
+    <path d="M290 654 V640" stroke="var(--p-puerta)" stroke-width="1.4"/><path d="M286 646 L290 640 L294 646" fill="none" stroke="var(--p-puerta)" stroke-width="1.4"/>
+    <g class="capa-etq"><text class="etq" x="340" y="650" style="fill:var(--p-texto-fuerte)">Acceso</text></g>
+   </g>`);
+  // nombres
+  d.push(`<g class="capa-etq">
+    <text class="etq" x="129" y="262">Jardín</text><text class="etq-s" x="129" y="274">césped</text>
+    <text class="etq etq-agua" x="721" y="250">Pileta</text>
+    <text class="etq-s" x="806" y="452">solárium · deck</text>
+    <text class="etq-s etq-agua" x="680" y="408">taburetes en el agua</text>
+    <text class="etq-s etq-agua" x="821" y="128">escalera</text>
+    <text class="etq" x="453" y="566">Acqua Bar</text>
+    <text class="etq-s" x="866" y="478" style="text-anchor:end">cerco de vidrio</text>
+   </g>`);
+  const ico=(x,y,inner)=>`<g class="zona-icono capa-etq" transform="translate(${x} ${y})"><circle r="10"/>${inner}</g>`;
+  d.push(ico(258,646,'<path d="M-3 -5 H3 V5 H-3Z" fill="none" stroke-width="1.4"/>')+
+         ico(453,584,'<path d="M-4 -5 H4 L0 1Z M0 1 V5 M-3 5 H3" fill="none" stroke-width="1.3"/>')+
+         ico(721,280,'<path d="M-5 -1 q2.5 -2.5 5 0 t5 0 M-5 3 q2.5 -2.5 5 0 t5 0" fill="none" stroke-width="1.3"/>'));
+  // medidas, escala y norte
+  d.push(`<g class="capa-medidas">
+    <line class="cota-l" x1="12" y1="${632+20}" x2="866" y2="${632+20}" style="display:none"/>
+    <line class="cota-l" x1="574" y1="470" x2="858" y2="470"/><line class="cota-l" x1="574" y1="466" x2="574" y2="474"/><line class="cota-l" x1="858" y1="466" x2="858" y2="474"/>
+    <text class="cota" x="716" y="467">5,68 m</text>
+    <line class="cota-l" x1="${866+10}" y1="30" x2="${866+10}" y2="458"/><line class="cota-l" x1="871" y1="30" x2="881" y2="30"/><line class="cota-l" x1="871" y1="458" x2="881" y2="458"/>
+    <text class="cota" transform="rotate(90 ${866+14} 244)" x="${866+14}" y="244">8,56 m</text>
+    <text class="cota" x="129" y="-6">jardín 4,28 × 8,24 m</text>
+    <text class="cota" x="453" y="-6">sector mesas · 17,08 × 12,52 m</text>
+   </g>
+   <g class="solo-A">
+    <g transform="translate(640 650)"><rect x="0" y="-3" width="50" height="4" fill="var(--p-muro)"/><rect x="50" y="-3" width="50" height="4" fill="none" stroke="var(--p-muro)" stroke-width=".8"/><rect x="100" y="-3" width="100" height="4" fill="var(--p-muro)"/>
+     <text class="cota" x="0" y="10">0</text><text class="cota" x="50" y="10">1</text><text class="cota" x="100" y="10">2</text><text class="cota" x="200" y="10">4 m</text></g>
+    <text class="cota" x="12" y="672" style="text-anchor:start">SECTOR PILETA · PLANTA · ESC. 1:100</text>
+   </g>`);
+  d.push(`<g id="mesas">${MESAS.map(mesa).join('')}</g>`);
+  // edición: la pileta seleccionada
+  d.push(`<g class="capa-edicion">
+    <rect fill="url(#pGrilla)" x="12" y="6" width="854" height="626" opacity=".9"/>
+    <rect class="sel" x="570" y="26" width="292" height="436" rx="9"/>
+    ${[[570,26],[862,26],[570,462],[862,462],[716,26],[716,462],[570,244],[862,244]].map(([x,y])=>`<rect class="asa" x="${x-3.5}" y="${y-3.5}" width="7" height="7" rx="1.5"/>`).join('')}
+    ${[[640,80],[826,96],[842,380],[690,428],[606,436],[600,130]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="var(--sup)" stroke="var(--arena)" stroke-width="1.1"/>`).join('')}
+   </g>`);
+  return d.join('');
+}
+
+// ---------------- salón Lobby bar (mismas posiciones que el plano de hoy) ----------------
+const MESAS_L=[
+  ['L14',354,66,'r4',4],['L23',484,58,'r2',2],['L33',569,62,'r2',2],['L34',655,62,'r2',2],['L43',741,62,'r2',2],
+  ['L22',484,128,'r2',2],['L12',355,153,'r3',3],['L32',572,166,'r4',4],['L42',685,161,'r2',2],
+  ['L11',355,236,'r3',3],['L21',481,223,'r2',2],['L31',571,249,'r4',4],['L41',690,246,'r4',4],
+  ['L20',481,317,'r2',2],['L10',357,349,'r3',3],['L30',571,347,'r4',4],['L40',690,344,'r4',4],
+];
+const EST_L={
+  'L32':{c:'oc',n:'Acosta, Julián',h:'19:30',p:4},
+  'L23':{c:'oc',n:'Benítez, Mara',h:'20:00',p:2,ped:1,com:'Junto a la ventana'},
+  'L41':{c:'oc',n:'Suárez, Diego',h:'20:15',p:4,com:'Partido en la tele'},
+  'L12':{c:'wi',n:'Walk-in',h:'19:50',p:3},
+  'L30':{c:'oc',n:'Molina, Inés',h:'21:00',p:3},
+  'L43':{c:'oc',n:'Paz, Federico',h:'20:30',p:2},
+};
+function dibujarLobby(){
+  const d=[];const W0=205,W1=806,H1=1030,Y0L=6,Y1L=440,T=8;
+  d.push(`<defs>
+   <pattern id="pMadera2" width="60" height="18" patternUnits="userSpaceOnUse"><rect class="bg-madera" width="60" height="18"/><line class="ln-madera" x1="0" y1="8.5" x2="60" y2="8.5"/><line class="ln-madera" x1="0" y1="17.5" x2="60" y2="17.5"/><line class="ln-madera" x1="38" y1="0" x2="38" y2="9"/><line class="ln-madera" x1="12" y1="9" x2="12" y2="18"/></pattern>
+   <pattern id="pPorc" width="30" height="30" patternUnits="userSpaceOnUse"><rect class="bg-porc" width="30" height="30"/><path class="ln-porc" d="M30 0V30H0"/></pattern>
+   <pattern id="pGrilla" width="10" height="10" patternUnits="userSpaceOnUse"><path class="grilla" d="M10 0V10H0" fill="none"/></pattern>
+   <linearGradient id="oro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--oro-claro)"/><stop offset=".55" stop-color="var(--oro)"/><stop offset="1" stop-color="var(--oro-osc)"/></linearGradient>
+  </defs>`);
+  // pisos: madera en el bar, porcelanato en el hall del hotel
+  d.push(`<g>
+    <rect class="bg-madera" x="${W0}" y="${Y0L}" width="${W1-W0}" height="${Y1L-Y0L}"/>
+    <rect class="bg-porc" x="${W1}" y="${Y0L}" width="${H1-W1}" height="${Y1L-Y0L+30}"/>
+   </g>
+   <g class="capa-pisos-tex">
+    <rect fill="url(#pMadera2)" x="${W0}" y="${Y0L}" width="${W1-W0}" height="${Y1L-Y0L}"/>
+    <rect fill="url(#pPorc)" x="${W1}" y="${Y0L}" width="${H1-W1}" height="${Y1L-Y0L+30}"/>
+   </g>
+   <line x1="${W1}" y1="${Y0L}" x2="${W1}" y2="${Y1L}" stroke="var(--p-mueble-l)" stroke-width="1" stroke-dasharray="6 4"/>`);
+  // pasillos y ruta de la barra
+  d.push(`<g class="capa-pasillos">
+    <path class="pasillo-banda" d="M300 18 H318 V398 H404 V18 H424 V398 H515 V18 H535 V398 H620 V18 H640 V398 H${W1} V422 H300Z"/>
+    <path class="pasillo" d="M${W1+60} 410 H309 M309 410 V22 M414 410 V24 M525 410 V24 M630 410 V24"/>
+    ${[[760,410,180],[560,410,180],[414,200,-90],[525,120,-90],[630,300,-90],[309,120,-90]].map(([x,y,a])=>`<path class="flecha" transform="translate(${x} ${y}) rotate(${a})" d="M-3.5 -3 L2.5 0 L-3.5 3Z"/>`).join('')}
+    <path class="servicio" d="M290 392 H302 V30"/>
+    <text class="etq-s capa-etq" x="318" y="428" style="fill:var(--p-servicio);text-anchor:start">ruta de la barra</text>
+   </g>`);
+  // barra: contrabarra con heladeras y cafetera, mostrador con tapa de mármol
+  d.push(`<g>
+    <rect class="mueble" x="${W0+2}" y="16" width="26" height="408"/>
+    ${Array.from({length:14},(_,k)=>`<circle cx="${W0+9}" cy="${30+k*11}" r="2.6" fill="none" stroke="var(--p-mueble-l)" stroke-width=".7"/>`).join('')}
+    <rect x="${W0+4}" y="214" width="22" height="20" rx="2" fill="none" stroke="var(--p-mueble-l)" stroke-width="1"/>
+    <circle cx="${W0+15}" cy="224" r="4" fill="none" stroke="var(--p-mueble-l)" stroke-width=".8"/>
+    <rect class="heladera" x="${W0+3}" y="330" width="24" height="26" rx="1.5"/><rect class="heladera" x="${W0+3}" y="358" width="24" height="26" rx="1.5"/>
+    <line class="mueble-l" x1="${W0+22}" y1="333" x2="${W0+22}" y2="353"/><line class="mueble-l" x1="${W0+22}" y1="361" x2="${W0+22}" y2="381"/>
+    <rect class="mueble" x="262" y="12" width="28" height="398" rx="5"/>
+    <rect class="marmol" x="266" y="16" width="20" height="390" rx="3"/>
+   </g>`);
+  // columnas revestidas en madera (tamaño real)
+  d.push(`<g>${[[459,153,49,47],[747,138,50,49],[454,344,52,54],[740,334,50,55]].map(([x,y,w,h])=>`<rect class="columna col-lobby" x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>`).join('')}</g>`);
+  // hall del hotel: recepción
+  d.push(`<g>
+    <path class="mueble" d="M1022 96 H996 Q984 96 984 108 V286 Q984 298 996 298 H1022Z"/>
+    <path class="mueble-l" d="M1022 104 H998 Q992 104 992 110 V284 Q992 290 998 290 H1022"/>
+    <rect class="mueble" x="1004" y="330" width="18" height="40" rx="2"/>
+   </g>`);
+  // muros: frente con ventanal, laterales; el hall queda abierto abajo
+  d.push(`<g>
+    <rect class="muro" x="${W0-T}" y="${Y0L-T}" width="${H1-W0+2*T}" height="${T}"/>
+    <rect class="muro" x="${W0-T}" y="${Y0L-T}" width="${T}" height="${Y1L-Y0L+2*T}"/>
+    <rect class="muro" x="${W0-T}" y="${Y1L}" width="${W1-W0+T}" height="${T}"/>
+    <rect class="muro" x="${H1}" y="${Y0L-T}" width="${T}" height="${Y1L-Y0L+30+T}"/>
+    ${ventana(311,775,Y0L-T)}
+   </g>`);
+  // ingreso desde el hotel + nombres
+  d.push(`<g>
+    <path d="M${W1+40} 300 H${W1+14}" stroke="var(--p-puerta)" stroke-width="1.4"/><path d="M${W1+20} 296 L${W1+14} 300 L${W1+20} 304" fill="none" stroke="var(--p-puerta)" stroke-width="1.4"/>
+    <path d="M918 ${Y1L+44} V${Y1L+28}" stroke="var(--p-puerta)" stroke-width="1.4"/><path d="M914 ${Y1L+34} L918 ${Y1L+28} L922 ${Y1L+34}" fill="none" stroke="var(--p-puerta)" stroke-width="1.4"/>
+   </g>
+   <g class="capa-etq">
+    <text class="etq" x="276" y="215" transform="rotate(-90 276 215)">Barra</text>
+    <text class="etq-s" x="${W0+15}" y="120" transform="rotate(-90 ${W0+15} 120)">contrabarra</text>
+    <text class="etq-s" x="${W0+40}" y="357" style="text-anchor:start">heladeras</text>
+    <text class="etq-s" x="${W0+40}" y="224" style="text-anchor:start">café</text>
+    <text class="etq" x="905" y="196">Hall del hotel</text><text class="etq-s" x="905" y="208">porcelanato</text>
+    <text class="etq-s" x="968" y="197" transform="rotate(-90 968 197)">recepción</text>
+    <text class="etq" x="${W1+46}" y="300" style="text-anchor:start;fill:var(--p-texto-fuerte)">Ingreso</text>
+    <text class="etq-s" x="918" y="${Y1L+52}">desde el lobby</text>
+    <text class="etq-s" x="543" y="-14">ventanal al jardín</text>
+   </g>`);
+  const ico=(x,y,inner)=>`<g class="zona-icono capa-etq" transform="translate(${x} ${y})"><circle r="10"/>${inner}</g>`;
+  d.push(ico(276,330,'<path d="M-4 -5 H4 L0 1Z M0 1 V5 M-3 5 H3" fill="none" stroke-width="1.3"/>')+
+         ico(905,240,'<path d="M-3 -5 H3 V5 H-3Z" fill="none" stroke-width="1.4"/>'));
+  // medidas, escala y norte
+  d.push(`<g class="capa-medidas">
+    <line class="cota-l" x1="${W0}" y1="${Y1L+22}" x2="${W1}" y2="${Y1L+22}"/><line class="cota-l" x1="${W0}" y1="${Y1L+17}" x2="${W0}" y2="${Y1L+27}"/><line class="cota-l" x1="${W1}" y1="${Y1L+17}" x2="${W1}" y2="${Y1L+27}"/>
+    <text class="cota" x="${(W0+W1)/2}" y="${Y1L+19}">bar 12,02 m</text>
+    <line class="cota-l" x1="${W0-22}" y1="${Y0L}" x2="${W0-22}" y2="${Y1L}"/><line class="cota-l" x1="${W0-27}" y1="${Y0L}" x2="${W0-17}" y2="${Y0L}"/><line class="cota-l" x1="${W0-27}" y1="${Y1L}" x2="${W0-17}" y2="${Y1L}"/>
+    <text class="cota" transform="rotate(-90 ${W0-25} ${(Y0L+Y1L)/2})" x="${W0-25}" y="${(Y0L+Y1L)/2}">8,68 m</text>
+    <text class="cota" x="543" y="-26">9,28 m</text>
+    <text class="cota" x="772" y="128">columna 1,00 × 0,98 m</text>
+   </g>
+   <g class="solo-A">
+    <g transform="translate(560 ${Y1L+58})"><rect x="0" y="-3" width="50" height="4" fill="var(--p-muro)"/><rect x="50" y="-3" width="50" height="4" fill="none" stroke="var(--p-muro)" stroke-width=".8"/><rect x="100" y="-3" width="100" height="4" fill="var(--p-muro)"/>
+     <text class="cota" x="0" y="10">0</text><text class="cota" x="50" y="10">1</text><text class="cota" x="100" y="10">2</text><text class="cota" x="200" y="10">4 m</text></g>
+    <text class="cota" x="${W0}" y="${Y1L+60}" style="text-anchor:start">LOBBY BAR · PLANTA · ESC. 1:100</text>
+   </g>`);
+  d.push(`<g id="mesas">${MESAS.map(mesa).join('')}</g>`);
+  // edición: la barra seleccionada
+  d.push(`<g class="capa-edicion">
+    <rect fill="url(#pGrilla)" x="${W0}" y="${Y0L}" width="${H1-W0}" height="${Y1L-Y0L}" opacity=".9"/>
+    <rect class="sel" x="258" y="8" width="36" height="406" rx="6"/>
+    ${[[258,8],[294,8],[258,414],[294,414],[276,8],[276,414]].map(([x,y])=>`<rect class="asa" x="${x-3.5}" y="${y-3.5}" width="7" height="7" rx="1.5"/>`).join('')}
+   </g>`);
+  return d.join('');
+}
+
+const SALONES={
+  R:{n:'Restaurant',t:'Plano del salón Restaurant',b:'Tu mismo plano de hoy (mismas mesas, en el mismo lugar), dibujado como un plano 2D de verdad: paredes, ventanas en la pared, ingreso con su puerta, pisos, pasillos, columnas, isla, aparador, cava y cocina.',
+     vb:[-34,-44,808,640],fl:[53,-42],med:'Ventana · 5,82 m',ed:'Modo edición: la ventana de arriba a la izquierda está seleccionada.',m:MESAS_R,e:EST_R,f:dibujarRestaurant,
+     pisos:[['Madera','--p-madera'],['Porcelanato','--p-porc'],['Cerámico','--p-cer'],['Piedra','--p-piedra']],ruta:'Ruta de cocina'},
+  L:{n:'Lobby bar',t:'Plano del Lobby bar',b:'El Lobby bar con tus mesas redondas en el mismo lugar que hoy: barra con contrabarra, heladeras y café, ventanal al jardín, las cuatro columnas revestidas en madera y el paso al hall del hotel con la recepción.',
+     vb:[164,-46,900,560],fl:[300,-44],med:'Barra · 1,40 × 8,44 m',ed:'Modo edición: la barra está seleccionada; se estira desde las asas.',m:MESAS_L,e:EST_L,f:dibujarLobby,
+     pisos:[['Madera','--p-madera'],['Porcelanato','--p-porc']],ruta:'Ruta de la barra'},
+  P:{n:'Pileta',t:'Plano del sector Pileta',b:'El sector de afuera con tus mesas en el mismo lugar que hoy: jardín con árboles, la pileta con su forma, borde y escalera, solárium con reposeras y sombrillas, cerco de vidrio y la barra Acqua Bar con sus banquetas.',
+     vb:[-14,-34,906,716],fl:[560,-32],med:'Pileta · 5,68 × 8,56 m',ed:'Modo edición: la pileta está seleccionada; los puntos sobre el borde cambian su forma.',m:MESAS_P,e:EST_P,f:dibujarPileta,
+     pisos:[['Solado','--p-piedra'],['Deck','--p-deck'],['Césped','--p-cesped'],['Agua','--p-agua']],ruta:'Ruta de la barra'},
+};
+let salon='L';
+function dibujar(){const z=SALONES[salon];MESAS=z.m;EST=z.e;const svg=document.getElementById('plano');
+  svg.setAttribute('viewBox',z.vb.join(' '));svg.setAttribute('aria-label',z.t);svg.innerHTML=z.f();
+  document.getElementById('titulo').textContent=z.t;document.getElementById('bajada').textContent=z.b;
+  document.getElementById('flotMed').textContent=z.med;leyenda();requestAnimationFrame(ubicarFlot);}
+
+// ---------------- paleta de piezas (modo edición) ----------------
+const P={
+  estructura:[['Pared','<rect x="4" y="10" width="32" height="5" fill="currentColor"/>'],['Ventana','<rect x="4" y="9" width="32" height="6" fill="none" stroke="currentColor"/><line x1="4" y1="12" x2="36" y2="12" stroke="currentColor"/><line x1="15" y1="9" x2="15" y2="15" stroke="currentColor"/><line x1="25" y1="9" x2="25" y2="15" stroke="currentColor"/>'],
+    ['Puerta','<line x1="8" y1="20" x2="8" y2="4" stroke="currentColor" stroke-width="1.6"/><path d="M8 4 A16 16 0 0 1 24 20" fill="none" stroke="currentColor" stroke-dasharray="2 2"/><line x1="4" y1="20" x2="36" y2="20" stroke="currentColor"/>'],
+    ['Ingreso','<path d="M20 2 V14 M15 9 L20 15 L25 9" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="20" x2="14" y2="20" stroke="currentColor" stroke-width="3"/><line x1="26" y1="20" x2="36" y2="20" stroke="currentColor" stroke-width="3"/>'],
+    ['Columna','<rect x="13" y="5" width="14" height="14" fill="currentColor"/>'],['Escalón','<path d="M6 18 H16 V12 H26 V6 H34" fill="none" stroke="currentColor" stroke-width="1.4"/>']],
+  pisos:[['Madera','<rect x="4" y="4" width="32" height="16" rx="2" fill="#efe6da" stroke="#d9c9b3"/><path d="M4 9.5H36M4 15H36M24 4V9.5M12 9.5V15M28 15V20" stroke="#d9c9b3"/>'],['Porcelanato','<rect x="4" y="4" width="32" height="16" rx="2" fill="#f6f5f2" stroke="#d8d5cd"/><path d="M15 4V20M26 4V20M4 12H36" stroke="#d8d5cd"/>'],
+    ['Cerámico','<rect x="4" y="4" width="32" height="16" rx="2" fill="#edf1f2" stroke="#cfd8db"/><path d="M10 4V20M16 4V20M22 4V20M28 4V20M4 9H36M4 14H36" stroke="#cfd8db" stroke-width=".6"/>'],['Piedra','<rect x="4" y="4" width="32" height="16" rx="2" fill="#e6e1da" stroke="#cdc5ba"/><path d="M4 12H36M14 4V12M24 12V20" stroke="#cdc5ba"/>'],
+    ['Alfombra','<rect x="4" y="4" width="32" height="16" rx="2" fill="#e9e1ea" stroke="#cbbccd"/><rect x="8" y="7" width="24" height="10" fill="none" stroke="#cbbccd" stroke-dasharray="1.5 1.5"/>'],['Deck','<rect x="4" y="4" width="32" height="16" rx="2" fill="#e6dccb" stroke="#c9b899"/><path d="M4 8H36M4 12H36M4 16H36" stroke="#c9b899"/>']],
+  muebles:[['Barra','<path d="M5 6 H35 V12 H14 V20 H5Z" fill="none" stroke="currentColor" stroke-width="1.3"/>'],['Isla','<rect x="10" y="4" width="20" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.3"/>'],
+    ['Aparador','<rect x="4" y="8" width="32" height="9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M12 8V17M20 8V17M28 8V17" stroke="currentColor" stroke-width=".7"/>'],['Cava','<rect x="8" y="3" width="24" height="18" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14" cy="8" r="2" fill="none" stroke="currentColor"/><circle cx="20" cy="8" r="2" fill="none" stroke="currentColor"/><circle cx="26" cy="8" r="2" fill="none" stroke="currentColor"/>'],
+    ['Planta','<circle cx="20" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M20 5 V19 M13 12 H27 M15 7 L25 17 M25 7 L15 17" stroke="currentColor" stroke-width=".6"/>'],['Biombo','<path d="M5 14 L12 9 L19 14 L26 9 L33 14" fill="none" stroke="currentColor" stroke-width="1.5"/>']],
+  zonas:[['Cocina','<rect x="4" y="4" width="32" height="16" rx="2" fill="none" stroke="currentColor"/><circle cx="14" cy="12" r="3" fill="none" stroke="currentColor"/><circle cx="26" cy="12" r="3" fill="none" stroke="currentColor"/>'],['Baños','<rect x="4" y="4" width="32" height="16" rx="2" fill="none" stroke="currentColor"/><circle cx="15" cy="9" r="1.8" fill="currentColor"/><path d="M15 12 V17 M25 12 L22 17 H28Z" stroke="currentColor" fill="currentColor"/><circle cx="25" cy="9" r="1.8" fill="currentColor"/>'],
+    ['Pasillo','<path d="M4 12 H36" stroke="currentColor" stroke-dasharray="4 3"/><path d="M28 8 L34 12 L28 16" fill="none" stroke="currentColor"/>'],['Terraza','<rect x="4" y="4" width="32" height="16" rx="2" fill="none" stroke="currentColor" stroke-dasharray="3 2"/><circle cx="20" cy="12" r="4" fill="none" stroke="currentColor"/>']],
+  exterior:[['Pileta','<path d="M8 6 C16 3 30 4 33 8 C36 12 34 18 28 19 C20 20 14 21 9 18 C5 15 5 9 8 6Z" fill="#cfe7f1" stroke="#7fb2c8"/>'],['Césped','<rect x="4" y="4" width="32" height="16" rx="3" fill="#e2ebd6" stroke="#b7c99f"/><path d="M10 14 l1 -3 l1 3 M20 10 l1 -3 l1 3 M28 15 l1 -3 l1 3" stroke="#93ad74" fill="none"/>'],
+    ['Árbol','<circle cx="20" cy="12" r="9" fill="#c9dab5" stroke="#93ad74"/><circle cx="20" cy="12" r="1.8" fill="#93ad74"/>'],['Reposera','<rect x="15" y="2" width="10" height="20" rx="2" fill="none" stroke="currentColor"/><line x1="15" y1="8" x2="25" y2="8" stroke="currentColor"/>'],
+    ['Sombrilla','<circle cx="20" cy="12" r="9" fill="none" stroke="currentColor"/><path d="M20 3V21M11 12H29M14 6L26 18M26 6L14 18" stroke="currentColor" stroke-width=".6"/>'],['Cerco','<line x1="4" y1="12" x2="36" y2="12" stroke="#5d8fb0" stroke-width="2" stroke-dasharray="7 2"/>']],
+};
+for(const k in P)document.getElementById('pz-'+k).innerHTML=P[k].map(([n,svg])=>`<div class="pieza"><svg viewBox="0 0 40 24">${svg}</svg>${n}</div>`).join('');
+
+// ---------------- leyenda ----------------
+function leyenda(){const z=SALONES[salon];document.getElementById('ley').innerHTML=`
+  <span><i style="background:var(--p-mesa);border-color:var(--p-mesa-l)"></i>Libre</span>
+  <span><i style="background:var(--ocupada);border-color:var(--ocupada)"></i>Ocupada</span>
+  <span><i style="background:var(--walkin);border-color:var(--walkin)"></i>Walk-in</span>
+  <span style="display:inline-flex;align-items:center"><svg width="16" height="16" viewBox="-8 -8 16 16" style="margin-right:5px"><circle r="7" fill="url(#oro)"/><g fill="#3b2a05">${CAND}</g></svg>Pedida</span>
+  <span class="sep"></span>
+  ${z.pisos.map(([n,v])=>`<span><i style="background:var(${v})"></i>${n}</span>`).join('')}
+  <span><svg width="22" height="8" style="margin-right:5px;vertical-align:0"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--p-pasillo-l)" stroke-width="1.4" stroke-dasharray="5 3"/></svg>Pasillo</span>
+  <span><svg width="22" height="8" style="margin-right:5px;vertical-align:0"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--p-servicio)" stroke-width="1.6" stroke-dasharray="1.5 3" stroke-linecap="round"/></svg>${z.ruta}</span>`;}
+
+// ---------------- interacción ----------------
+const card=document.getElementById('card'),wrap=document.getElementById('mapaWrap');
+let est='B';
+function aplicarEstilo(){card.classList.remove('estA','estB','estC');card.classList.add('est'+est);
+  // en Técnico las medidas arrancan prendidas
+  const med=document.querySelector('[data-capa=medidas]');med.checked=est==='A';capa(med);}
+document.getElementById('estilos').onclick=e=>{const b=e.target.closest('.est');if(!b)return;est=b.dataset.est;
+  document.querySelectorAll('.est').forEach(x=>x.classList.toggle('on',x===b));aplicarEstilo();dibujar();};
+document.querySelectorAll('[data-tema]').forEach(b=>b.onclick=()=>{document.documentElement.dataset.theme=b.dataset.tema;
+  document.querySelectorAll('[data-tema]').forEach(x=>x.classList.toggle('on',x===b));});
+document.querySelectorAll('[data-modo]').forEach(b=>b.onclick=()=>{const ed=b.dataset.modo==='edicion';
+  card.classList.toggle('editando',ed);card.classList.toggle('sin-paleta',!ed);document.getElementById('paleta').hidden=!ed;
+  document.querySelectorAll('[data-modo]').forEach(x=>x.classList.toggle('on',x===b));
+  document.getElementById('info').textContent=ed?SALONES[salon].ed:'Pasá el mouse por una mesa para ver la reserva.';
+  requestAnimationFrame(ubicarFlot);});
+function capa(inp){const m={pisos:'sin-pisos',pasillos:'sin-pasillos',etq:'sin-etq',medidas:'sin-medidas'};card.classList.toggle(m[inp.dataset.capa],!inp.checked);}
+document.querySelectorAll('[data-capa]').forEach(i=>{i.onchange=()=>capa(i);});
+function ubicarFlot(){const z=SALONES[salon],svg=document.getElementById('plano'),r=svg.getBoundingClientRect(),w=wrap.getBoundingClientRect();
+  const k=r.width/z.vb[2];const f=document.getElementById('flot');f.style.left=Math.max(0,Math.min(r.left-w.left+(z.fl[0]-z.vb[0])*k,w.width-f.offsetWidth-6))+'px';f.style.top=(r.top-w.top+(z.fl[1]-z.vb[1])*k)+'px';}
+document.querySelectorAll('[data-salon]').forEach(b=>b.onclick=()=>{salon=b.dataset.salon;document.querySelectorAll('[data-salon]').forEach(x=>x.classList.toggle('on',x===b));
+  if(card.classList.contains('editando'))document.getElementById('info').textContent=SALONES[salon].ed;dibujar();});
+window.addEventListener('resize',ubicarFlot);
+const tip=document.getElementById('tip');
+document.getElementById('plano').addEventListener('mousemove',e=>{
+  const g=e.target.closest('.mesa');if(!g){tip.classList.remove('on');return;}
+  const id=g.dataset.id,m=MESAS.find(x=>x[0]===id),r=EST[id];const w=wrap.getBoundingClientRect();
+  tip.innerHTML=r?`<b>Mesa ${id} · ${r.n}</b>${r.h} · ${r.p} pax${r.com?' · '+r.com:''}${r.ped?'<br>🔒 Mesa pedida':''}`:`<b>Mesa ${id}</b>${m[4]} lugares · libre`;
+  tip.style.left=Math.min(e.clientX-w.left+14,w.width-230)+'px';tip.style.top=(e.clientY-w.top+14)+'px';tip.classList.add('on');});
+document.getElementById('plano').addEventListener('mouseleave',()=>tip.classList.remove('on'));
+aplicarEstilo();dibujar();
+</script>
+</body>
+</html>

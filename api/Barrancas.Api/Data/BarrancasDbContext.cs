@@ -201,6 +201,8 @@ public class BarrancasDbContext : DbContext
 
         modelBuilder.Entity<ElementoPlano>(e =>
         {
+            e.Property(x => x.Tipo).HasMaxLength(20);
+            e.Property(x => x.Variante).HasMaxLength(20);
             e.HasOne(x => x.Salon)
                 .WithMany()
                 .HasForeignKey(x => x.SalonId)

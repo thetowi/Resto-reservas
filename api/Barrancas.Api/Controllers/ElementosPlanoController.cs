@@ -48,13 +48,73 @@ public class ElementosPlanoController : ControllerBase
             return BadRequest(new { error = "el salón indicado no existe" });
         }
 
+        var error = ValidarTipo(req.Tipo, req.Variante);
+        if (error is not null) return BadRequest(new { error });
+
         _db.ElementosPlano.Add(new ElementoPlano
         {
-            Etiqueta = string.IsNullOrWhiteSpace(req.Etiqueta) ? "Nuevo" : req.Etiqueta.Trim(),
+            // Una pared o un piso pueden ir sin nombre; un cartel no.
+            Etiqueta = string.IsNullOrWhiteSpace(req.Etiqueta)
+                ? (req.Tipo is null or "cartel" ? "Nuevo" : "")
+                : req.Etiqueta.Trim(),
             PosX = req.PosX,
             PosY = req.PosY,
+            Ancho = req.Ancho is null ? 90 : Math.Max(MinimoLado, req.Ancho.Value),
+            Alto = req.Alto is null ? 60 : Math.Max(MinimoLado, req.Alto.Value),
             SalonId = req.SalonId,
+            Tipo = req.Tipo,
+            Variante = string.IsNullOrWhiteSpace(req.Variante) ? null : req.Variante.Trim(),
         });
+        await _db.SaveChangesAsync();
+
+        return Ok(await BroadcastAsync());
+    }
+
+    // Arma el plano de un salón con varias piezas a la vez (el botón «Armar
+    // como el modelo» del editor). Todo o nada: si una pieza es inválida no
+    // se guarda ninguna.
+    [HttpPost("lote")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<List<ElementoPlanoDto>>> CrearLote(CrearLoteElementosRequest req)
+    {
+        if (!await _db.Salones.AnyAsync(s => s.Id == req.SalonId))
+        {
+            return BadRequest(new { error = "el salón indicado no existe" });
+        }
+        if (req.Piezas.Count > 400)
+        {
+            return BadRequest(new { error = "demasiadas piezas de una vez" });
+        }
+        foreach (var p in req.Piezas)
+        {
+            var error = ValidarTipo(p.Tipo, p.Variante);
+            if (error is not null) return BadRequest(new { error });
+            if (p.Rotacion is not (0 or 90 or 180 or 270))
+            {
+                return BadRequest(new { error = "la rotación tiene que ser 0, 90, 180 o 270" });
+            }
+        }
+
+        if (req.Reemplazar)
+        {
+            var actuales = await _db.ElementosPlano.Where(e => e.SalonId == req.SalonId).ToListAsync();
+            _db.ElementosPlano.RemoveRange(actuales);
+        }
+        foreach (var p in req.Piezas)
+        {
+            _db.ElementosPlano.Add(new ElementoPlano
+            {
+                SalonId = req.SalonId,
+                Etiqueta = p.Etiqueta?.Trim() ?? "",
+                PosX = p.PosX,
+                PosY = p.PosY,
+                Ancho = Math.Max(MinimoLado, p.Ancho),
+                Alto = Math.Max(MinimoLado, p.Alto),
+                Tipo = p.Tipo,
+                Variante = string.IsNullOrWhiteSpace(p.Variante) ? null : p.Variante.Trim(),
+                Rotacion = p.Rotacion,
+            });
+        }
         await _db.SaveChangesAsync();
 
         return Ok(await BroadcastAsync());
@@ -67,15 +127,26 @@ public class ElementosPlanoController : ControllerBase
         var elemento = await _db.ElementosPlano.FirstOrDefaultAsync(e => e.Id == id);
         if (elemento is null) return NotFound(new { error = "no encontrado" });
 
+        var error = ValidarTipo(req.Tipo, req.Variante);
+        if (error is not null) return BadRequest(new { error });
+        if (req.Rotacion is not null && req.Rotacion.Value is not (0 or 90 or 180 or 270))
+        {
+            return BadRequest(new { error = "la rotación tiene que ser 0, 90, 180 o 270" });
+        }
+
+        if (req.Tipo is not null) elemento.Tipo = req.Tipo;
+        if (req.Variante is not null) elemento.Variante = string.IsNullOrWhiteSpace(req.Variante) ? null : req.Variante.Trim();
+        if (req.Rotacion is not null) elemento.Rotacion = req.Rotacion.Value;
         if (req.Etiqueta is not null)
         {
             var etiqueta = req.Etiqueta.Trim();
-            elemento.Etiqueta = string.IsNullOrWhiteSpace(etiqueta) ? "Nuevo" : etiqueta;
+            var sinNombre = (elemento.Tipo ?? "cartel") != "cartel";
+            elemento.Etiqueta = string.IsNullOrWhiteSpace(etiqueta) && !sinNombre ? "Nuevo" : etiqueta;
         }
         if (req.PosX is not null) elemento.PosX = req.PosX.Value;
         if (req.PosY is not null) elemento.PosY = req.PosY.Value;
-        if (req.Ancho is not null) elemento.Ancho = Math.Max(30, req.Ancho.Value);
-        if (req.Alto is not null) elemento.Alto = Math.Max(24, req.Alto.Value);
+        if (req.Ancho is not null) elemento.Ancho = Math.Max(MinimoLado, req.Ancho.Value);
+        if (req.Alto is not null) elemento.Alto = Math.Max(MinimoLado, req.Alto.Value);
 
         await _db.SaveChangesAsync();
 
@@ -95,11 +166,28 @@ public class ElementosPlanoController : ControllerBase
         return Ok(await BroadcastAsync());
     }
 
+    // Lado mínimo de una pieza: una pared o una ventana son finitas (~8 px
+    // del lienzo); antes el mínimo era 30 × 24 porque solo había carteles.
+    private const double MinimoLado = 6;
+
+    private static string? ValidarTipo(string? tipo, string? variante)
+    {
+        if (tipo is not null && !ElementoPlano.Tipos.Contains(tipo))
+        {
+            return $"tipo de pieza desconocido: {tipo}";
+        }
+        if (variante is not null && variante.Trim().Length > 20)
+        {
+            return "la variante es demasiado larga";
+        }
+        return null;
+    }
+
     private async Task<List<ElementoPlanoDto>> ListaAsync()
     {
         return await _db.ElementosPlano
             .OrderBy(e => e.Id)
-            .Select(e => new ElementoPlanoDto(e.Id, e.Etiqueta, e.PosX, e.PosY, e.Ancho, e.Alto, e.SalonId))
+            .Select(e => new ElementoPlanoDto(e.Id, e.Etiqueta, e.PosX, e.PosY, e.Ancho, e.Alto, e.SalonId, e.Tipo, e.Variante, e.Rotacion))
             .ToListAsync();
     }
 

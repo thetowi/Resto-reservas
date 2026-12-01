@@ -287,12 +287,16 @@ export default function MesasPanel({
               : walkIn
                 ? "border-walkin bg-walkin text-white"
                 : "border-borde bg-libre text-tinta-suave hover:bg-arena-suave"
-          } ${pedida ? "anillo-pedida" : ""}`}
+          } ${pedida ? "mesa-pedida-oro" : ""}`}
         >
           {m.codigo}
           <span className="block text-[9px] font-normal opacity-75">{m.capacidad}p</span>
         </button>
-        {pedida && <span className="chip-pedida" aria-hidden="true" />}
+        {pedida && (
+          <span className="sello-pedida" aria-hidden="true">
+            <IconoSello />
+          </span>
+        )}
 
         {menuAbiertoPara === m.id && (
           <>
@@ -490,7 +494,9 @@ export default function MesasPanel({
             Walk-in
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <i className="anillo-pedida inline-block h-2.5 w-2.5 rounded-full border border-borde bg-superficie" />
+            <span className="sello-pedida sello-leyenda" aria-hidden="true">
+              <IconoSello />
+            </span>
             Pedida
           </span>
         </div>
@@ -505,5 +511,15 @@ export default function MesasPanel({
         </div>
       )}
     </div>
+  );
+}
+
+// Candado del sello dorado de la mesa pedida (ver .sello-pedida).
+function IconoSello() {
+  return (
+    <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden="true">
+      <rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor" />
+      <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+    </svg>
   );
 }

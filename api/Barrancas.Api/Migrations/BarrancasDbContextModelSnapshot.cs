@@ -267,8 +267,19 @@ namespace Barrancas.Api.Migrations
                     b.Property<double>("PosY")
                         .HasColumnType("double precision");
 
+                    b.Property<int>("Rotacion")
+                        .HasColumnType("integer");
+
                     b.Property<int>("SalonId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Variante")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
 

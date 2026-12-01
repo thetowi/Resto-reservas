@@ -319,6 +319,15 @@ export interface ElementoPlano {
   // A qué salón pertenece este cartel (ver Salon arriba): el plano de cada
   // salón tiene sus propios carteles de referencia.
   salonId: number;
+  // Qué pieza del plano es (pared, ventana, ingreso, piso, barra, pileta…,
+  // ver lib/piezasPlano.ts). Null en los carteles viejos: se deduce por la
+  // etiqueta.
+  tipo?: string | null;
+  // Material de un piso, o detalle de la pieza (ver piezasPlano.ts).
+  variante?: string | null;
+  // Para qué lado abre una puerta o apunta un ingreso/pasillo: 0 abajo,
+  // 90 izquierda, 180 arriba, 270 derecha.
+  rotacion?: number;
 }
 
 export interface Dia {
