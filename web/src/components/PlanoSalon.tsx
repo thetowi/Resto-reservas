@@ -7,7 +7,6 @@ import {
   ApiError,
   borrarElementoPlano,
   crearElementoPlano,
-  crearLoteElementosPlano,
   getDia,
   getElementosPlano,
   patchElementoPlano,
@@ -18,8 +17,6 @@ import type { ElementoPlano, Mesa, Reserva, Turno, TurnoData } from "@/lib/types
 import DateNav from "@/components/DateNav";
 import TurnoToggle from "@/components/TurnoToggle";
 import PiezaPlano, { IconoPieza } from "@/components/PiezaPlano";
-import { useConfirm } from "@/components/ConfirmProvider";
-import { ajustarModelo, modeloDeSalon } from "@/lib/planosModelo";
 import {
   GRUPOS,
   PALETA,
@@ -145,6 +142,21 @@ function posicionPorDefecto(orden: number) {
 // N cuadrados pegados en vez de uno solo agrandado (esPar=true; ladoPar es
 // el lado de cada cuadrado individual, numCuadrados cuántos hay en la fila).
 const GAP_PAR = 4;
+
+// Dónde van el número y los pax en una mesa de cuadrados pegados: el
+// número en el centro del primer cuadrado (el de la izquierda, o el de
+// arriba si está girada) y los pax en el del lado, para que el texto no
+// quede cortado por la unión de las mesas. Devuelve los centros relativos
+// al centro de la mesa, ya girados. Null si no es una mesa de cuadrados.
+function etiquetasPar(dim: Dimensiones, rotacion: number) {
+  if (!dim.esPar || dim.numCuadrados < 2) return null;
+  const a = (rotacion * Math.PI) / 180;
+  const centros = Array.from({ length: dim.numCuadrados }, (_, i) => {
+    const dx = -dim.ancho / 2 + i * (dim.ladoPar + GAP_PAR) + dim.ladoPar / 2;
+    return { x: dx * Math.cos(a), y: dx * Math.sin(a) };
+  }).sort((p, q) => p.x + p.y - (q.x + q.y));
+  return { codigo: centros[0], pax: centros[1] };
+}
 
 interface Dimensiones {
   ancho: number;
@@ -700,8 +712,6 @@ export default function PlanoSalon({
   const [piezaSeleccionadaId, setPiezaSeleccionadaId] = useState<number | null>(null);
   // Capas que se pueden apagar para ver más limpio el plano.
   const [capas, setCapas] = useState({ texturas: true, pasillos: true, nombres: true });
-  const [armando, setArmando] = useState(false);
-  const { confirmar } = useConfirm();
   const fechaRef = useRef(fecha);
   const turnoRef = useRef(turno);
   // Contenedor con scroll (el que tiene overflow-auto): se usa para centrar
@@ -1266,10 +1276,19 @@ export default function PlanoSalon({
       // <svg> y quedan centradas por flexbox sobre la caja entera sin
       // importar si es esPar o no (ver el <span> de mesa.codigo en MesaCaja).
       ctx.fillStyle = colorTexto;
-      ctx.font = "bold 12px sans-serif";
-      ctx.fillText(mesa.codigo, inicial.x + dim.ancho / 2, inicial.y + dim.alto / 2 - 6);
-      ctx.font = "9px sans-serif";
-      ctx.fillText(`${mesa.capacidad}p`, inicial.x + dim.ancho / 2, inicial.y + dim.alto / 2 + 8);
+      const enPar = etiquetasPar(dim, mesa.rotacion);
+      if (enPar) {
+        // Mesas pegadas: número en un cuadrado, pax en el otro.
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillText(mesa.codigo, cx + enPar.codigo.x, cy + enPar.codigo.y);
+        ctx.font = "10px sans-serif";
+        ctx.fillText(`${mesa.capacidad}p`, cx + enPar.pax.x, cy + enPar.pax.y);
+      } else {
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillText(mesa.codigo, inicial.x + dim.ancho / 2, inicial.y + dim.alto / 2 - 6);
+        ctx.font = "9px sans-serif";
+        ctx.fillText(`${mesa.capacidad}p`, inicial.x + dim.ancho / 2, inicial.y + dim.alto / 2 + 8);
+      }
       if (pedida) dibujarPuntoPedida(ctx, inicial.x + dim.ancho - 4, inicial.y + 4);
 
       const reserva = reservaPorMesaId.get(mesa.id);
@@ -1464,40 +1483,6 @@ export default function PlanoSalon({
     }
   }
 
-  // «Armar como el modelo»: reemplaza las piezas del salón por el plano del
-  // mockup aprobado (paredes, pisos, pasillos, pileta…), acomodado a las
-  // mesas de verdad (ver lib/planosModelo.ts).
-  const modelo = modeloDeSalon(salonNombre);
-  const ajusteModelo = useMemo(() => {
-    if (!modelo) return null;
-    const centros = mesasVisibles.map((m) => {
-      const r = mesasRender.find((x) => x.id === `mesa-${m.id}`)!;
-      return { codigo: m.codigo, cx: r.x + r.ancho / 2, cy: r.y + r.alto / 2 };
-    });
-    return ajustarModelo(modelo, centros);
-  }, [modelo, mesasVisibles, mesasRender]);
-
-  async function onArmarModelo() {
-    if (!ajusteModelo) return;
-    const hay = elementosDelSalon.length;
-    const ok = await confirmar(
-      hay > 0
-        ? `Se reemplazan las ${hay} piezas que tiene hoy ${salonNombre} por el plano modelo (paredes, pisos, pasillos y muebles). Las mesas no se mueven. ¿Seguir?`
-        : `Se arma el plano de ${salonNombre} con paredes, pisos, pasillos y muebles alrededor de las mesas. ¿Seguir?`,
-      { textoConfirmar: "Armar plano" },
-    );
-    if (!ok) return;
-    setArmando(true);
-    try {
-      setPiezaSeleccionadaId(null);
-      setElementos(await crearLoteElementosPlano(salonId, true, ajusteModelo.piezas));
-    } catch {
-      setError("No se pudo armar el plano");
-    } finally {
-      setArmando(false);
-    }
-  }
-
   async function onActualizarPieza(
     elemento: ElementoPlano,
     cambios: { etiqueta?: string; variante?: string; rotacion?: number },
@@ -1688,28 +1673,6 @@ export default function PlanoSalon({
       <div className={lectura ? "" : "grid gap-4 lg:grid-cols-[188px_minmax(0,1fr)]"}>
       {!lectura && (
         <aside className="flex flex-col gap-3 lg:max-h-[calc(100dvh-160px)] lg:overflow-y-auto lg:pr-1" aria-label="Piezas del plano">
-          {modelo && (
-            <div className="grid gap-1.5 rounded-xl border border-arena/50 bg-arena-suave p-2.5">
-                {modelo && (
-              <button
-                type="button"
-                onClick={onArmarModelo}
-                disabled={!ajusteModelo || armando}
-                title={
-                  ajusteModelo
-                    ? `Arma el plano de ${modelo.nombre} como el modelo, acomodado a ${ajusteModelo.coinciden} mesas`
-                    : "Hacen falta al menos 3 mesas con los códigos del modelo"
-                }
-                className="rounded-lg bg-marca px-2 py-2 text-xs font-semibold text-marca-tinta hover:opacity-90 disabled:opacity-50"
-              >
-                {armando ? "Armando…" : "Armar como el modelo"}
-              </button>
-            )}
-              <p className="text-[11px] leading-snug text-tinta-suave">
-                Paredes, ventanas, ingresos, pisos, pasillos y muebles como en el modelo aprobado, alrededor de tus mesas.
-              </p>
-            </div>
-          )}
           {GRUPOS.map(({ grupo, nombre }) => (
             <div key={grupo}>
               <h3 className="mb-1.5 text-[10.5px] font-bold tracking-[0.12em] text-tinta-suave uppercase">{nombre}</h3>
@@ -2241,7 +2204,9 @@ function MesaCaja({
   referencias,
   onGuia,
 }: MesaCajaProps) {
-  const { ancho, alto, esPar, ladoPar, numCuadrados } = dimensionesPorCapacidad(mesa.capacidad, mesa.forma);
+  const dimensiones = dimensionesPorCapacidad(mesa.capacidad, mesa.forma);
+  const { ancho, alto, esPar, ladoPar, numCuadrados } = dimensiones;
+  const etiquetas = etiquetasPar(dimensiones, mesa.rotacion);
   const [pos, setPos] = useState({ x, y });
   const [arrastrando, setArrastrando] = useState(false);
   const offset = useRef({ dx: 0, dy: 0 });
@@ -2473,12 +2438,33 @@ function MesaCaja({
               ))}
           </g>
         </svg>
-        <span className="relative" style={{ color: colorMesa.texto }}>
-          {mesa.codigo}
-        </span>
-        <span className="relative text-[9px] font-normal opacity-75" style={{ color: colorMesa.texto }}>
-          {mesa.capacidad}p
-        </span>
+        {etiquetas ? (
+          // Mesas pegadas: el número en un cuadrado y los pax en el otro,
+          // así no quedan cortados por la unión.
+          <>
+            <span
+              className="absolute -translate-x-1/2 -translate-y-1/2 text-[13px] leading-none font-bold"
+              style={{ left: ancho / 2 + etiquetas.codigo.x, top: alto / 2 + etiquetas.codigo.y, color: colorMesa.texto }}
+            >
+              {mesa.codigo}
+            </span>
+            <span
+              className="absolute -translate-x-1/2 -translate-y-1/2 text-[11px] leading-none font-medium opacity-75"
+              style={{ left: ancho / 2 + etiquetas.pax.x, top: alto / 2 + etiquetas.pax.y, color: colorMesa.texto }}
+            >
+              {mesa.capacidad}p
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="relative" style={{ color: colorMesa.texto }}>
+              {mesa.codigo}
+            </span>
+            <span className="relative text-[9px] font-normal opacity-75" style={{ color: colorMesa.texto }}>
+              {mesa.capacidad}p
+            </span>
+          </>
+        )}
         {pedida && (
           <span
             className="sello-pedida"
