@@ -328,9 +328,11 @@ export default function PiezaPlano({ elemento, ancho, alto }: Props) {
       const r = radio / 2;
       return (
         <Svg ancho={ancho} alto={alto}>
+          {/* Copa vista desde arriba: sombra corrida, copa y una luz arriba a la izquierda. */}
           <g className={tipo === "arbol" ? "pz-arbol" : "pz-planta"}>
-            <circle cx={ancho / 2} cy={alto / 2} r={r - 1} />
-            <circle className="pz-arbol-in" cx={ancho / 2} cy={alto / 2} r={r * 0.58} />
+            <circle className="pz-copa-sombra" cx={ancho / 2} cy={alto / 2 + r * 0.12} r={r - 1} />
+            <circle className="pz-copa" cx={ancho / 2} cy={alto / 2} r={r - 1} />
+            <circle className="pz-copa-luz" cx={ancho / 2 - r * 0.25} cy={alto / 2 - r * 0.25} r={r * 0.6} />
             <circle className="pz-tronco" cx={ancho / 2} cy={alto / 2} r={Math.max(1.6, r * 0.08)} />
           </g>
         </Svg>

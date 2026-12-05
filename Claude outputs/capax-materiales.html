@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Materiales del plano · capax</title>
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--tinta:#111;--suave:#6b6a66;--borde:#dcdbd6;--marca:#111;--marca-t:#fff;--arena:#a87a4c}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--tinta:#f2f1ee;--suave:#8f8e89;--borde:#2a2a2a;--marca:#c4986f;--marca-t:#140e08;--arena:#d2a77c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:background .3s,color .3s}
+.wrap{max-width:1360px;margin:0 auto;padding:22px 20px 50px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+h1{margin:0;font-size:21px}
+header p{margin:4px 0 0;color:var(--suave);max-width:700px}
+.seg{display:inline-flex;background:var(--sup);border:1px solid var(--borde);border-radius:11px;padding:3px;gap:3px}
+.seg button{font:inherit;font-size:13px;font-weight:600;border:0;background:transparent;color:var(--suave);border-radius:8px;padding:6px 12px;cursor:pointer}
+.seg button.on{background:var(--marca);color:var(--marca-t)}
+.ctrls{display:flex;gap:10px;flex-wrap:wrap}
+.ops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.op{background:var(--sup);border:1.5px solid var(--borde);border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.op.on{border-color:var(--arena);box-shadow:0 0 0 3px color-mix(in srgb,var(--arena) 22%,transparent)}
+.op b{display:block;font-size:14px}.op b i{font-style:normal;color:var(--arena);margin-right:6px}
+.op span{display:block;color:var(--suave);font-size:12px;margin-top:2px}
+@media(max-width:900px){.ops{grid-template-columns:1fr 1fr}}
+.card{background:var(--sup);border:1px solid var(--borde);border-radius:18px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+@media(max-width:980px){.card{grid-template-columns:1fr}}
+.marco{border:1px solid var(--borde);border-radius:14px;background:var(--fondo);overflow:hidden}
+svg#plano{display:block;width:100%;height:auto}
+.muestras{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+.muestras h3{grid-column:1/-1;margin:2px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--suave)}
+.m{border:1px solid var(--borde);border-radius:10px;overflow:hidden;background:var(--fondo)}
+.m svg{display:block;width:100%;height:64px}
+.m span{display:block;padding:5px 8px;font-size:12px;font-weight:600}
+.nota{margin-top:14px;color:var(--suave);font-size:12.5px;max-width:820px}
+.nota b{color:var(--tinta)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Materiales del plano</h1>
+      <p>Los materiales, paredes, muebles y mesas ya no cambian con el modo claro/oscuro: el plano se ve igual siempre, como un plano impreso. Solo cambia el marco de alrededor. Probá el botón Claro/Oscuro con cada opción.</p>
+    </div>
+    <div class="ctrls">
+      <div class="seg" id="salon"><button data-s="R" class="on">Restaurant</button><button data-s="P">Pileta</button></div>
+      <div class="seg" id="tema"><button data-t="light" class="on">Claro</button><button data-t="dark">Oscuro</button></div>
+    </div>
+  </header>
+  <div class="ops" id="ops"></div>
+  <div class="card">
+    <div class="marco"><svg id="plano" viewBox="-14 -34 772 600"></svg></div>
+    <div class="muestras" id="muestras"></div>
+  </div>
+  <p class="nota" id="nota"></p>
+</div>
+<script>
+// ---------- paletas fijas (no dependen del tema) ----------
+const OP={
+ hoy:{n:'Hoy',d:'Cómo está ahora: cambia con el modo oscuro y las texturas son líneas.',hoy:true},
+ A:{n:'Natural',d:'Roble cálido, porcelanato crema, piedra travertino, pasto vivo.',
+   madera:['#dcbc91','#d4b083','#e0c39b','#cfa97b'],madL:'#b48c62',
+   porc:'#ece7df',porcL:'#d6cec1',porcBrillo:.45, cer:'#e3ece9',cerL:'#c4d3cf',
+   piedra:['#ddd3c3','#d5cab8','#e2d9cb','#d9cebd'],piedraL:'#bfb19b',
+   deck:['#b98c62','#b28460','#c0956b'],deckL:'#7a5a3c',
+   cesped:'#9cc27a',cespedH:['#86b065','#b0d18f','#7aa65b'], alfombra:'#b9a6b3',alfL:'#a5919f',
+   agua:['#7fd0e6','#3fa6cc'],aguaL:'#ffffff',borde:'#efe9df',
+   muro:'#2c2a27',vidrio:'#dcecf2',vidrioL:'#6e8590',mueble:'#fbfaf7',muebleL:'#cbc1b2',marmol:'#f1eee8',colMadera:'#7a5b3d',colLisa:'#3a3835',
+   mesa:'#f4f1ec',mesaL:'#cbc3b6',silla:'#ddd6ca',sillaL:'#bdb4a5',papel:'#f7f5f1',texto:'#6d5c46',ocupada:'#c63a32',walkin:'#8f5ad1'},
+ B:{n:'Sobrio',d:'Tonos claros y parejos: madera clara, porcelanato gris, poco contraste.',
+   madera:['#ebe2d5','#e6dccd','#eee6da','#e3d8c8'],madL:'#d3c5b1',
+   porc:'#f1f0ed',porcL:'#dcdad5',porcBrillo:.35, cer:'#eef2f3',cerL:'#d5dde0',
+   piedra:['#e6e2db','#e1dcd4','#ebe7e1','#e3dfd7'],piedraL:'#cdc6bb',
+   deck:['#d6c3a8','#d0bda1','#dbc8ae'],deckL:'#a8916f',
+   cesped:'#d3e3c2',cespedH:['#c2d6ad','#dfebd2','#b8cf9f'], alfombra:'#e3dbe2',alfL:'#d3c8d1',
+   agua:['#cfeaf3','#a9d7e8'],aguaL:'#ffffff',borde:'#f3efe8',
+   muro:'#1c1c1b',vidrio:'#f3f0ea',vidrioL:'#a87a4c',mueble:'#ffffff',muebleL:'#cfc8bc',marmol:'#f4f3f0',colMadera:'#8a7058',colLisa:'#1c1c1b',
+   mesa:'#e9e8e4',mesaL:'#d3d1ca',silla:'#cfcdc6',sillaL:'#b9b7b0',papel:'#f4f4f2',texto:'#76664f',ocupada:'#c63a32',walkin:'#8f5ad1'},
+ C:{n:'Realista',d:'Más contraste y textura: nogal, porcelanato con vetas, terracota, deck oscuro.',
+   madera:['#a8784e','#9f7048','#b08156','#976a43'],madL:'#6f4c2e',
+   porc:'#f1eee9',porcL:'#cfc8bd',porcBrillo:.5,veta:true, cer:'#c98a66',cerL:'#a66a4b',
+   piedra:['#b9b2a6','#b1a99c','#c2bbb0','#aaa295'],piedraL:'#8d8578',
+   deck:['#7f5c3d','#775538','#866243'],deckL:'#3f2c1c',
+   cesped:'#6f9f4f',cespedH:['#5f8f42','#86b665','#557f3a'], alfombra:'#7d5b6e',alfL:'#6a4b5c',
+   agua:['#5cc4e0','#1f86b3'],aguaL:'#e8fbff',borde:'#e8e2d8',
+   muro:'#2a2826',vidrio:'#d6eaf1',vidrioL:'#53707c',mueble:'#f8f6f2',muebleL:'#b9ad9b',marmol:'#eeebe5',colMadera:'#5e4430',colLisa:'#2a2826',
+   mesa:'#f6f3ee',mesaL:'#bfb5a6',silla:'#d3cbbd',sillaL:'#aea392',papel:'#f2efe9',texto:'#5e4c37',ocupada:'#c63a32',walkin:'#8f5ad1'},
+};
+// "Hoy": usa los colores de la app según el tema (lo que pasa ahora)
+const HOY={light:{madera:['#f1e9de'],madL:'#e5d8c6',porc:'#f8f7f4',porcL:'#e6e3dc',cer:'#eef2f3',cerL:'#dbe3e6',piedra:['#e6e1da'],piedraL:'#d6cfc5',deck:['#eadcc6'],deckL:'#dccaae',cesped:'#e2ebd6',cespedH:['#c9d8b6'],alfombra:'#ece3ea',alfL:'#dccfd9',agua:['#cfe7f1','#cfe7f1'],aguaL:'#b9dbe9',borde:'#f3efe8',muro:'#141414',vidrio:'#f6efe6',vidrioL:'#a87a4c',mueble:'#fff',muebleL:'#cbc4b8',marmol:'#f4f4f2',colMadera:'#6f5b45',colLisa:'#141414',mesa:'#e8e7e3',mesaL:'#dcdbd6',silla:'#c9c8c3',sillaL:'#a3a29c',papel:'#f4f4f2',texto:'#76664f',ocupada:'#c63a32',walkin:'#8f5ad1'},
+ dark:{madera:['#16120e'],madL:'#211a14',porc:'#121212',porcL:'#1d1d1d',cer:'#0f1416',cerL:'#1a2226',piedra:['#1a1714'],piedraL:'#28231e',deck:['#1d1710'],deckL:'#2a2117',cesped:'#101a0f',cespedH:['#1d2c1a'],alfombra:'#1b1419',alfL:'#291f27',agua:['#0b2633','#0b2633'],aguaL:'#143d52',borde:'#2b2721',muro:'#d8d3ca',vidrio:'#1b1610',vidrioL:'#d2a77c',mueble:'#1b1b1b',muebleL:'#3c3730',marmol:'#090909',colMadera:'#8a7158',colLisa:'#d8d3ca',mesa:'#1f1f1f',mesaL:'#2a2a2a',silla:'#262626',sillaL:'#3a3a3a',papel:'#090909',texto:'#a08a70',ocupada:'#e65f57',walkin:'#8f5ad1'}};
+let op='A',salon='R';
+const tema=()=>document.documentElement.dataset.theme;
+const P=()=>OP[op].hoy?HOY[tema()]:OP[op];
+
+// ---------- patrones ----------
+function patrones(c,hoy){
+  const r=[];
+  if(hoy){ // como hoy: líneas simples
+    r.push(`<pattern id="pMadera" width="60" height="9" patternUnits="userSpaceOnUse"><rect width="60" height="9" fill="${c.madera[0]}"/><line x1="0" y1="8.5" x2="60" y2="8.5" stroke="${c.madL}"/></pattern>`);
+    r.push(`<pattern id="pPorc" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="${c.porc}"/><path d="M30 0V30H0" fill="none" stroke="${c.porcL}"/></pattern>`);
+    r.push(`<pattern id="pCer" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="${c.cer}"/><path d="M10 0V10H0" fill="none" stroke="${c.cerL}" stroke-width=".6"/></pattern>`);
+    r.push(`<pattern id="pPiedra" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="${c.piedra[0]}"/><path d="M40 0V20H0" fill="none" stroke="${c.piedraL}"/></pattern>`);
+    r.push(`<pattern id="pDeck" width="40" height="8" patternUnits="userSpaceOnUse"><rect width="40" height="8" fill="${c.deck[0]}"/><line x1="0" y1="7.5" x2="40" y2="7.5" stroke="${c.deckL}"/></pattern>`);
+    r.push(`<pattern id="pCesped" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="${c.cesped}"/><circle cx="3" cy="3" r="1" fill="${c.cespedH[0]}"/><circle cx="10" cy="10" r="1" fill="${c.cespedH[0]}"/></pattern>`);
+    r.push(`<pattern id="pAlf" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c.alfombra}"/><path d="M0 12L12 0" stroke="${c.alfL}"/></pattern>`);
+    r.push(`<pattern id="pAgua" width="46" height="22" patternUnits="userSpaceOnUse"><rect width="46" height="22" fill="${c.agua[0]}"/><path d="M0 18L46 8" stroke="${c.aguaL}"/></pattern>`);
+    r.push(`<linearGradient id="gAgua"><stop stop-color="${c.agua[0]}"/></linearGradient>`);
+    return r.join('');
+  }
+  // madera: tablas escalonadas con tonos distintos y veta
+  let m='';const off=[0,40,20,60],H=11,L=80;
+  for(let row=0;row<4;row++){for(let k=-1;k<2;k++){const x=k*L+off[row];const f=c.madera[(row*3+k+4)%c.madera.length];
+    m+=`<rect x="${x}" y="${row*H}" width="${L}" height="${H}" fill="${f}"/><line x1="${x}" y1="${row*H}" x2="${x}" y2="${row*H+H}" stroke="${c.madL}" stroke-width=".8" opacity=".7"/>`;
+    m+=`<path d="M${x+6} ${row*H+4} q20 -1.5 40 0 t32 .5" fill="none" stroke="${c.madL}" stroke-width=".5" opacity=".28"/><path d="M${x+14} ${row*H+7.5} q16 1.2 34 0 t22 -.4" fill="none" stroke="${c.madL}" stroke-width=".45" opacity=".22"/>`;}
+    m+=`<line x1="0" y1="${row*H+H-.4}" x2="${L*2}" y2="${row*H+H-.4}" stroke="${c.madL}" stroke-width=".8" opacity=".55"/>`;}
+  r.push(`<pattern id="pMadera" width="${L}" height="${H*4}" patternUnits="userSpaceOnUse">${m}</pattern>`);
+  // porcelanato: placas grandes con brillo suave (y vetas en C)
+  const T=44;
+  r.push(`<linearGradient id="gBrillo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${c.porcBrillo}"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient>`);
+  r.push(`<pattern id="pPorc" width="${T}" height="${T}" patternUnits="userSpaceOnUse"><rect width="${T}" height="${T}" fill="${c.porc}"/><rect x=".6" y=".6" width="${T-1.2}" height="${T-1.2}" fill="url(#gBrillo)"/>${c.veta?`<path d="M2 30 C14 22 22 26 30 14 S40 6 44 3" fill="none" stroke="#bdb5a8" stroke-width=".6" opacity=".55"/><path d="M8 44 C16 36 26 40 36 30" fill="none" stroke="#c9c1b5" stroke-width=".45" opacity=".5"/>`:''}<path d="M${T} 0V${T}H0" fill="none" stroke="${c.porcL}" stroke-width="1"/></pattern>`);
+  // cerámico: azulejos chicos con junta y leve relieve
+  r.push(`<pattern id="pCer" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c.cerL}"/><rect x=".7" y=".7" width="10.6" height="10.6" rx="1" fill="${c.cer}"/><rect x="1.5" y="1.5" width="5" height="2" rx="1" fill="#fff" opacity=".25"/></pattern>`);
+  // piedra: lajas escalonadas de tonos distintos
+  let pi='';const PW=48,PH=24;
+  for(let row=0;row<2;row++)for(let k=-1;k<2;k++){const x=k*PW+(row?PW/2:0);pi+=`<rect x="${x+.8}" y="${row*PH+.8}" width="${PW-1.6}" height="${PH-1.6}" rx="2" fill="${c.piedra[(row*2+k+3)%c.piedra.length]}"/>`;}
+  r.push(`<pattern id="pPiedra" width="${PW}" height="${PH*2}" patternUnits="userSpaceOnUse"><rect width="${PW}" height="${PH*2}" fill="${c.piedraL}"/>${pi}<circle cx="12" cy="10" r=".9" fill="${c.piedraL}" opacity=".5"/><circle cx="35" cy="37" r="1.1" fill="${c.piedraL}" opacity=".45"/></pattern>`);
+  // deck: tablas con separación
+  let dk='';for(let row=0;row<3;row++){dk+=`<rect x="0" y="${row*9}" width="90" height="7.6" fill="${c.deck[row%c.deck.length]}"/><line x1="${[30,70,50][row]}" y1="${row*9}" x2="${[30,70,50][row]}" y2="${row*9+7.6}" stroke="${c.deckL}" stroke-width=".9"/><circle cx="${[8,40,78][row]}" cy="${row*9+2}" r=".6" fill="${c.deckL}"/><circle cx="${[8,40,78][row]}" cy="${row*9+5.6}" r=".6" fill="${c.deckL}"/>`;}
+  r.push(`<pattern id="pDeck" width="90" height="27" patternUnits="userSpaceOnUse"><rect width="90" height="27" fill="${c.deckL}"/>${dk}</pattern>`);
+  // césped: matas de pasto
+  let ce='';const pts=[[3,5],[11,2],[18,8],[6,14],[15,17],[22,13],[2,21],[12,23],[20,22]];
+  pts.forEach(([x,y],i)=>{const h=c.cespedH[i%c.cespedH.length];ce+=`<path d="M${x} ${y} l-1.2 -3 M${x} ${y} l0 -3.4 M${x} ${y} l1.3 -2.8" stroke="${h}" stroke-width=".9" stroke-linecap="round"/>`;});
+  r.push(`<pattern id="pCesped" width="25" height="25" patternUnits="userSpaceOnUse"><rect width="25" height="25" fill="${c.cesped}"/>${ce}</pattern>`);
+  // alfombra: trama
+  r.push(`<pattern id="pAlf" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="${c.alfombra}"/><circle cx="1.5" cy="1.5" r=".7" fill="${c.alfL}"/><circle cx="4.5" cy="4.5" r=".7" fill="${c.alfL}"/></pattern>`);
+  // agua: degradé + reflejos
+  r.push(`<linearGradient id="gAgua" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="${c.agua[0]}"/><stop offset="1" stop-color="${c.agua[1]}"/></linearGradient>`);
+  r.push(`<pattern id="pAgua" width="70" height="40" patternUnits="userSpaceOnUse"><path d="M4 12 q8 -5 16 0 t16 0 M38 30 q8 -5 16 0 t14 0 M20 34 q5 -3 10 0" fill="none" stroke="${c.aguaL}" stroke-width="1.1" opacity=".5" stroke-linecap="round"/></pattern>`);
+  return r.join('');
+}
+
+// ---------- dibujo ----------
+const mesas=[[83,68,'r'],[193,64,'2'],[53,150,'4'],[53,222,'4'],[53,308,'4'],[150,150,'2'],[150,222,'2'],[150,308,'2'],[240,150,'4'],[240,222,'4'],[240,308,'4'],[430,65,'6'],[523,65,'2'],[580,65,'2'],[665,65,'4'],[423,135,'2'],[523,135,'2'],[595,135,'2'],[666,135,'2'],[440,222,'4'],[555,222,'4'],[440,308,'4'],[555,308,'4'],[440,393,'4'],[555,393,'4']];
+const cods=['14','24','13','12','11','23','22','21','33','32','31','45','46','47','60','43','53','54','55','42','52','41','51','40','50'];
+const oc={'13':'oc','45':'oc','42':'oc','54':'wi','51':'oc','22':'oc'};
+const mesasP=[[305,82,'4','P22'],[305,185,'4','P21'],[305,288,'4','P20'],[443,47,'2','P05'],[443,116,'4','P13'],[443,220,'4','P12'],[443,323,'4','P11'],[443,427,'4','P10'],[541,47,'2','P04'],[541,116,'2','P03'],[541,220,'2','P02'],[541,358,'2','P01']];
+function mesa(c,cx,cy,t,cod,est){
+  const f=est==='oc'?c.ocupada:est==='wi'?c.walkin:c.mesa, l=est?f:c.mesaL, tx=est?'#fff':'#2a2a28';
+  const silla=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${c.silla}" stroke="${c.sillaL}" stroke-width=".8"/>`;
+  let s='',w=34;
+  if(t==='2')s=silla(cx-7,cy-27,14,7)+silla(cx-7,cy+20,14,7);
+  if(t==='4'){w=68;for(const dx of[-24,10])s+=silla(cx+dx,cy-27,14,7)+silla(cx+dx,cy+20,14,7);}
+  if(t==='6'){w=102;for(const dx of[-41,-7,27])s+=silla(cx+dx,cy-27,14,7)+silla(cx+dx,cy+20,14,7);}
+  if(t==='r'){for(let k=0;k<6;k++)s+=`<g transform="rotate(${k*60} ${cx} ${cy})">${silla(cx-6,cy-31,12,7)}</g>`;
+    return s+`<circle cx="${cx}" cy="${cy}" r="21" fill="${f}" stroke="${l}"/><text x="${cx}" y="${cy+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="${tx}">${cod}</text>`;}
+  return s+`<rect x="${cx-w/2}" y="${cy-17}" width="${w}" height="34" rx="4" fill="${f}" stroke="${l}"/><text x="${cx}" y="${cy+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="${tx}">${cod}</text>`;
+}
+const et=(c,x,y,t,rot)=>`<text x="${x}" y="${y}" ${rot?`transform="rotate(-90 ${x} ${y})"`:''} text-anchor="middle" dominant-baseline="middle" font-size="8" font-weight="700" letter-spacing="1.2" fill="${c.texto}">${t.toUpperCase()}</text>`;
+function ventana(c,x1,x2,y,T){let s=`<rect x="${x1}" y="${y}" width="${x2-x1}" height="${T}" fill="${c.vidrio}" stroke="${c.vidrioL}" stroke-width=".9"/><line x1="${x1}" y1="${y+T/2}" x2="${x2}" y2="${y+T/2}" stroke="${c.vidrioL}" stroke-width=".7"/>`;const n=Math.round((x2-x1)/48);for(let k=1;k<n;k++){const x=x1+(x2-x1)*k/n;s+=`<line x1="${x}" y1="${y}" x2="${x}" y2="${y+T}" stroke="${c.vidrioL}" stroke-width=".9"/>`;}return s;}
+function restaurant(c){
+  const d=[];
+  d.push(`<rect x="-14" y="-34" width="772" height="600" fill="${c.papel}"/>`);
+  d.push(`<rect x="12" y="10" width="716" height="533" fill="url(#pMadera)"/>`);
+  d.push(`<rect x="292" y="10" width="96" height="84" fill="url(#pPorc)"/>`);
+  d.push(`<rect x="296" y="430" width="432" height="113" fill="url(#pPorc)"/>`+et(c,512,488,'Hall'));
+  d.push(`<rect x="12" y="425" width="283" height="118" fill="url(#pCer)"/><rect x="14.5" y="427.5" width="278" height="113" fill="none" stroke="${c.muro}" stroke-width="5"/>`+et(c,153,484,'Cocina'));
+  d.push(`<rect x="622" y="178" width="100" height="230" fill="url(#pPiedra)"/><rect x="623.2" y="179.2" width="97.6" height="227.6" fill="none" stroke="${c.vidrioL}" stroke-width="2.4"/><rect x="704" y="186" width="12" height="214" fill="${c.mueble}" stroke="${c.muebleL}"/>`+Array.from({length:16},(_,k)=>`<circle cx="710" cy="${194+k*13}" r="3.2" fill="#5b2a2a" opacity=".8"/>`).join('')+et(c,664,293,'Cava',1));
+  d.push(`<rect x="20" y="363" width="267" height="42" rx="3" fill="${c.mueble}" stroke="${c.muebleL}"/>`+[1,2,3,4,5].map(k=>`<line x1="${20+267*k/6}" y1="367" x2="${20+267*k/6}" y2="401" stroke="${c.muebleL}" stroke-width=".7"/>`).join('')+et(c,153,384,'Aparador'));
+  d.push(`<rect x="306" y="192" width="68" height="106" rx="6" fill="${c.mueble}" stroke="${c.muebleL}"/><rect x="313" y="199" width="54" height="92" rx="4" fill="${c.marmol}" stroke="${c.muebleL}" stroke-width=".7"/>`+et(c,340,245,'Isla'));
+  d.push(`<rect x="329" y="144" width="22" height="22" fill="${c.colLisa}"/><rect x="329" y="327" width="22" height="22" fill="${c.colLisa}"/>`);
+  d.push(`<path fill-rule="evenodd" fill="${c.muro}" d="M4 2 H736 V551 H4Z M12 10 V543 H728 V10Z"/>`+ventana(c,22,313,2,8)+ventana(c,365,716,2,8)+`<rect x="320" y="1.5" width="38" height="9" fill="${c.porc}"/><path d="M320 10 L320 29 M358 10 L358 29" stroke="${c.vidrioL}" stroke-width="1.6"/><path d="M320 29 A19 19 0 0 0 339 10 M358 29 A19 19 0 0 1 339 10" fill="none" stroke="${c.vidrioL}" stroke-width=".7" stroke-dasharray="2 2"/>`);
+  d.push(mesas.map((m,i)=>mesa(c,m[0],m[1],m[2],cods[i],oc[cods[i]])).join(''));
+  return d.join('');
+}
+function pileta(c){
+  const d=[];
+  d.push(`<rect x="-14" y="-34" width="900" height="720" fill="${c.papel}"/>`);
+  d.push(`<rect x="12" y="6" width="854" height="626" fill="url(#pPiedra)"/>`);
+  d.push(`<rect x="22" y="10" width="214" height="412" rx="8" fill="url(#pCesped)"/>`);
+  [[62,58,32],[176,42,24],[70,196,26],[196,150,20],[118,334,34],[210,394,18]].forEach(([x,y,r])=>d.push(`<circle cx="${x}" cy="${y+4}" r="${r}" fill="#000" opacity=".12"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c.cespedH[2]}"/><circle cx="${x-r*.25}" cy="${y-r*.25}" r="${r*.6}" fill="${c.cespedH[1]}" opacity=".55"/><circle cx="${x}" cy="${y}" r="2" fill="${c.deckL}"/>`));
+  d.push(et(c,129,262,'Jardín'));
+  d.push(`<rect x="574" y="30" width="284" height="428" rx="8" fill="url(#pDeck)"/>`);
+  d.push(`<rect x="596" y="74" width="250" height="378" rx="56" fill="${c.borde}"/><rect x="604" y="82" width="234" height="362" rx="48" fill="url(#gAgua)"/><rect x="604" y="82" width="234" height="362" rx="48" fill="url(#pAgua)"/><rect x="604" y="82" width="234" height="362" rx="48" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="3"/>`+et(c,721,262,'Pileta'));
+  d.push(Array.from({length:11},(_,k)=>`<rect x="${609+k*22}" y="38" width="10" height="25" rx="2" fill="#fff" stroke="${c.muebleL}"/><line x1="${609+k*22}" y1="46" x2="${619+k*22}" y2="46" stroke="${c.muebleL}"/>`).join(''));
+  d.push(`<rect x="352" y="530" width="202" height="88" rx="9" fill="${c.mueble}" stroke="${c.muebleL}"/><rect x="359" y="537" width="188" height="74" rx="6" fill="${c.marmol}" stroke="${c.muebleL}" stroke-width=".7"/>`+et(c,453,574,'Acqua Bar'));
+  d.push(mesasP.map(m=>mesa(c,m[0],m[1],m[2],m[3],m[3]==='P12'?'oc':m[3]==='P03'?'wi':'')).join(''));
+  return d.join('');
+}
+function dibujar(){
+  const c=P(),hoy=!!OP[op].hoy;
+  const svg=document.getElementById('plano');
+  svg.setAttribute('viewBox',salon==='R'?'-14 -34 772 600':'-14 -34 900 720');
+  svg.innerHTML=`<defs>${patrones(c,hoy)}</defs>`+(salon==='R'?restaurant(c):pileta(c));
+  // muestras
+  const mu=[['Madera','pMadera'],['Porcelanato','pPorc'],['Cerámico','pCer'],['Piedra','pPiedra'],['Deck','pDeck'],['Césped','pCesped'],['Alfombra','pAlf'],['Agua','pAgua']];
+  document.getElementById('muestras').innerHTML='<h3>Materiales</h3>'+mu.map(([n,id])=>`<div class="m"><svg viewBox="0 0 160 64" preserveAspectRatio="xMidYMid slice"><defs>${patrones(c,hoy)}</defs>${id==='pAgua'?'<rect width="160" height="64" fill="url(#gAgua)"/>':''}<rect width="160" height="64" fill="url(#${id})"/></svg><span>${n}</span></div>`).join('')+
+   `<h3>Estructura</h3><div class="m"><svg viewBox="0 0 160 64"><rect width="160" height="64" fill="${c.papel}"/><rect x="0" y="26" width="160" height="12" fill="${c.muro}"/>${ventana(c,30,130,26,12)}</svg><span>Pared y ventana</span></div><div class="m"><svg viewBox="0 0 160 64"><rect width="160" height="64" fill="${c.papel}"/><rect x="30" y="14" width="36" height="36" fill="${c.colLisa}"/><rect x="94" y="14" width="36" height="36" fill="${c.colMadera}"/></svg><span>Columnas</span></div>`;
+  document.getElementById('nota').innerHTML=hoy?'<b>Hoy:</b> en oscuro el piso, las paredes y los muebles se oscurecen y las paredes pasan a gris claro. Es lo que queremos sacar.':'<b>Con esta opción</b> el plano queda idéntico en claro y en oscuro; en oscuro solo cambia el marco de alrededor. Los colores de estado (ocupada, walk-in, pedida) tampoco cambian. Las texturas se dibujan con patrones finos (tablas con veta, placas con brillo, lajas, pasto) y siguen respetando la capa «Pisos» para apagarlas.';
+}
+document.getElementById('ops').innerHTML=Object.entries(OP).map(([k,o],i)=>`<button class="op ${k===op?'on':''}" data-op="${k}"><b>${k==='hoy'?'':`<i>${'ABC'[i-1]}</i>`}${o.n}</b><span>${o.d}</span></button>`).join('');
+document.getElementById('ops').onclick=e=>{const b=e.target.closest('.op');if(!b)return;op=b.dataset.op;document.querySelectorAll('.op').forEach(x=>x.classList.toggle('on',x===b));dibujar();};
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.documentElement.dataset.theme=b.dataset.t;document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));dibujar();});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{salon=b.dataset.s;document.querySelectorAll('[data-s]').forEach(x=>x.classList.toggle('on',x===b));dibujar();});
+dibujar();
+</script>
+</body>
+</html>

@@ -464,16 +464,16 @@ function dibujarPuntoPedida(ctx: CanvasRenderingContext2D, x: number, y: number)
   ctx.stroke();
 }
 
-// Colores fijos (modo claro) de las piezas para el PDF: mismo estilo
-// Corporativo que en pantalla (tokens --pl-* de globals.css), simplificado.
+// Colores de las piezas para el PDF: los mismos materiales «Natural» que en
+// pantalla (tokens --pl-* de globals.css, que no cambian con el tema).
 const PDF_PISO: Record<string, string> = {
-  madera: "#f1e9de",
-  porcelanato: "#f8f7f4",
-  ceramico: "#eef2f3",
-  piedra: "#e6e1da",
-  deck: "#eadcc6",
-  cesped: "#e2ebd6",
-  alfombra: "#ece3ea",
+  madera: "#d8b88b",
+  porcelanato: "#ece7df",
+  ceramico: "#e3ece9",
+  piedra: "#dbd1c1",
+  deck: "#b98c62",
+  cesped: "#9cc27a",
+  alfombra: "#b9a6b3",
 };
 
 function dibujarPiezaCanvas(ctx: CanvasRenderingContext2D, e: ElementoPlano) {
@@ -505,19 +505,19 @@ function dibujarPiezaCanvas(ctx: CanvasRenderingContext2D, e: ElementoPlano) {
     case "cocina":
     case "banos":
       rellenar(tipo === "cocina" ? PDF_PISO.ceramico : PDF_PISO.porcelanato);
-      contorno("#141414", 5);
+      contorno("#2c2a27", 5);
       break;
     case "pileta":
-      rellenar("#f3efe8", Math.min(w, h) * 0.22);
+      rellenar("#efe9df", Math.min(w, h) * 0.22);
       dibujarRectRedondeado(ctx, x + 8, y + 8, w - 16, h - 16, Math.min(w, h) * 0.18);
-      ctx.fillStyle = "#cfe7f1";
+      ctx.fillStyle = "#5bbcdc";
       ctx.fill();
       ctx.lineWidth = 1.2;
-      ctx.strokeStyle = "#a87a4c";
+      ctx.strokeStyle = "#3fa6cc";
       ctx.stroke();
       break;
     case "pasillo": {
-      ctx.strokeStyle = "#c2b4a2";
+      ctx.strokeStyle = "#8a6a48";
       ctx.lineWidth = 1.4;
       ctx.setLineDash([6, 5]);
       ctx.beginPath();
@@ -538,30 +538,30 @@ function dibujarPiezaCanvas(ctx: CanvasRenderingContext2D, e: ElementoPlano) {
       break;
     case "cava":
       rellenar(PDF_PISO.piedra);
-      contorno("#a87a4c", 2.5);
+      contorno("#6e8590", 2.5);
       break;
     case "pared":
     case "columna":
-      rellenar(tipo === "columna" && e.variante === "madera" ? "#6f5b45" : "#141414", tipo === "columna" ? 2 : 0);
+      rellenar(tipo === "columna" && e.variante === "madera" ? "#7a5b3d" : tipo === "columna" ? "#3a3835" : "#2c2a27", tipo === "columna" ? 2 : 0);
       break;
     case "ventana":
-      rellenar("#f6efe6");
-      contorno("#a87a4c", 1);
+      rellenar("#dcecf2");
+      contorno("#6e8590", 1);
       break;
     case "puerta":
     case "ingreso":
       rellenar(PDF_PISO.porcelanato);
-      contorno("#a87a4c", 1.5, 0, [3, 2]);
+      contorno("#6e8590", 1.5, 0, [3, 2]);
       break;
     case "arbol":
     case "planta":
     case "sombrilla":
       ctx.beginPath();
       ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) / 2 - 1, 0, Math.PI * 2);
-      ctx.fillStyle = tipo === "sombrilla" ? "#d9bf9f" : "#c9dab5";
+      ctx.fillStyle = tipo === "sombrilla" ? "#d9bf9f" : "#7aa65b";
       ctx.fill();
       ctx.lineWidth = 1;
-      ctx.strokeStyle = tipo === "sombrilla" ? "#a87a4c" : "#a9c08f";
+      ctx.strokeStyle = tipo === "sombrilla" ? "#a87a4c" : "#5f8f42";
       ctx.stroke();
       break;
     case "cerco":
@@ -569,11 +569,11 @@ function dibujarPiezaCanvas(ctx: CanvasRenderingContext2D, e: ElementoPlano) {
       break;
     default:
       // barra, isla, aparador, mueble, reposera, escalón
-      rellenar("#ffffff", tipo === "barra" || tipo === "isla" ? 6 : 3);
-      contorno("#cbc4b8", 1, tipo === "barra" || tipo === "isla" ? 6 : 3);
+      rellenar("#fbfaf7", tipo === "barra" || tipo === "isla" ? 6 : 3);
+      contorno("#cbc1b2", 1, tipo === "barra" || tipo === "isla" ? 6 : 3);
   }
   if (infoTipo(tipo).conNombre && e.etiqueta && tipo !== "ingreso") {
-    ctx.fillStyle = tipo === "cartel" ? "#9c7a3c" : "#76664f";
+    ctx.fillStyle = tipo === "cartel" ? "#9c7a3c" : "#6d5c46";
     ctx.font = "bold 10px sans-serif";
     const vertical = h > w * 1.6 && w < 90;
     if (vertical) {
@@ -1069,7 +1069,12 @@ export default function PlanoSalon({
     if (!paneo.current.movio && Math.hypot(dx, dy) < 4) return;
     paneo.current.movio = true;
     setPaneando(true);
-    if (vista.z > 1) setVista((v) => ({ ...v, px: paneo.current!.px + dx, py: paneo.current!.py + dy }));
+    // Las cuentas se hacen ACÁ y no dentro de setVista: React corre esa
+    // función más tarde y, si el dedo o el mouse ya se soltó, paneo.current
+    // es null (eso rompía la página al correr el mapa con zoom).
+    const px = paneo.current.px + dx;
+    const py = paneo.current.py + dy;
+    if (vista.z > 1) setVista((v) => ({ ...v, px, py }));
   }
 
   function onPointerUpMarco(e: React.PointerEvent<HTMLDivElement>) {
