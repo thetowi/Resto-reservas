@@ -1,28 +1,44 @@
+"use client";
+
+import { useId } from "react";
+
 // Marca del producto: "capax" (capacidad + pax). Símbolo = una mesa
-// redonda vista desde arriba con 8 sillas alrededor; las 5 en teal son las
-// ocupadas, como un indicador de ocupación. Todo va como SVG en línea (sin
-// imágenes ni fuentes extra): el wordmark es la palabra "capax" en Plus
-// Jakarta Sans 800 itálica convertida a curvas, con la «x» en teal; así se
-// ve igual en cualquier máquina y en la impresión. Los archivos sueltos (SVG/PNG para usar fuera de la app) están
-// en public/marca/.
+// redonda vista desde arriba con 8 sillas alrededor; las 5 ocupadas van en
+// un degradé caramelo → dorado, como un indicador de ocupación. El wordmark
+// es la palabra "capax" en Plus Jakarta Sans 800 itálica convertida a
+// curvas: «ca» en el color del texto y «pax» en el mismo degradé dorado
+// (opción A del mockup "Claude outputs/capax-logo-negro-dorado.html"). Todo
+// va como SVG en línea (sin imágenes ni fuentes extra), así se ve igual en
+// cualquier máquina y en la impresión. Los archivos sueltos (SVG/PNG para
+// usar fuera de la app) están en public/marca/.
+//
+// Colores (ver "Marca capax" en globals.css): la mesa y «ca» toman
+// currentColor (negro en claro, casi blanco en oscuro); el degradé sale de
+// --capax-oro-a/--capax-oro-b, que cambian con el tema. tono="claro" u
+// "oscuro" los fija sin importar el tema (papel impreso, barra lateral negra).
 //
 // El nombre del cliente (el restaurante u hotel que usa esta instancia) va
 // aparte, en lib/marca.ts.
 //
 // Animación de entrada (prop "animado"): las letras se dibujan con un trazo
 // y se rellenan, y a medida que se rellena cada letra se ocupa una silla en
-// teal (5 letras, 5 sillas). Los keyframes están en globals.css (sección
+// dorado (5 letras, 5 sillas). Los keyframes están en globals.css (sección
 // "Animación de entrada del logo capax"); acá solo se ponen las clases.
 
-const NAVY = "#143d58";
-const TEAL = "#32b49d";
+type Tono = "auto" | "claro" | "oscuro";
 
-// Sillas ocupadas (teal) y libres (atenuadas), en un viewBox de 48x48.
+const CLASE_TONO: Record<Tono, string> = {
+  auto: "capax-marca text-tinta",
+  claro: "capax-marca capax-claro text-[#111111]",
+  oscuro: "capax-marca capax-oscuro text-[#f2f1ee]",
+};
+
+// Sillas ocupadas (degradé dorado) y libres (atenuadas), en un viewBox de 48x48.
 const SILLAS_OCUPADAS = ["M20.15 5.90A18.5 18.5 0 0 1 27.85 5.90", "M34.08 8.48A18.5 18.5 0 0 1 39.52 13.92", "M42.10 20.15A18.5 18.5 0 0 1 42.10 27.85", "M39.52 34.08A18.5 18.5 0 0 1 34.08 39.52", "M27.85 42.10A18.5 18.5 0 0 1 20.15 42.10"];
 const SILLAS_LIBRES = ["M13.92 39.52A18.5 18.5 0 0 1 8.48 34.08", "M5.90 27.85A18.5 18.5 0 0 1 5.90 20.15", "M8.48 13.92A18.5 18.5 0 0 1 13.92 8.48"];
 
 // Wordmark recortado a la caja de los glifos, una letra por path (para poder
-// animarlas por separado): c, a, p, a en el color del texto y la x en teal.
+// animarlas por separado): «ca» en el color del texto y «pax» en el degradé dorado.
 // Escalado para que, con "size" igual, la altura de las minúsculas sea la
 // misma que tenía la versión anterior.
 const WORDMARK_LETRAS = [
@@ -35,105 +51,131 @@ const WORDMARK_LETRAS = [
 const WORDMARK_ANCHO = 287.93;
 const WORDMARK_ALTO = 74.13;
 
-function Simbolo({ mesa, libres, opacidadLibres }: { mesa: string; libres: string; opacidadLibres: number }) {
+// Degradé caramelo → dorado. En las letras va de arriba a la izquierda
+// hacia abajo a la derecha de cada una; en el símbolo recorre el aro entero
+// (silla de arriba más caramelo, las de la derecha más doradas), así no se
+// ve a rayas en los tamaños grandes. Los colores salen de variables CSS.
+function DegradeOro({ id, simbolo = false }: { id: string; simbolo?: boolean }) {
+  const ejes = simbolo
+    ? ({ x1: 10, y1: 4, x2: 40, y2: 44, gradientUnits: "userSpaceOnUse" } as const)
+    : ({ x1: 0, y1: 0, x2: 1, y2: 1 } as const);
+  return (
+    <defs>
+      <linearGradient id={id} {...ejes}>
+        <stop offset="0" style={{ stopColor: "var(--capax-oro-a)" }} />
+        <stop offset="1" style={{ stopColor: "var(--capax-oro-b)" }} />
+      </linearGradient>
+    </defs>
+  );
+}
+
+// Id del degradé, único por logo (puede haber varios en la misma página).
+function useIdOro() {
+  return `capax-oro-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+}
+
+function Simbolo({ oro, opacidadLibres = 0.26 }: { oro: string; opacidadLibres?: number }) {
   // s1..s5 = sillas ocupadas (de arriba, en el sentido del reloj), s6..s8 =
   // libres: las clases solo las usa la animación de entrada.
   return (
     <>
       <g fill="none" strokeWidth={5.2} strokeLinecap="round">
         {SILLAS_OCUPADAS.map((d, i) => (
-          <path key={d} d={d} stroke={TEAL} pathLength={100} className={`capax-silla capax-ocupada capax-s${i + 1}`} />
+          <path key={d} d={d} stroke={`url(#${oro})`} pathLength={100} className={`capax-silla capax-ocupada capax-s${i + 1}`} />
         ))}
         {SILLAS_LIBRES.map((d, i) => (
           <path
             key={d}
             d={d}
-            stroke={libres}
+            stroke="currentColor"
             strokeOpacity={opacidadLibres}
             pathLength={100}
             className={`capax-silla capax-s${i + 6}`}
           />
         ))}
       </g>
-      <circle cx="24" cy="24" r="9.5" fill={mesa} className="capax-mesa" />
+      <circle cx="24" cy="24" r="9.5" fill="currentColor" className="capax-mesa" />
     </>
   );
 }
 
-// Versión ícono de app: tile navy con el símbolo en blanco. Hoy la app usa
+// Versión ícono de app: tile negro con el símbolo en claro. Hoy la app usa
 // el símbolo suelto (SimboloCapax); esta queda para usos tipo tienda de apps.
 export function IconoCapax({ size = 42, className = "" }: { size?: number; className?: string }) {
+  const oro = useIdOro();
   return (
     <svg
       viewBox="0 0 48 48"
       width={size}
       height={size}
-      className={`shrink-0 ${className}`}
+      className={`shrink-0 ${CLASE_TONO.oscuro} ${className}`}
       role="img"
       aria-label="capax"
     >
-      <rect width="48" height="48" rx="11.3" fill={NAVY} />
+      <DegradeOro id={oro} simbolo />
+      <rect width="48" height="48" rx="11.3" fill="#111111" />
       <g transform="translate(9.12 9.12) scale(0.62)">
-        <Simbolo mesa="#ffffff" libres="#ffffff" opacidadLibres={0.3} />
+        <Simbolo oro={oro} opacidadLibres={0.3} />
       </g>
     </svg>
   );
 }
 
 // Símbolo suelto, sin tile (es el que se usa en la app): mesa y sillas
-// libres en navy sobre el tema claro y en el color del texto (#f2f2f2) sobre
-// el Ónix; las sillas ocupadas, siempre teal. tono="claro" lo fija en navy
-// aunque la pantalla esté en oscuro (para el papel impreso).
-export function SimboloCapax({
-  size = 32,
-  className = "",
-  tono = "auto",
-}: {
-  size?: number;
-  className?: string;
-  tono?: "auto" | "claro";
-}) {
-  const color = tono === "claro" ? "text-[#143d58]" : "text-[#143d58] [[data-theme=dark]_&]:text-tinta";
+// libres en el color del texto (negro en claro, casi blanco en oscuro); las
+// sillas ocupadas, en el degradé dorado.
+export function SimboloCapax({ size = 32, className = "", tono = "auto" }: { size?: number; className?: string; tono?: Tono }) {
+  const oro = useIdOro();
   return (
     <svg
       viewBox="0 0 48 48"
       width={size}
       height={size}
-      className={`shrink-0 ${color} ${className}`}
+      className={`shrink-0 ${CLASE_TONO[tono]} ${className}`}
       role="img"
       aria-label="capax"
     >
-      <Simbolo mesa="currentColor" libres="currentColor" opacidadLibres={0.26} />
+      <DegradeOro id={oro} simbolo />
+      <Simbolo oro={oro} />
     </svg>
   );
 }
 
 // La palabra "capax". "size" es el cuerpo equivalente en px (como un
-// font-size); «capa» toma el color del texto que la rodea y la «x» va
-// siempre en teal.
-export function WordmarkCapax({ size = 18, className = "" }: { size?: number; className?: string }) {
+// font-size); «ca» toma el color del texto y «pax» va en el degradé dorado.
+// Con tono="auto" no fija el color de «ca»: usa el del texto que la rodea.
+export function WordmarkCapax({ size = 18, className = "", tono = "auto" }: { size?: number; className?: string; tono?: Tono }) {
+  const oro = useIdOro();
+  const clase = tono === "auto" ? "capax-marca" : CLASE_TONO[tono];
   return (
     <svg
       viewBox={`0 0 ${WORDMARK_ANCHO} ${WORDMARK_ALTO}`}
       width={(WORDMARK_ANCHO * size) / 100}
       height={(WORDMARK_ALTO * size) / 100}
-      className={`block overflow-visible ${className}`}
+      className={`block overflow-visible ${clase} ${className}`}
       role="img"
       aria-label="capax"
     >
-      {WORDMARK_LETRAS.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill={i === 4 ? TEAL : "currentColor"}
-          pathLength={100}
-          className={`capax-letra capax-l${i + 1}`}
-        />
-      ))}
+      <DegradeOro id={oro} />
+      {WORDMARK_LETRAS.map((d, i) =>
+        i >= 2 ? (
+          // «pax»: el trazo (solo se ve en la animación de entrada) también dorado.
+          <path
+            key={i}
+            d={d}
+            fill={`url(#${oro})`}
+            stroke={`url(#${oro})`}
+            strokeWidth={0}
+            pathLength={100}
+            className={`capax-letra capax-pax capax-l${i + 1}`}
+          />
+        ) : (
+          <path key={i} d={d} fill="currentColor" pathLength={100} className={`capax-letra capax-l${i + 1}`} />
+        ),
+      )}
     </svg>
   );
 }
-
 // Bloque de marca para el header y el login: símbolo (sin fondo) + "capax"
 // + el nombre del cliente debajo, como el logo horizontal. Con "animado" se
 // reproduce la animación de entrada una vez al montarse.

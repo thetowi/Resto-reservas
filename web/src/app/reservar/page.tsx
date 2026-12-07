@@ -1020,8 +1020,8 @@ function IntroCapax() {
       </div>
       {listo && (
         <div className="rv-intro-pie">
-          Reservas con <SimboloCapax size={13} className="text-[#f2f2f2]!" />
-          <WordmarkCapax size={10} className="text-white" />
+          Reservas con <SimboloCapax size={13} tono="oscuro" />
+          <WordmarkCapax size={10} tono="oscuro" />
         </div>
       )}
     </div>

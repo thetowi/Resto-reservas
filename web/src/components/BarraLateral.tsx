@@ -490,12 +490,10 @@ export default function BarraLateral() {
           aria-label={enPanel ? (tocada ? "Cerrar el menú" : "Abrir el menú") : "Ir a Reservas"}
           title={enPanel ? undefined : "Ir a Reservas"}
         >
-          <SimboloCapax size={38} className="text-[#f2f2f2]!" />
+          <SimboloCapax size={38} tono="oscuro" />
         </button>
         <span className="bl-marca">
-          <span className="text-[#f2f2f2]">
-            <WordmarkCapax size={20} />
-          </span>
+          <WordmarkCapax size={20} tono="oscuro" />
           <small>
             {NOMBRE_CLIENTE} · {RUBRO_CLIENTE}
           </small>

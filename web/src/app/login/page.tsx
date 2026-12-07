@@ -84,7 +84,7 @@ export default function LoginPage() {
               id="login-usuario"
               name="username"
               autoComplete="username"
-              className="h-10 w-full rounded-[10px] border border-borde bg-superficie px-3 text-sm text-tinta outline-none focus-visible:border-asistio focus-visible:ring-[3px] focus-visible:ring-asistio/20"
+              className="h-10 w-full rounded-[10px] border border-borde bg-superficie px-3 text-sm text-tinta outline-none focus-visible:border-arena focus-visible:ring-[3px] focus-visible:ring-arena/25"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoFocus
@@ -103,7 +103,7 @@ export default function LoginPage() {
                 name="password"
                 type={verPassword ? "text" : "password"}
                 autoComplete="current-password"
-                className="h-10 w-full rounded-[10px] border border-borde bg-superficie pr-11 pl-3 text-sm text-tinta outline-none focus-visible:border-asistio focus-visible:ring-[3px] focus-visible:ring-asistio/20"
+                className="h-10 w-full rounded-[10px] border border-borde bg-superficie pr-11 pl-3 text-sm text-tinta outline-none focus-visible:border-arena focus-visible:ring-[3px] focus-visible:ring-arena/25"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 onKeyDown={revisarMayusculas}
