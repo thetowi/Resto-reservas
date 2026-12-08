@@ -4,9 +4,10 @@ namespace Barrancas.Api.Dtos;
 
 // Eventos con menú especial (ver Models/Evento.cs y EventosController).
 
-public record VendedorDto(int Id, string Nombre, string Color, bool Activo, int Orden);
-public record CrearVendedorRequest(string Nombre, string? Color);
-public record ActualizarVendedorRequest(string? Nombre, string? Color, bool? Activo, int? Orden);
+// Grupo: "recepcion" o "salon" (ver Models/Vendedor.cs).
+public record VendedorDto(int Id, string Nombre, string Color, bool Activo, int Orden, string Grupo);
+public record CrearVendedorRequest(string Nombre, string? Color, string? Grupo = null);
+public record ActualizarVendedorRequest(string? Nombre, string? Color, bool? Activo, int? Orden, string? Grupo = null);
 
 // Vendidos: comensales con algo pagado; Ventas: cantidad de ventas cargadas.
 public record EventoDto(
@@ -51,7 +52,11 @@ public record EventoTurnoDto(
     int EdadMenuInfantil,
     int EdadSinCargo);
 
-// Total: según los precios del evento. Saldo = Total - Pagado.
+// Un pago de una venta (ver Models/PagoVenta.cs).
+public record PagoVentaDto(int Id, decimal Monto, string MetodoPago, DateTime Fecha, string? CreadoPor);
+
+// Total: según los precios del evento. Saldo = Total - Pagado. Pagado es
+// la suma de Pagos y MetodoPago, el medio del último.
 public record VentaEventoDto(
     int Id,
     int EventoId,
@@ -71,11 +76,19 @@ public record VentaEventoDto(
     string? Comentarios,
     int? ReservaId,
     DateTime CreadaEn,
-    string? CreadaPor);
+    string? CreadaPor,
+    List<PagoVentaDto> Pagos);
 
 public record VentasEventoDto(EventoDto Evento, List<VentaEventoDto> Ventas, List<VendedorDto> Vendedores);
 
+public record PagoRequest(decimal Monto, string? MetodoPago);
+
 // Al crear todo viene; al editar, null = no tocar.
+// Pagos: NuevoPago suma un pago con su medio y QuitarPagos borra pagos por
+// id. Pagado/MetodoPago (lo que manda la tabla, y la venta nueva) también
+// sirven: si Pagado sube, la diferencia entra como un pago con ese medio;
+// si baja, se descuenta de los últimos pagos; con el mismo monto y otro
+// medio, se corrige el medio del último pago.
 public record GuardarVentaRequest(
     string? Nombre,
     string? Telefono,
@@ -87,7 +100,9 @@ public record GuardarVentaRequest(
     bool? FacturaEnviada,
     bool? TarjetaEntregada,
     int? VendedorId,
-    string? Comentarios);
+    string? Comentarios,
+    PagoRequest? NuevoPago = null,
+    List<int>? QuitarPagos = null);
 
 // En la planilla, la fila de una venta: el desglose y lo que le falta.
 public record VentaEnReservaDto(

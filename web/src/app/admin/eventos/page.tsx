@@ -21,7 +21,7 @@ import { addDays, todayISO } from "@/lib/date";
 import { leerPlata, plata } from "@/lib/plata";
 import { turnosDelSalon } from "@/lib/turno";
 import { useConfirm } from "@/components/ConfirmProvider";
-import type { Evento, Salon, Turno, Vendedor } from "@/lib/types";
+import { GRUPOS_VENDEDOR, type Evento, type GrupoVendedor, type Salon, type Turno, type Vendedor } from "@/lib/types";
 
 // Eventos con menú especial (solo Admin, ver Models/Evento.cs en la API):
 // una fecha y un turno de un salón con menú pagado por adelantado. Ese turno
@@ -680,79 +680,128 @@ function Responsables({
   onError: (e: string | null) => void;
 }) {
   const { confirmar } = useConfirm();
-  const [nuevo, setNuevo] = useState("");
 
   async function hacer(accion: () => Promise<Vendedor[]>) {
     try {
       onCambio(await accion());
       onError(null);
+      return true;
     } catch (e) {
       onError(e instanceof ApiError ? e.message : "No se pudo completar la acción");
+      return false;
     }
   }
 
-  async function agregar() {
-    const nombre = nuevo.trim();
-    if (!nombre) return;
-    await hacer(() => crearVendedor(nombre));
-    setNuevo("");
-  }
-
   return (
-    <section className="grid max-w-2xl gap-3 rounded-2xl border border-borde bg-superficie p-4.5">
+    <section className="grid max-w-3xl gap-4 rounded-2xl border border-borde bg-superficie p-4.5">
       <div>
         <h2 className="text-[15.5px] font-bold">Responsables de venta</h2>
         <p className="mt-1 text-[13px] text-tinta-suave">
-          Una sola lista para todos los eventos (maîtres, recepción…). En cada venta se elige quién la hizo y las estadísticas se
-          cuentan por persona. No hace falta que tengan usuario en capax. Al que ya no vende, desactivalo: sus ventas viejas
-          siguen contando.
+          Una sola lista para todos los eventos, en dos grupos: Recepción y Salón. En cada venta se elige quién la hizo, y las
+          estadísticas y el reporte de ventas cuentan por grupo y por persona. No hace falta que tengan usuario en capax. Al que ya
+          no vende, desactivalo: sus ventas viejas siguen contando.
         </p>
       </div>
-      <div className="grid gap-1.5">
-        {vendedores.length === 0 && <p className="py-2 text-[13px] text-tinta-suave">Todavía no hay responsables.</p>}
-        {vendedores.map((v) => (
-          <FilaVendedor
-            key={v.id}
-            vendedor={v}
-            onRenombrar={(nombre) => hacer(() => patchVendedor(v.id, { nombre }))}
-            onColor={(color) => hacer(() => patchVendedor(v.id, { color }))}
-            onActivo={(activo) => hacer(() => patchVendedor(v.id, { activo }))}
-            onBorrar={async () => {
-              if (await confirmar(`¿Borrar a ${v.nombre} de la lista?`, { textoConfirmar: "Borrar" })) await hacer(() => borrarVendedor(v.id));
-            }}
-          />
-        ))}
-      </div>
-      <div className="flex gap-1.5 border-t border-borde pt-3">
-        <input
-          id="nuevo-vendedor"
-          aria-label="Nombre del responsable nuevo"
-          className="min-w-0 flex-1 rounded-lg border border-borde bg-superficie px-3 py-2 text-sm"
-          placeholder="Nombre (ej: Lucía · maître)"
-          value={nuevo}
-          maxLength={40}
-          onChange={(e) => setNuevo(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && agregar()}
-        />
-        <button type="button" disabled={!nuevo.trim()} onClick={agregar} className="rounded-lg bg-marca px-3.5 py-2 text-[13px] font-bold text-marca-tinta disabled:opacity-40">
-          + Agregar
-        </button>
+      <div className="grid gap-4 md:grid-cols-2">
+        {GRUPOS_VENDEDOR.map(({ grupo, nombre: nombreGrupo }) => {
+          const otro = GRUPOS_VENDEDOR.find((g) => g.grupo !== grupo)!;
+          const del = vendedores.filter((v) => v.grupo === grupo);
+          return (
+            <GrupoResponsables
+              key={grupo}
+              grupo={grupo}
+              nombre={nombreGrupo}
+              cantidad={del.filter((v) => v.activo).length}
+              onAgregar={(nombre) => hacer(() => crearVendedor(nombre, grupo))}
+            >
+              {del.length === 0 && <p className="py-2 text-[13px] text-tinta-suave">Todavía no hay nadie en {nombreGrupo}.</p>}
+              {del.map((v) => (
+                <FilaVendedor
+                  key={v.id}
+                  vendedor={v}
+                  otroGrupo={otro.nombre}
+                  onRenombrar={(nombre) => hacer(() => patchVendedor(v.id, { nombre }))}
+                  onColor={(color) => hacer(() => patchVendedor(v.id, { color }))}
+                  onActivo={(activo) => hacer(() => patchVendedor(v.id, { activo }))}
+                  onMover={() => hacer(() => patchVendedor(v.id, { grupo: otro.grupo }))}
+                  onBorrar={async () => {
+                    if (await confirmar(`¿Borrar a ${v.nombre} de la lista?`, { textoConfirmar: "Borrar" })) await hacer(() => borrarVendedor(v.id));
+                  }}
+                />
+              ))}
+            </GrupoResponsables>
+          );
+        })}
       </div>
     </section>
   );
 }
 
+function GrupoResponsables({
+  grupo,
+  nombre,
+  cantidad,
+  onAgregar,
+  children,
+}: {
+  grupo: GrupoVendedor;
+  nombre: string;
+  cantidad: number;
+  onAgregar: (nombre: string) => Promise<boolean>;
+  children: React.ReactNode;
+}) {
+  const [nuevo, setNuevo] = useState("");
+
+  async function agregar() {
+    const n = nuevo.trim();
+    if (!n) return;
+    if (await onAgregar(n)) setNuevo("");
+  }
+
+  return (
+    <div className="grid content-start gap-2 rounded-xl border border-borde/70 p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-bold">
+          <i aria-hidden className={`h-2.5 w-2.5 rounded-[3px] ${grupo === "recepcion" ? "bg-arena" : "bg-tinta"}`} />
+          {nombre}
+        </h3>
+        <small className="text-xs text-tinta-suave">{cantidad === 1 ? "1 activo" : `${cantidad} activos`}</small>
+      </div>
+      <div className="grid gap-1.5">{children}</div>
+      <div className="flex gap-1.5 border-t border-borde/70 pt-2.5">
+        <input
+          id={`nuevo-vendedor-${grupo}`}
+          aria-label={`Nombre de la persona nueva en ${nombre}`}
+          className="min-w-0 flex-1 rounded-lg border border-borde bg-superficie px-3 py-2 text-sm"
+          placeholder={grupo === "recepcion" ? "Nombre (ej: Lucía)" : "Nombre (ej: Martín · maître)"}
+          value={nuevo}
+          maxLength={40}
+          onChange={(e) => setNuevo(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && agregar()}
+        />
+        <button type="button" disabled={!nuevo.trim()} onClick={agregar} className="rounded-lg bg-marca px-3 py-2 text-[13px] font-bold text-marca-tinta disabled:opacity-40">
+          + Agregar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function FilaVendedor({
   vendedor,
+  otroGrupo,
   onRenombrar,
   onColor,
   onActivo,
+  onMover,
   onBorrar,
 }: {
   vendedor: Vendedor;
+  otroGrupo: string;
   onRenombrar: (n: string) => void;
   onColor: (c: string) => void;
   onActivo: (a: boolean) => void;
+  onMover: () => void;
   onBorrar: () => void;
 }) {
   const [nombre, setNombre] = useState(vendedor.nombre);
@@ -806,6 +855,15 @@ function FilaVendedor({
           className={`rounded-full px-2.5 py-1 text-xs font-bold ${vendedor.activo ? "bg-asistio-suave text-asistio-oscuro" : "bg-arena-suave text-tinta-suave"}`}
         >
           {vendedor.activo ? "Activo" : "Inactivo"}
+        </button>
+        <button
+          type="button"
+          onClick={onMover}
+          aria-label={`Pasar a ${vendedor.nombre} a ${otroGrupo}`}
+          title={`Pasar a ${otroGrupo}`}
+          className="rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap text-tinta-suave hover:bg-arena-suave hover:text-tinta"
+        >
+          → {otroGrupo}
         </button>
         <button type="button" onClick={onBorrar} aria-label={`Borrar a ${vendedor.nombre}`} className="rounded-lg px-2 py-1 text-sm text-tinta-suave hover:bg-ocupada-suave hover:text-ocupada">
           ✕

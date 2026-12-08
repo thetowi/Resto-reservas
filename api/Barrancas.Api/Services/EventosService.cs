@@ -53,7 +53,8 @@ public class EventosService
         return new VentaEventoDto(
             v.Id, v.EventoId, v.Nombre, v.Telefono, v.Adultos, v.Menores, v.SinCargo, total,
             v.MetodoPago, v.Pagado, Math.Max(0, total - v.Pagado), v.FacturaEnviada, v.TarjetaEntregada,
-            v.VendedorId, v.Vendedor?.Nombre, v.Comentarios, v.ReservaId, v.CreadaEn, v.CreadaPor);
+            v.VendedorId, v.Vendedor?.Nombre, v.Comentarios, v.ReservaId, v.CreadaEn, v.CreadaPor,
+            OrdenDePago(v.Pagos).Select(p => new PagoVentaDto(p.Id, p.Monto, p.MetodoPago, p.Fecha, p.CreadoPor)).ToList());
     }
 
     public async Task<EventoDto> ADtoAsync(Evento e)
@@ -159,8 +160,11 @@ public class EventosService
 
     // ---------------------------------------------------------------- ventas
 
-    /// <summary>Valida y copia el pedido a la venta (no guarda).</summary>
-    public async Task AplicarVentaAsync(VentaEvento v, Evento e, GuardarVentaRequest req, bool nueva)
+    /// <summary>
+    /// Valida y copia el pedido a la venta (no guarda). Para editar, la venta
+    /// tiene que venir con sus Pagos cargados.
+    /// </summary>
+    public async Task AplicarVentaAsync(VentaEvento v, Evento e, GuardarVentaRequest req, bool nueva, string? usuario = null)
     {
         if (req.Nombre is not null || nueva)
         {
@@ -193,20 +197,14 @@ public class EventosService
             }
         }
 
-        if (req.MetodoPago is not null)
-        {
-            var metodo = req.MetodoPago.Trim();
-            v.MetodoPago = metodo.Length == 0 ? null : metodo.Length > 40 ? metodo[..40] : metodo;
-        }
-        if (req.Pagado is not null) v.Pagado = Math.Round(req.Pagado.Value, 2);
+        AplicarPagos(v, req, usuario);
         var total = e.TotalDe(v.Adultos, v.Menores);
-        if (v.Pagado < 0) throw new ErrorEventos("El pago no puede ser negativo.");
-        if (v.Pagado > total && (req.Pagado is not null || req.Adultos is not null || req.Menores is not null))
+        var tocaPagos = req.Pagado is not null || req.NuevoPago is not null || req.QuitarPagos is { Count: > 0 };
+        if (v.Pagado > total && (tocaPagos || req.Adultos is not null || req.Menores is not null))
         {
             // Si bajaron los comensales y ya había pagado más, se avisa.
             throw new ErrorEventos("Lo pagado supera el total de la venta: revisá el monto.");
         }
-        if (v.Pagado > 0 && v.MetodoPago is null) throw new ErrorEventos("Elegí el método de pago.");
 
         if (req.FacturaEnviada is not null) v.FacturaEnviada = req.FacturaEnviada.Value;
         if (req.TarjetaEntregada is not null) v.TarjetaEntregada = req.TarjetaEntregada.Value;
@@ -223,6 +221,92 @@ public class EventosService
             }
         }
         v.UpdatedAt = DateTime.UtcNow;
+    }
+
+    public static IEnumerable<PagoVenta> OrdenDePago(IEnumerable<PagoVenta> pagos) =>
+        pagos.OrderBy(p => p.Fecha).ThenBy(p => p.Id == 0 ? int.MaxValue : p.Id);
+
+    // "" o solo espacios = sin medio (null).
+    private static string? Medio(string? texto)
+    {
+        var t = texto?.Trim() ?? "";
+        if (t.Length == 0) return null;
+        return t.Length > 40 ? t[..40] : t;
+    }
+
+    /// <summary>
+    /// Los pagos de la venta según el pedido (ver GuardarVentaRequest) y, al
+    /// final, Pagado y MetodoPago al día con ellos.
+    /// </summary>
+    private void AplicarPagos(VentaEvento v, GuardarVentaRequest req, string? usuario)
+    {
+        foreach (var id in req.QuitarPagos ?? [])
+        {
+            var pago = v.Pagos.FirstOrDefault(p => p.Id == id) ?? throw new ErrorEventos("Ese pago no es de esta venta.");
+            Quitar(v, pago);
+        }
+
+        var medioPedido = req.MetodoPago is null ? null : Medio(req.MetodoPago);
+        if (req.NuevoPago is not null)
+        {
+            var monto = Math.Round(req.NuevoPago.Monto, 2);
+            if (monto <= 0) throw new ErrorEventos("El pago tiene que ser mayor a cero.");
+            var medio = Medio(req.NuevoPago.MetodoPago) ?? throw new ErrorEventos("Elegí el medio de pago.");
+            v.Pagos.Add(new PagoVenta { Monto = monto, MetodoPago = medio, Fecha = DateTime.UtcNow, CreadoPor = usuario });
+        }
+        else if (req.Pagado is not null)
+        {
+            var objetivo = Math.Round(req.Pagado.Value, 2);
+            if (objetivo < 0) throw new ErrorEventos("El pago no puede ser negativo.");
+            var actual = v.Pagos.Sum(p => p.Monto);
+            if (objetivo > actual)
+            {
+                // Lo que falta entra como un pago nuevo, con el medio pedido
+                // (o, si no vino, el del último pago).
+                var medio = req.MetodoPago is not null ? medioPedido : v.MetodoPago;
+                if (medio is null) throw new ErrorEventos("Elegí el método de pago.");
+                v.Pagos.Add(new PagoVenta { Monto = objetivo - actual, MetodoPago = medio, Fecha = DateTime.UtcNow, CreadoPor = usuario });
+            }
+            else if (objetivo < actual)
+            {
+                // Se descuenta de los últimos pagos hacia atrás.
+                var sobra = actual - objetivo;
+                foreach (var pago in OrdenDePago(v.Pagos).Reverse().ToList())
+                {
+                    if (sobra <= 0) break;
+                    if (pago.Monto <= sobra)
+                    {
+                        sobra -= pago.Monto;
+                        Quitar(v, pago);
+                    }
+                    else
+                    {
+                        pago.Monto -= sobra;
+                        sobra = 0;
+                    }
+                }
+            }
+            else if (medioPedido is not null && OrdenDePago(v.Pagos).LastOrDefault() is { } ultimo)
+            {
+                ultimo.MetodoPago = medioPedido;
+            }
+        }
+        else if (medioPedido is not null && OrdenDePago(v.Pagos).LastOrDefault() is { } ultimoPago)
+        {
+            // Solo cambió el medio: es una corrección del último pago.
+            ultimoPago.MetodoPago = medioPedido;
+        }
+
+        v.Pagado = v.Pagos.Sum(p => p.Monto);
+        if (v.Pagos.Count > 0) v.MetodoPago = OrdenDePago(v.Pagos).Last().MetodoPago;
+        else if (req.MetodoPago is not null) v.MetodoPago = medioPedido; // evento sin costo: alcanza con el medio
+        else if (req.Pagado is not null || req.QuitarPagos is { Count: > 0 }) v.MetodoPago = null;
+    }
+
+    private void Quitar(VentaEvento v, PagoVenta pago)
+    {
+        v.Pagos.Remove(pago);
+        if (pago.Id != 0) _db.PagosVenta.Remove(pago);
     }
 
     private static string? Recortar(string texto, int max)
@@ -313,6 +397,7 @@ public class EventosService
     {
         var ventas = await _db.VentasEvento
             .Include(v => v.Vendedor)
+            .Include(v => v.Pagos)
             .Where(v => v.EventoId == e.Id)
             .OrderBy(v => v.CreadaEn).ThenBy(v => v.Id)
             .ToListAsync();
@@ -323,7 +408,7 @@ public class EventosService
             vendedores.Select(VendedorADto).ToList());
     }
 
-    public static VendedorDto VendedorADto(Vendedor x) => new(x.Id, x.Nombre, x.Color, x.Activo, x.Orden);
+    public static VendedorDto VendedorADto(Vendedor x) => new(x.Id, x.Nombre, x.Color, x.Activo, x.Orden, x.Grupo);
 
     /// <summary>
     /// Avisa a quien esté mirando ese turno: la planilla (TurnoActualizado) y

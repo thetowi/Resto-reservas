@@ -1784,7 +1784,15 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .mesa-vibra-aviso::before { content: ""; position: absolute; top: -4px; left: 14px; width: 8px; height: 8px; background: inherit; transform: rotate(45deg); }
 @keyframes aviso-aparece { 0% { opacity: 0; transform: translateY(-4px); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
+/* Hoja de venta de evento (HojaVenta en VentasEvento.tsx): entra desde la
+   derecha mientras el fondo se oscurece y se desenfoca. */
+.venta-fondo { animation: venta-fondo 0.28s ease-out both; }
+.venta-hoja { animation: venta-hoja 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes venta-fondo { from { background-color: transparent; backdrop-filter: blur(0); } }
+@keyframes venta-hoja { from { transform: translateX(100%); } }
+
 @media (prefers-reduced-motion: reduce) {
+  .venta-fondo, .venta-hoja { animation: none; }
   .mesa-vibra, .mesa-vibra .candado-mesa { animation: none; }
   .mesa-vibra-aviso { animation-duration: 2.4s; }
   .chk.pop, .chk-burbuja, .chk-chispa, .fila-ola > td, .mesa-cierra .candado-mesa, .mesa-cierra::after { animation: none; }
@@ -1991,3 +1999,91 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 
 /* Pieza elegida en el editor del plano */
 .pz-elegida { outline: 1.5px dashed var(--color-arena); outline-offset: 3px; }
+
+/* ===== Reporte de ventas del evento (components/ReporteVentasEvento.tsx) =====
+   Para imprimir o guardar en PDF (opción B del mockup
+   capax-reporte-ventas-evento-v2). En pantalla no se ve; al imprimir,
+   <html> lleva .imprimiendo-ventas y se esconde todo lo demás (así no sale
+   también el reporte del día). Colores fijos: el papel siempre es blanco. */
+.rve { display: none; }
+@media print {
+  html.imprimiendo-ventas body > *:not(#reporte-ventas) { display: none !important; }
+  html.imprimiendo-ventas, html.imprimiendo-ventas body { padding-left: 0 !important; background: #fff !important; }
+  html.imprimiendo-ventas #reporte-ventas { display: block; }
+}
+.rve { --rve-t: #111; --rve-s: #6b6a66; --rve-b: #dcdbd6; --rve-f: #efeeeb; --rve-av: #8a5a00; --rve-avs: #fbf0d9;
+  --rve-ok: #1f7a52; --rve-oks: #dcf1e6; --rve-rj: #b0342d; --rve-rjs: #f8e0de;
+  color: var(--rve-t); background: #fff; font-size: 10px; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.rve-cab { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--rve-t); padding-bottom: 10px; margin-bottom: 14px; }
+.rve-cab-izq { display: flex; gap: 10px; align-items: center; }
+.rve-cab-t { font-size: 15px; font-weight: 800; letter-spacing: .01em; }
+.rve-cab-s { font-size: 11px; color: #333; margin-top: 1px; }
+.rve-res { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--rve-b); border-radius: 8px; margin: 0 0 16px; }
+.rve-res > div { padding: 8px 10px; border-left: 1px solid var(--rve-b); }
+.rve-res > div:first-child { border-left: 0; }
+.rve-res dt, .rve-grupo-num dt { font-size: 8.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--rve-s); font-weight: 600; }
+.rve-res dd { margin: 2px 0 1px; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rve-res dd em { font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--rve-s); }
+.rve-res small { font-size: 8.5px; color: var(--rve-s); }
+.rve-res .rve-aviso dd { color: var(--rve-av); }
+.rve-bloque { margin-bottom: 14px; }
+.rve h2 { font-size: 12px; margin: 4px 0 6px; display: flex; align-items: baseline; gap: 8px; break-after: avoid; }
+.rve h2 small { font-weight: 500; color: var(--rve-s); font-size: 9.5px; }
+.rve h2.rve-g::before { content: ""; width: 8px; height: 8px; border-radius: 2px; align-self: center; }
+.rve h2.rve-g.sin::before { background: var(--rve-rj); }
+.rve h2.rve-g.sena::before { background: #c48a2c; }
+.rve h2.rve-g.ok::before { background: var(--rve-ok); }
+.rve-medios { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.rve-medio { border: 1px solid var(--rve-b); border-radius: 8px; padding: 7px 9px; display: grid; gap: 3px; margin: 0; break-inside: avoid; }
+.rve-medio dt { font-size: 9px; font-weight: 700; color: #333; }
+.rve-medio dd { margin: 0; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rve-medio small { font-size: 8px; color: var(--rve-s); }
+.rve-barra { height: 4px; background: var(--rve-f); border-radius: 3px; overflow: hidden; }
+.rve-barra i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #a87a4c, #d4a843); }
+.rve-medio-tot { background: #111; border-color: #111; color: #fff; }
+.rve-medio-tot dt { color: #e8c25a; }
+.rve-medio-tot small { color: #b9b7b1; }
+.rve-reparto { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin: 2px 0 4px; background: var(--rve-f); }
+.rve-reparto i { display: block; height: 100%; }
+.rve-reparto-ley { display: flex; justify-content: space-between; gap: 12px; font-size: 9px; font-weight: 700; margin-bottom: 8px; }
+.rve-grupos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.rve-grupo { border: 1px solid var(--rve-b); border-radius: 8px; padding: 8px 10px; break-inside: avoid; }
+.rve-grupo-cab { display: flex; align-items: center; gap: 6px; font-size: 11.5px; margin-bottom: 6px; }
+.rve-gpunto { width: 8px; height: 8px; border-radius: 2px; }
+.rve-gpct { margin-left: auto; font-weight: 800; font-size: 13px; }
+.rve-gpct small { font-size: 8.5px; font-weight: 500; color: var(--rve-s); }
+.rve-grupo-num { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--rve-b); margin: 0 0 4px; }
+.rve-grupo-num dd { margin: 0; font-weight: 800; font-size: 11px; font-variant-numeric: tabular-nums; }
+.rve-tab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rve-tab th { font-size: 8px; text-transform: uppercase; letter-spacing: .06em; color: var(--rve-s); text-align: left; font-weight: 700; padding: 4px; border-bottom: 1.5px solid var(--rve-t); white-space: nowrap; }
+.rve-tab td { padding: 4.5px 4px; border-bottom: 1px solid #e6e5e1; vertical-align: top; }
+.rve-tab tr { break-inside: avoid; }
+.rve-tab tbody tr:nth-child(even) td { background: #fafaf8; }
+.rve-chica td { padding: 4px; }
+.rve .rve-r { text-align: right; white-space: nowrap; }
+.rve .rve-c { text-align: center; }
+.rve .rve-nw { white-space: nowrap; }
+.rve-num { color: var(--rve-s); width: 16px; }
+.rve-nom b { display: block; font-weight: 700; font-size: 10px; }
+.rve-nom i { display: block; font-size: 8.5px; color: var(--rve-s); }
+.rve .rve-pax { white-space: nowrap; text-align: center; }
+.rve-pax span { color: #bbb; margin: 0 2px; }
+.rve .rve-saldo { color: var(--rve-av); font-weight: 700; }
+.rve-est { display: inline-block; font-size: 8px; font-weight: 700; padding: 1px 5px; border-radius: 4px; text-transform: uppercase; letter-spacing: .04em; }
+.rve-est.ok { background: var(--rve-oks); color: var(--rve-ok); }
+.rve-est.sena { background: var(--rve-avs); color: var(--rve-av); }
+.rve-est.sin { background: var(--rve-rjs); color: var(--rve-rj); }
+.rve-tab td small { display: block; font-size: 8px; color: var(--rve-s); margin-top: 1px; }
+.rve-ck { display: inline-grid; place-items: center; width: 10px; height: 10px; border: 1px solid #999; border-radius: 2px; font-size: 8px; line-height: 1; }
+.rve-ck.on { background: #111; border-color: #111; color: #fff; }
+.rve-resp { white-space: nowrap; }
+.rve-resp b { display: block; font-weight: 600; }
+.rve-tab tr.rve-tot td { background: #fff !important; border-top: 1.5px solid var(--rve-t); border-bottom: 0; font-weight: 800; padding-top: 6px; }
+.rve-pend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; }
+.rve-pend li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; border-bottom: 1px solid #e6e5e1; padding: 3px 0; break-inside: avoid; }
+.rve-pend span { color: var(--rve-av); font-weight: 600; }
+.rve-pend em { font-style: normal; color: var(--rve-s); }
+.rve-vacio { color: var(--rve-s); font-size: 10px; margin: 4px 0; }
+.rve-firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; break-inside: avoid; }
+.rve-firmas div { border-top: 1px solid var(--rve-t); padding-top: 4px; font-size: 9px; color: var(--rve-s); text-align: center; }
+.rve-pie { margin-top: 18px; padding-top: 8px; display: flex; justify-content: space-between; font-size: 8.5px; color: var(--rve-s); border-top: 1px solid var(--rve-b); }

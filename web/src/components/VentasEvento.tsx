@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HubConnectionState } from "@microsoft/signalr";
 import { ApiError, borrarVenta, crearVenta, getVentasEvento, patchVenta, type CambiosVenta } from "@/lib/api";
 import { crearConexion } from "@/lib/signalr";
 import { leerPlata, plata } from "@/lib/plata";
-import type { EventoTurno, Turno, Vendedor, VentaEvento, VentasEvento } from "@/lib/types";
+import { GRUPOS_VENDEDOR, type EventoTurno, type PagoVenta, type Turno, type Vendedor, type VentaEvento, type VentasEvento } from "@/lib/types";
+import { estaPagada as estaPagadaVenta, paxDe, porGrupo, porMedio, porcentaje, type Grupo } from "@/lib/ventasResumen";
 import { useConfirm } from "./ConfirmProvider";
+import ReporteVentasEvento from "./ReporteVentasEvento";
 
 // Eventos con menú especial (ver Models/Evento.cs en la API): la franja del
 // evento con las pestañas «Reservas / Ventas» y todo lo de la pestaña Ventas
@@ -48,8 +50,10 @@ export function useVentasEvento(evento: EventoTurno | null, fecha: string, turno
   return { datos: eventoId === null || datos?.evento.id !== eventoId ? null : datos, setDatos, error, setError };
 }
 
-const estaPagada = (v: VentaEvento) => v.pagado > 0 || (v.total === 0 && !!v.metodoPago);
-const pax = (v: VentaEvento) => v.adultos + v.menores + v.sinCargo;
+const estaPagada = estaPagadaVenta;
+const pax = paxDe;
+
+const COLOR_GRUPO: Record<Grupo["grupo"], string> = { recepcion: "bg-arena", salon: "bg-tinta", sin: "bg-tinta-suave" };
 
 function faltantes(v: VentaEvento): string[] {
   const f: string[] = [];
@@ -166,6 +170,8 @@ export function PanelVentas({
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [hoja, setHoja] = useState<VentaEvento | "nueva" | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; mal?: boolean } | null>(null);
+  const [imprimiendo, setImprimiendo] = useState(false);
+  const terminarImpresion = useCallback(() => setImprimiendo(false), []);
 
   const avisar = useCallback((texto: string, mal = false) => {
     setAviso({ texto, mal });
@@ -273,9 +279,24 @@ export function PanelVentas({
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => setHoja("nueva")} className="rounded-lg bg-evento px-3.5 py-2 text-[13.5px] font-bold text-white">
-            + Nueva venta
-          </button>
+          <span className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setImprimiendo(true)}
+              disabled={imprimiendo}
+              title="Reporte de todas las ventas para imprimir o guardar en PDF"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-borde px-3 py-2 text-[13.5px] font-bold hover:bg-arena-suave disabled:opacity-50"
+            >
+              <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <path d="M7 14h10v7H7z" />
+              </svg>
+              Imprimir ventas
+            </button>
+            <button type="button" onClick={() => setHoja("nueva")} className="rounded-lg bg-evento px-3.5 py-2 text-[13.5px] font-bold text-white">
+              + Nueva venta
+            </button>
+          </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1080px] border-collapse text-[13px]">
@@ -332,6 +353,8 @@ export function PanelVentas({
           onBorrar={hoja === "nueva" ? undefined : () => borrar(hoja)}
         />
       )}
+
+      {imprimiendo && <ReporteVentasEvento datos={datos} onListo={terminarImpresion} />}
 
       {aviso && (
         <div
@@ -479,6 +502,11 @@ function FilaVenta({
           )}
         </div>
         {pagada && v.saldo > 0 && <small className="mt-0.5 block text-[11.5px] font-semibold text-aviso">Seña · falta {plata(v.saldo)}</small>}
+        {v.pagos.length > 1 && (
+          <small className="mt-0.5 block text-[11.5px] text-tinta-suave" title={v.pagos.map((p) => `${p.metodoPago} ${plata(p.monto)}`).join(" + ")}>
+            {v.pagos.length} pagos: {v.pagos.map((p) => p.metodoPago).join(" + ")}
+          </small>
+        )}
       </td>
       <td className="px-2 py-2">
         <Interruptor on={v.facturaEnviada} si="Enviada" no="No enviada" etiqueta={`Factura de ${v.nombre}`} onClick={() => onCambiar({ facturaEnviada: !v.facturaEnviada })} />
@@ -494,11 +522,7 @@ function FilaVenta({
           className="max-w-[130px] rounded-lg border border-borde bg-superficie px-1.5 py-1 text-[12.5px]"
         >
           <option value={0}>Sin asignar</option>
-          {responsables.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.nombre}
-            </option>
-          ))}
+          <OpcionesResponsables responsables={responsables} />
         </select>
       </td>
       <td className="px-2 py-2">
@@ -564,35 +588,114 @@ function HojaVenta({
   const [tarjeta, setTarjeta] = useState(venta?.tarjetaEntregada ?? false);
   const [vendedorId, setVendedorId] = useState<number>(venta?.vendedorId ?? 0);
   const [comentarios, setComentarios] = useState(venta?.comentarios ?? "");
+  // Al editar, los pagos van uno por uno (cada uno con su medio): se pueden
+  // quitar y registrar uno nuevo (el saldo, otra parte de la seña…).
+  const pagosAntes = venta?.pagos ?? [];
+  const [quitar, setQuitar] = useState<number[]>([]);
+  const [nuevoMetodo, setNuevoMetodo] = useState("");
+  const [nuevoMonto, setNuevoMonto] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { confirmar } = useConfirm();
+
+  // Datos sin guardar: se compara con lo que había al abrir la hoja. Con
+  // algo cargado, tocar fuera de la hoja ya no la cierra (sacude el panel y
+  // avisa), y Esc o «Cancelar» preguntan antes de descartar.
+  const actual = JSON.stringify([nombre, telefono, cant, metodo, tipoPago, sena, factura, tarjeta, vendedorId, comentarios, quitar, nuevoMetodo, nuevoMonto]);
+  const [inicial] = useState(actual);
+  const sucio = actual !== inicial;
+  const [avisoSinGuardar, setAvisoSinGuardar] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const preguntando = useRef(false);
+  // El toque en el fondo cuenta solo si empezó en el fondo: si se arrastra
+  // desde un campo (por ej. seleccionando texto) y se suelta afuera, no.
+  const toqueEnFondo = useRef(false);
 
   const total = cant.adultos * evento.precioAdulto + cant.menores * evento.precioMenor;
   const senaNum = leerPlata(sena);
-  const pagado = !metodo ? 0 : tipoPago === "total" ? total : senaNum ?? 0;
+  const pagosQuedan = pagosAntes.filter((p) => !quitar.includes(p.id));
+  const pagadoAntes = pagosQuedan.reduce((t, p) => t + p.monto, 0);
+  const nuevoMontoNum = leerPlata(nuevoMonto);
+  // Venta nueva: lo que se eligió arriba. Al editar: los pagos que quedan
+  // más el que se está registrando.
+  const pagado = venta
+    ? pagadoAntes + (nuevoMetodo ? nuevoMontoNum ?? 0 : 0)
+    : !metodo
+      ? 0
+      : tipoPago === "total"
+        ? total
+        : senaNum ?? 0;
   const responsables = vendedores.filter((x) => x.activo || x.id === venta?.vendedorId);
 
+  const intentarCerrar = useCallback(async () => {
+    if (!sucio) {
+      onCerrar();
+      return;
+    }
+    if (preguntando.current) return;
+    preguntando.current = true;
+    const salir = await confirmar("Tenés datos cargados en esta venta que no se guardaron. ¿Salir sin guardar?", {
+      textoConfirmar: "Salir sin guardar",
+      textoCancelar: "Seguir cargando",
+    });
+    preguntando.current = false;
+    if (salir) onCerrar();
+  }, [sucio, onCerrar, confirmar]);
+
   useEffect(() => {
-    const alTeclear = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === "Escape") void intentarCerrar();
+    };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, [onCerrar]);
+  }, [intentarCerrar]);
+
+  function tocarFondo() {
+    if (!sucio) {
+      onCerrar();
+      return;
+    }
+    setAvisoSinGuardar(true);
+    // Se sacude sin volver a montar el panel (no pierde el foco ni el scroll).
+    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!quieto)
+      panel.current?.animate(
+        [{ transform: "none" }, { transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "translateX(-4px)" }, { transform: "translateX(3px)" }, { transform: "none" }],
+        { duration: 420, easing: "ease-in-out" },
+      );
+  }
 
   async function guardar() {
     if (nombre.trim().length < 2) {
       setError("Poné el nombre de quien compra.");
       return;
     }
-    if (metodo && tipoPago === "sena" && (senaNum === null || senaNum <= 0)) {
+    if (!venta && metodo && tipoPago === "sena" && (senaNum === null || senaNum <= 0)) {
       setError("Poné el monto de la seña.");
+      return;
+    }
+    if (venta && nuevoMetodo && (nuevoMontoNum === null || nuevoMontoNum <= 0)) {
+      setError("Poné el monto del pago.");
+      return;
+    }
+    if (venta && !nuevoMetodo && nuevoMontoNum !== null && nuevoMontoNum > 0) {
+      setError("Elegí el medio del pago.");
+      return;
+    }
+    if (venta && pagado > total) {
+      setError(`Lo pagado (${plata(pagado)}) supera el total de la venta.`);
       return;
     }
     const cambios: CambiosVenta = {
       nombre: nombre.trim(),
       telefono: telefono.trim(),
       ...cant,
-      metodoPago: metodo,
-      pagado,
+      ...(venta
+        ? {
+            ...(quitar.length > 0 ? { quitarPagos: quitar } : {}),
+            ...(nuevoMetodo && nuevoMontoNum ? { nuevoPago: { monto: nuevoMontoNum, metodoPago: nuevoMetodo } } : {}),
+          }
+        : { metodoPago: metodo, pagado }),
       facturaEnviada: factura,
       tarjetaEntregada: tarjeta,
       vendedorId,
@@ -617,11 +720,31 @@ function HojaVenta({
   ];
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-tinta/40" onClick={(e) => e.target === e.currentTarget && onCerrar()}>
-      <div role="dialog" aria-label={venta ? "Editar venta" : "Nueva venta"} className="grid h-full w-full max-w-[440px] grid-rows-[auto_1fr_auto] gap-3.5 bg-superficie p-5 shadow-2xl">
+    <div
+      className="venta-fondo fixed inset-0 z-40 flex justify-end bg-tinta/30 backdrop-blur-[6px]"
+      onPointerDown={(e) => {
+        toqueEnFondo.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && toqueEnFondo.current) tocarFondo();
+        toqueEnFondo.current = false;
+      }}
+    >
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={venta ? "Editar venta" : "Nueva venta"}
+        className="venta-hoja grid h-full w-full max-w-[440px] grid-rows-[auto_1fr_auto] gap-3.5 bg-superficie p-5 shadow-2xl"
+      >
         <div>
           <h3 className="text-lg font-bold">{venta ? "Editar venta" : "Nueva venta"}</h3>
           <small className="text-tinta-suave">{evento.nombre}</small>
+          {avisoSinGuardar && (
+            <p role="status" className="mt-2 rounded-lg bg-aviso-suave px-3 py-2 text-[12.5px] font-semibold text-aviso">
+              Tenés datos sin guardar. Tocá «Guardar venta», o «Cancelar» para descartarlos.
+            </p>
+          )}
         </div>
         <div className="grid content-start gap-3.5 overflow-y-auto pr-0.5">
           {error && <div className="rounded-lg bg-ocupada-suave px-3 py-2 text-[13px] text-ocupada">{error}</div>}
@@ -657,55 +780,78 @@ function HojaVenta({
             <span className="text-[13px]">Total · {cant.adultos + cant.menores + cant.sinCargo} comensales</span>
             <b className="text-[22px] tabular-nums">{plata(total)}</b>
           </div>
-          <label className="grid gap-1 text-xs font-semibold text-tinta-suave">
-            Método de pago
-            <select id="venta-metodo" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta" value={metodo} onChange={(e) => setMetodo(e.target.value)}>
-              <option value="">Todavía no pagó</option>
-              {[...evento.metodosPago, ...(metodo && !evento.metodosPago.includes(metodo) ? [metodo] : [])].map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </label>
-          {metodo && (
-            <div className="grid gap-2 rounded-xl border border-borde/70 p-3">
-              <div role="radiogroup" aria-label="Cuánto pagó" className="inline-flex w-fit gap-0.5 rounded-xl bg-arena-suave p-[3px]">
-                {(
-                  [
-                    ["total", "Pagó el total"],
-                    ["sena", "Dejó una seña"],
-                  ] as ["total" | "sena", string][]
-                ).map(([k, t]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    role="radio"
-                    aria-checked={tipoPago === k}
-                    onClick={() => setTipoPago(k)}
-                    className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${tipoPago === k ? "bg-superficie text-tinta shadow-sm" : "text-tinta-suave"}`}
-                  >
-                    {t}
-                  </button>
+          {venta ? (
+            <PagosDeLaVenta
+              pagos={pagosAntes}
+              quitar={quitar}
+              onQuitar={(id) => setQuitar((q) => (q.includes(id) ? q.filter((x) => x !== id) : [...q, id]))}
+              metodos={evento.metodosPago}
+              nuevoMetodo={nuevoMetodo}
+              nuevoMonto={nuevoMonto}
+              onNuevoMetodo={(m) => {
+                setNuevoMetodo(m);
+                // Al elegir el medio, se propone el saldo (se puede cambiar).
+                if (m && !nuevoMonto.trim() && total - pagadoAntes > 0) setNuevoMonto(formatoPlata(total - pagadoAntes));
+                if (!m) setNuevoMonto("");
+              }}
+              onNuevoMonto={setNuevoMonto}
+              pagadoAntes={pagadoAntes}
+              pagado={pagado}
+              total={total}
+            />
+          ) : (
+            <>
+            <label className="grid gap-1 text-xs font-semibold text-tinta-suave">
+              Método de pago
+              <select id="venta-metodo" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta" value={metodo} onChange={(e) => setMetodo(e.target.value)}>
+                <option value="">Todavía no pagó</option>
+                {[...evento.metodosPago, ...(metodo && !evento.metodosPago.includes(metodo) ? [metodo] : [])].map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
                 ))}
+              </select>
+            </label>
+            {metodo && (
+              <div className="grid gap-2 rounded-xl border border-borde/70 p-3">
+                <div role="radiogroup" aria-label="Cuánto pagó" className="inline-flex w-fit gap-0.5 rounded-xl bg-arena-suave p-[3px]">
+                  {(
+                    [
+                      ["total", "Pagó el total"],
+                      ["sena", "Dejó una seña"],
+                    ] as ["total" | "sena", string][]
+                  ).map(([k, t]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={tipoPago === k}
+                      onClick={() => setTipoPago(k)}
+                      className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${tipoPago === k ? "bg-superficie text-tinta shadow-sm" : "text-tinta-suave"}`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                {tipoPago === "sena" && (
+                  <label className="grid gap-1 text-xs font-semibold text-tinta-suave">
+                    Monto de la seña
+                    <input id="venta-sena" inputMode="decimal" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta tabular-nums" placeholder="$ 0" value={sena} onChange={(e) => setSena(e.target.value)} />
+                  </label>
+                )}
+                <p className="text-[12.5px] text-tinta-suave">
+                  {tipoPago === "total" ? (
+                    <>Pagado {plata(total)}: sin saldo.</>
+                  ) : (
+                    <>
+                      Pagado {plata(senaNum ?? 0)} · <b className="text-aviso">falta {plata(Math.max(0, total - (senaNum ?? 0)))}</b>
+                    </>
+                  )}{" "}
+                  Pasa a Reservas al guardar.
+                </p>
               </div>
-              {tipoPago === "sena" && (
-                <label className="grid gap-1 text-xs font-semibold text-tinta-suave">
-                  Monto de la seña
-                  <input id="venta-sena" inputMode="decimal" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta tabular-nums" placeholder="$ 0" value={sena} onChange={(e) => setSena(e.target.value)} />
-                </label>
-              )}
-              <p className="text-[12.5px] text-tinta-suave">
-                {tipoPago === "total" ? (
-                  <>Pagado {plata(total)}: sin saldo.</>
-                ) : (
-                  <>
-                    Pagado {plata(senaNum ?? 0)} · <b className="text-aviso">falta {plata(Math.max(0, total - (senaNum ?? 0)))}</b>
-                  </>
-                )}{" "}
-                Pasa a Reservas al guardar.
-              </p>
-            </div>
+            )}
+            </>
           )}
           <div className="flex flex-wrap gap-2">
             <Interruptor on={factura} si="Factura enviada" no="Factura no enviada" etiqueta="Factura enviada" onClick={() => setFactura(!factura)} />
@@ -715,11 +861,7 @@ function HojaVenta({
             Responsable de la venta
             <select id="venta-responsable" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta" value={vendedorId} onChange={(e) => setVendedorId(Number(e.target.value))}>
               <option value={0}>Sin asignar</option>
-              {responsables.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.nombre}
-                </option>
-              ))}
+              <OpcionesResponsables responsables={responsables} />
             </select>
             {responsables.length === 0 && <small className="font-normal">Armá la lista en Configuración → Eventos → Responsables de venta.</small>}
           </label>
@@ -737,7 +879,7 @@ function HojaVenta({
             <span />
           )}
           <span className="flex gap-2">
-            <button type="button" onClick={onCerrar} className="rounded-lg border border-borde px-3.5 py-2 text-[13.5px] font-bold hover:bg-arena-suave">
+            <button type="button" onClick={() => void intentarCerrar()} className="rounded-lg border border-borde px-3.5 py-2 text-[13.5px] font-bold hover:bg-arena-suave">
               Cancelar
             </button>
             <button type="button" onClick={guardar} disabled={guardando} className="rounded-lg bg-evento px-3.5 py-2 text-[13.5px] font-bold text-white disabled:opacity-50">
@@ -745,6 +887,137 @@ function HojaVenta({
             </button>
           </span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// Opciones del responsable de una venta, agrupadas por Recepción y Salón.
+function OpcionesResponsables({ responsables }: { responsables: Vendedor[] }) {
+  return (
+    <>
+      {GRUPOS_VENDEDOR.map(({ grupo, nombre }) => {
+        const del = responsables.filter((x) => x.grupo === grupo);
+        return del.length === 0 ? null : (
+          <optgroup key={grupo} label={nombre}>
+            {del.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.nombre}
+              </option>
+            ))}
+          </optgroup>
+        );
+      })}
+    </>
+  );
+}
+
+const formatoPlata = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
+const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short" });
+
+// Al editar una venta: sus pagos, uno por uno con su medio (se pueden
+// quitar), y para registrar uno nuevo. Lo que se quita o se agrega se guarda
+// con «Guardar venta».
+function PagosDeLaVenta({
+  pagos,
+  quitar,
+  onQuitar,
+  metodos,
+  nuevoMetodo,
+  nuevoMonto,
+  onNuevoMetodo,
+  onNuevoMonto,
+  pagadoAntes,
+  pagado,
+  total,
+}: {
+  pagos: PagoVenta[];
+  quitar: number[];
+  onQuitar: (id: number) => void;
+  metodos: string[];
+  nuevoMetodo: string;
+  nuevoMonto: string;
+  onNuevoMetodo: (m: string) => void;
+  onNuevoMonto: (m: string) => void;
+  pagadoAntes: number;
+  pagado: number;
+  total: number;
+}) {
+  const saldo = Math.max(0, total - pagado);
+  const falta = Math.max(0, total - pagadoAntes);
+  return (
+    <div className="grid gap-2">
+      <span className="text-xs font-semibold text-tinta-suave">Pagos</span>
+      <div className="grid gap-1.5 rounded-xl border border-borde/70 p-3">
+        {pagos.length === 0 ? (
+          <p className="text-[12.5px] text-tinta-suave">Todavía no pagó nada.</p>
+        ) : (
+          <ul className="grid gap-1">
+            {pagos.map((p) => {
+              const sale = quitar.includes(p.id);
+              return (
+                <li key={p.id} className={`flex items-center gap-2 text-[13px] ${sale ? "text-tinta-suave line-through" : ""}`}>
+                  <span className="min-w-0 flex-1 truncate">
+                    <b className="font-semibold">{p.metodoPago}</b>
+                    <small className="ml-1.5 text-[11.5px] text-tinta-suave no-underline">{fechaCorta(p.fecha)}</small>
+                  </span>
+                  <b className="tabular-nums">{plata(p.monto)}</b>
+                  <button
+                    type="button"
+                    onClick={() => onQuitar(p.id)}
+                    aria-label={sale ? `No quitar el pago de ${plata(p.monto)}` : `Quitar el pago de ${plata(p.monto)} por ${p.metodoPago}`}
+                    title={sale ? "Deshacer" : "Quitar este pago"}
+                    className="rounded-md px-1.5 py-0.5 text-xs font-bold text-tinta-suave no-underline hover:bg-arena-suave hover:text-tinta"
+                  >
+                    {sale ? "Deshacer" : "✕"}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,130px)] gap-2 border-t border-borde/60 pt-2.5">
+          <label className="grid gap-1 text-xs font-semibold text-tinta-suave">
+            {pagos.length === 0 ? "Registrar el pago" : "Registrar otro pago"}
+            <select
+              id="venta-nuevo-metodo"
+              className="w-full min-w-0 rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta"
+              value={nuevoMetodo}
+              onChange={(e) => onNuevoMetodo(e.target.value)}
+            >
+              <option value="">{falta > 0 ? "Elegí el medio…" : "Sin pagos nuevos"}</option>
+              {metodos.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-xs font-semibold text-tinta-suave">
+            Monto
+            <input
+              id="venta-nuevo-monto"
+              inputMode="decimal"
+              disabled={!nuevoMetodo}
+              className="w-full min-w-0 rounded-lg border border-borde bg-superficie px-3 py-2 text-right text-sm text-tinta tabular-nums disabled:opacity-50"
+              placeholder="$ 0"
+              value={nuevoMonto}
+              onChange={(e) => onNuevoMonto(e.target.value)}
+            />
+          </label>
+        </div>
+        <p className="text-[12.5px] text-tinta-suave">
+          Pagado {plata(pagado)} de {plata(total)}
+          {saldo > 0 ? (
+            <>
+              {" "}
+              · <b className="text-aviso">falta {plata(saldo)}</b>
+            </>
+          ) : (
+            ": sin saldo."
+          )}
+          {pagado > 0 && pagadoAntes === 0 ? " Pasa a Reservas al guardar." : ""}
+        </p>
       </div>
     </div>
   );
@@ -770,34 +1043,11 @@ function Estadisticas({ datos }: { datos: VentasEvento }) {
     };
   }, [ventas]);
 
-  const porPersona = useMemo(() => {
-    const filas = [...vendedores.map((x) => ({ id: x.id, nombre: x.nombre, color: x.color })), { id: 0, nombre: "Sin asignar", color: "var(--color-tinta-suave)" }]
-      .map((p) => {
-        const vs = ventas.filter((v) => (v.vendedorId ?? 0) === p.id);
-        return {
-          ...p,
-          ventas: vs.length,
-          pax: vs.reduce((t, v) => t + pax(v), 0),
-          vendido: vs.reduce((t, v) => t + v.total, 0),
-          cobrado: vs.reduce((t, v) => t + v.pagado, 0),
-        };
-      })
-      .filter((p) => p.ventas > 0)
-      .sort((a, b) => b.cobrado - a.cobrado || b.ventas - a.ventas);
-    return filas;
-  }, [ventas, vendedores]);
-
-  const porMetodo = useMemo(() => {
-    const m = new Map<string, { ventas: number; cobrado: number }>();
-    for (const v of ventas.filter((x) => x.pagado > 0 && x.metodoPago)) {
-      const a = m.get(v.metodoPago!) ?? { ventas: 0, cobrado: 0 };
-      m.set(v.metodoPago!, { ventas: a.ventas + 1, cobrado: a.cobrado + v.pagado });
-    }
-    return [...m.entries()].map(([metodo, d]) => ({ metodo, ...d })).sort((a, b) => b.cobrado - a.cobrado);
-  }, [ventas]);
+  const grupos = useMemo(() => porGrupo(ventas, vendedores), [ventas, vendedores]);
+  const medios = useMemo(() => porMedio(ventas), [ventas]);
+  const cantidadPagos = medios.reduce((t, m) => t + m.pagos, 0);
 
   if (ventas.length === 0) return null;
-  const maxCobrado = Math.max(1, ...porPersona.map((p) => p.cobrado));
   const comensales = general.adultos + general.menores + general.sinCargo;
 
   return (
@@ -818,67 +1068,110 @@ function Estadisticas({ datos }: { datos: VentasEvento }) {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <h4 className="mb-2 text-[13px] font-bold">Por responsable</h4>
+          <h4 className="mb-2 text-[13px] font-bold">Por grupo y responsable</h4>
+          <div className="mb-2.5 flex h-2 gap-0.5 overflow-hidden rounded-full bg-arena-suave" aria-hidden>
+            {grupos.map((g) => (
+              <i key={g.grupo} className={`block h-full ${COLOR_GRUPO[g.grupo]}`} style={{ width: `${(g.vendido / Math.max(1, general.vendido)) * 100}%` }} />
+            ))}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] border-collapse text-[13px]">
               <thead>
                 <tr className="border-b-2 border-borde/70 text-left text-[10.5px] tracking-[0.06em] text-tinta-suave uppercase">
-                  <th className="py-1.5 pr-2">Responsable</th>
+                  <th className="py-1.5 pr-2">Grupo / nombre</th>
                   <th className="px-2 py-1.5 text-right">Ventas</th>
                   <th className="px-2 py-1.5 text-right">Comensales</th>
                   <th className="px-2 py-1.5 text-right">Vendido</th>
+                  <th className="px-2 py-1.5 text-right">% vendido</th>
                   <th className="px-2 py-1.5 text-right">Cobrado</th>
-                  <th className="w-[22%] py-1.5 pl-2" aria-label="Proporción de lo cobrado" />
                 </tr>
               </thead>
-              <tbody>
-                {porPersona.map((p) => (
-                  <tr key={p.id} className="border-b border-borde/40">
+              {grupos.map((g) => (
+                <tbody key={g.grupo}>
+                  <tr className="border-b border-borde/60 bg-arena-suave/50">
                     <td className="py-2 pr-2">
-                      <span className="flex items-center gap-2 font-semibold">
-                        <i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: p.color }} />
-                        {p.nombre}
+                      <span className="flex items-center gap-2 font-bold">
+                        <i aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-[3px] ${COLOR_GRUPO[g.grupo]}`} />
+                        {g.nombre}
                       </span>
                     </td>
-                    <td className="px-2 py-2 text-right font-bold tabular-nums">{p.ventas}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{p.pax}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{plata(p.vendido)}</td>
-                    <td className="px-2 py-2 text-right font-bold tabular-nums">{plata(p.cobrado)}</td>
-                    <td className="py-2 pl-2">
-                      <div className="h-2 overflow-hidden rounded-full bg-arena-suave" title={`${Math.round((p.cobrado / Math.max(1, general.cobrado)) * 100)}% de lo cobrado`}>
-                        <i className="block h-full rounded-full" style={{ width: `${(p.cobrado / maxCobrado) * 100}%`, background: p.color }} />
-                      </div>
-                    </td>
+                    <td className="px-2 py-2 text-right font-bold tabular-nums">{g.ventas}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{g.comensales}</td>
+                    <td className="px-2 py-2 text-right font-bold tabular-nums">{plata(g.vendido)}</td>
+                    <td className="px-2 py-2 text-right font-extrabold tabular-nums">{porcentaje(g.vendido, general.vendido)}%</td>
+                    <td className="px-2 py-2 text-right font-bold tabular-nums">{plata(g.cobrado)}</td>
                   </tr>
-                ))}
-              </tbody>
+                  {g.grupo !== "sin" &&
+                    g.personas.map((p) => (
+                      <tr key={p.id} className="border-b border-borde/40">
+                        <td className="py-1.5 pr-2 pl-5">
+                          <span className="flex items-center gap-2">
+                            <i aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
+                            {p.nombre}
+                          </span>
+                        </td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{p.ventas}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{p.comensales}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{plata(p.vendido)}</td>
+                        <td className="px-2 py-1.5 text-right text-tinta-suave tabular-nums" title="Del total del grupo">
+                          {porcentaje(p.vendido, g.vendido)}% del grupo
+                        </td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{plata(p.cobrado)}</td>
+                      </tr>
+                    ))}
+                  {g.grupo !== "sin" && g.personas.length === 0 && (
+                    <tr className="border-b border-borde/40">
+                      <td colSpan={6} className="py-1.5 pl-5 text-[12.5px] text-tinta-suave">
+                        Sin ventas
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              ))}
               <tfoot>
                 <tr className="text-tinta-suave">
                   <td className="py-2 pr-2 font-bold">Total</td>
                   <td className="px-2 py-2 text-right font-bold tabular-nums">{general.ventas}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{comensales}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{plata(general.vendido)}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">100%</td>
                   <td className="px-2 py-2 text-right font-bold tabular-nums">{plata(general.cobrado)}</td>
-                  <td />
                 </tr>
               </tfoot>
             </table>
           </div>
         </div>
         <div className="min-w-0">
-          <h4 className="mb-2 text-[13px] font-bold">Por método de pago</h4>
-          {porMetodo.length === 0 ? (
+          <h4 className="mb-2 text-[13px] font-bold">Recaudado por medio de pago</h4>
+          {medios.length === 0 ? (
             <p className="text-[13px] text-tinta-suave">Todavía no hay pagos.</p>
           ) : (
-            <ul className="grid gap-1.5">
-              {porMetodo.map((m) => (
-                <li key={m.metodo} className="flex items-center justify-between gap-2 border-b border-borde/40 pb-1.5 text-[13px]">
-                  <span>
-                    {m.metodo} <small className="text-tinta-suave">· {m.ventas === 1 ? "1 venta" : `${m.ventas} ventas`}</small>
+            <ul className="grid gap-2">
+              {medios.map((m) => (
+                <li key={m.metodo} className="grid gap-1 border-b border-borde/40 pb-2 text-[13px]">
+                  <span className="flex items-center justify-between gap-2">
+                    <span>
+                      {m.metodo}{" "}
+                      <small className="text-tinta-suave">
+                        · {m.pagos === 1 ? "1 pago" : `${m.pagos} pagos`} · {porcentaje(m.cobrado, general.cobrado)}%
+                      </small>
+                    </span>
+                    <b className="tabular-nums">{plata(m.cobrado)}</b>
                   </span>
-                  <b className="tabular-nums">{plata(m.cobrado)}</b>
+                  <span className="block h-1.5 overflow-hidden rounded-full bg-arena-suave" aria-hidden>
+                    <i
+                      className="block h-full rounded-full"
+                      style={{ width: `${(m.cobrado / Math.max(1, general.cobrado)) * 100}%`, background: "linear-gradient(90deg, var(--color-arena), var(--color-oro))" }}
+                    />
+                  </span>
                 </li>
               ))}
+              <li className="flex items-center justify-between gap-2 pt-0.5 text-[13px] font-extrabold">
+                <span>
+                  Total recaudado <small className="font-normal text-tinta-suave">· {cantidadPagos === 1 ? "1 pago" : `${cantidadPagos} pagos`}</small>
+                </span>
+                <span className="tabular-nums">{plata(general.cobrado)}</span>
+              </li>
             </ul>
           )}
         </div>

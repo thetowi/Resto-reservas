@@ -33,6 +33,7 @@ public class BarrancasDbContext : DbContext
     public DbSet<Vendedor> Vendedores => Set<Vendedor>();
     public DbSet<Evento> Eventos => Set<Evento>();
     public DbSet<VentaEvento> VentasEvento => Set<VentaEvento>();
+    public DbSet<PagoVenta> PagosVenta => Set<PagoVenta>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -126,9 +127,21 @@ public class BarrancasDbContext : DbContext
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
+        modelBuilder.Entity<PagoVenta>(e =>
+        {
+            e.HasIndex(x => x.VentaEventoId);
+            e.Property(x => x.Monto).HasPrecision(14, 2);
+            e.Property(x => x.MetodoPago).HasMaxLength(40);
+            e.HasOne(x => x.VentaEvento)
+                .WithMany(x => x.Pagos)
+                .HasForeignKey(x => x.VentaEventoId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<Vendedor>(e =>
         {
             e.HasIndex(x => x.Nombre).IsUnique();
+            e.Property(x => x.Grupo).HasMaxLength(20);
         });
 
         modelBuilder.Entity<Usuario>(e =>

@@ -131,7 +131,7 @@ public class EventosController : ControllerBase
         var v = new VentaEvento { EventoId = e.Id, CreadaPor = ReservaWebService.Usuario(User) };
         try
         {
-            await _eventos.AplicarVentaAsync(v, e, req, nueva: true);
+            await _eventos.AplicarVentaAsync(v, e, req, nueva: true, ReservaWebService.Usuario(User));
         }
         catch (EventosService.ErrorEventos ex)
         {
@@ -147,12 +147,12 @@ public class EventosController : ControllerBase
     [HttpPatch("ventas/{ventaId:int}")]
     public async Task<ActionResult<VentasEventoDto>> ActualizarVenta(int ventaId, GuardarVentaRequest req)
     {
-        var v = await _db.VentasEvento.FirstOrDefaultAsync(x => x.Id == ventaId);
+        var v = await _db.VentasEvento.Include(x => x.Pagos).FirstOrDefaultAsync(x => x.Id == ventaId);
         if (v is null) return NotFound(new { error = "No existe esa venta." });
         var e = await _db.Eventos.FirstAsync(x => x.Id == v.EventoId);
         try
         {
-            await _eventos.AplicarVentaAsync(v, e, req, nueva: false);
+            await _eventos.AplicarVentaAsync(v, e, req, nueva: false, ReservaWebService.Usuario(User));
         }
         catch (EventosService.ErrorEventos ex)
         {

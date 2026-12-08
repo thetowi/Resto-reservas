@@ -44,12 +44,14 @@ public class VendedoresController : ControllerBase
         var error = await ValidarNombreAsync(nombre, null);
         if (error is not null) return BadRequest(new { error });
         if (req.Color is not null && !SectoresService.ColorValido(req.Color)) return BadRequest(new { error = "Color inválido." });
+        if (req.Grupo is not null && !Vendedor.Grupos.Contains(req.Grupo)) return BadRequest(new { error = "Grupo inválido." });
         var cantidad = await _db.Vendedores.CountAsync();
         _db.Vendedores.Add(new Vendedor
         {
             Nombre = nombre,
             Color = req.Color ?? Colores[cantidad % Colores.Length],
             Orden = cantidad,
+            Grupo = req.Grupo ?? Vendedor.GrupoSalon,
         });
         await _db.SaveChangesAsync();
         return Ok(await ListaAsync());
@@ -72,6 +74,11 @@ public class VendedoresController : ControllerBase
         {
             if (!SectoresService.ColorValido(req.Color)) return BadRequest(new { error = "Color inválido." });
             v.Color = req.Color;
+        }
+        if (req.Grupo is not null)
+        {
+            if (!Vendedor.Grupos.Contains(req.Grupo)) return BadRequest(new { error = "Grupo inválido." });
+            v.Grupo = req.Grupo;
         }
         if (req.Activo is not null) v.Activo = req.Activo.Value;
         if (req.Orden is not null) v.Orden = req.Orden.Value;

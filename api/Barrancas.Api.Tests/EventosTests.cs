@@ -209,4 +209,79 @@ public class EventosTests : IClassFixture<BarrancasWebApplicationFactory>
         var baja = await admin.PatchAsJsonAsync($"/api/vendedores/{lucia.Id}", new ActualizarVendedorRequest(null, null, false, null));
         baja.EnsureSuccessStatusCode();
     }
+
+    private static GuardarVentaRequest Cambios(PagoRequest? nuevoPago = null, List<int>? quitar = null, decimal? pagado = null, string? metodo = null) =>
+        new(null, null, null, null, null, metodo, pagado, null, null, null, null, nuevoPago, quitar);
+
+    private static async Task<VentaEventoDto> CambiarAsync(HttpClient client, int ventaId, GuardarVentaRequest req)
+    {
+        var res = await client.PatchAsJsonAsync($"/api/eventos/ventas/{ventaId}", req, Json);
+        res.EnsureSuccessStatusCode();
+        return (await res.Content.ReadFromJsonAsync<VentasEventoDto>(Json))!.Ventas.Single(v => v.Id == ventaId);
+    }
+
+    [Fact]
+    public async Task Cada_pago_queda_guardado_con_su_medio()
+    {
+        var admin = await ClienteAsync();
+        var salonId = await RestaurantAsync(admin);
+        var ev = await CrearEventoAsync(admin, Evento(EnDias(27), salonId));
+
+        // Seña por transferencia al vender.
+        var venta = Assert.Single((await VenderAsync(admin, ev.Id, Venta("Ibarra, Tomás", 2, pagado: 50000, metodo: "Transferencia"))).Ventas);
+        var sena = Assert.Single(venta.Pagos);
+        Assert.Equal(50000, sena.Monto);
+        Assert.Equal("Transferencia", sena.MetodoPago);
+
+        // El saldo en efectivo es otro pago: los dos quedan, cada uno con su medio.
+        venta = await CambiarAsync(admin, venta.Id, Cambios(new PagoRequest(120000, "Efectivo")));
+        Assert.Equal(170000, venta.Pagado);
+        Assert.Equal(0, venta.Saldo);
+        Assert.Equal(new[] { "Transferencia", "Efectivo" }, venta.Pagos.Select(p => p.MetodoPago).ToList());
+        Assert.Equal("Efectivo", venta.MetodoPago);
+
+        // No se puede pagar de más ni cargar un pago en cero.
+        var deMas = await admin.PatchAsJsonAsync($"/api/eventos/ventas/{venta.Id}", Cambios(new PagoRequest(1000, "Efectivo")), Json);
+        Assert.Equal(HttpStatusCode.BadRequest, deMas.StatusCode);
+        var cero = await admin.PatchAsJsonAsync($"/api/eventos/ventas/{venta.Id}", Cambios(new PagoRequest(0, "Efectivo")), Json);
+        Assert.Equal(HttpStatusCode.BadRequest, cero.StatusCode);
+
+        // Quitar el pago en efectivo vuelve a dejar el saldo.
+        venta = await CambiarAsync(admin, venta.Id, Cambios(quitar: [venta.Pagos[1].Id]));
+        Assert.Equal(50000, venta.Pagado);
+        Assert.Equal("Transferencia", Assert.Single(venta.Pagos).MetodoPago);
+
+        // Desde la tabla: subir lo pagado suma la diferencia con el medio
+        // elegido; bajarlo descuenta del último pago.
+        venta = await CambiarAsync(admin, venta.Id, Cambios(pagado: 80000, metodo: "Efectivo"));
+        Assert.Equal(new[] { 50000m, 30000m }, venta.Pagos.Select(p => p.Monto).ToList());
+        venta = await CambiarAsync(admin, venta.Id, Cambios(pagado: 40000));
+        Assert.Equal(40000, Assert.Single(venta.Pagos).Monto);
+
+        // Sin pago: no queda ningún pago y sale de la planilla.
+        venta = await CambiarAsync(admin, venta.Id, Cambios(pagado: 0, metodo: ""));
+        Assert.Empty(venta.Pagos);
+        Assert.Null(venta.ReservaId);
+    }
+
+    [Fact]
+    public async Task Los_responsables_van_en_un_grupo()
+    {
+        var admin = await ClienteAsync();
+        var res = await admin.PostAsJsonAsync("/api/vendedores", new CrearVendedorRequest("Andrés", null, Vendedor.GrupoRecepcion));
+        res.EnsureSuccessStatusCode();
+        res = await admin.PostAsJsonAsync("/api/vendedores", new CrearVendedorRequest("Diego", null));
+        res.EnsureSuccessStatusCode();
+        var lista = (await res.Content.ReadFromJsonAsync<List<VendedorDto>>(Json))!;
+        Assert.Equal(Vendedor.GrupoRecepcion, lista.Single(v => v.Nombre == "Andrés").Grupo);
+        var diego = lista.Single(v => v.Nombre == "Diego");
+        Assert.Equal(Vendedor.GrupoSalon, diego.Grupo);
+
+        var invalido = await admin.PostAsJsonAsync("/api/vendedores", new CrearVendedorRequest("Pedro", null, "cocina"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);
+
+        res = await admin.PatchAsJsonAsync($"/api/vendedores/{diego.Id}", new ActualizarVendedorRequest(null, null, null, null, Vendedor.GrupoRecepcion));
+        res.EnsureSuccessStatusCode();
+        Assert.Equal(Vendedor.GrupoRecepcion, (await res.Content.ReadFromJsonAsync<List<VendedorDto>>(Json))!.Single(v => v.Id == diego.Id).Grupo);
+    }
 }

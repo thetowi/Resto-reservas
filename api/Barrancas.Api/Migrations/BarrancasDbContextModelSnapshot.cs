@@ -553,6 +553,39 @@ namespace Barrancas.Api.Migrations
                     b.ToTable("MesasReducidas");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.PagoVenta", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CreadoPor")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MetodoPago")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<int>("VentaEventoId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VentaEventoId");
+
+                    b.ToTable("PagosVenta");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.RenombreMesaTurno", b =>
                 {
                     b.Property<int>("Id")
@@ -1048,6 +1081,11 @@ namespace Barrancas.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Grupo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1309,6 +1347,17 @@ namespace Barrancas.Api.Migrations
                     b.Navigation("Salon");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.PagoVenta", b =>
+                {
+                    b.HasOne("Barrancas.Api.Models.VentaEvento", "VentaEvento")
+                        .WithMany("Pagos")
+                        .HasForeignKey("VentaEventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("VentaEvento");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.RenombreMesaTurno", b =>
                 {
                     b.HasOne("Barrancas.Api.Models.Mesa", "Mesa")
@@ -1472,6 +1521,11 @@ namespace Barrancas.Api.Migrations
             modelBuilder.Entity("Barrancas.Api.Models.Reserva", b =>
                 {
                     b.Navigation("ReservaMesas");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.VentaEvento", b =>
+                {
+                    b.Navigation("Pagos");
                 });
 #pragma warning restore 612, 618
         }

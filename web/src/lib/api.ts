@@ -23,6 +23,7 @@ import type {
   Turno,
   TurnoData,
   UsuarioCuenta,
+  GrupoVendedor,
   Vendedor,
   VentasEvento,
 } from "./types";
@@ -758,6 +759,9 @@ export function getVentasEvento(eventoId: number) {
 }
 
 // Al editar, lo que no viene no se toca. vendedorId 0 = sin responsable.
+// Pagos: nuevoPago suma un pago con su medio y quitarPagos borra pagos por
+// id. pagado/metodoPago también sirven (lo que sube entra como un pago con
+// ese medio; lo que baja se descuenta de los últimos pagos).
 export type CambiosVenta = Partial<{
   nombre: string;
   telefono: string;
@@ -770,6 +774,8 @@ export type CambiosVenta = Partial<{
   tarjetaEntregada: boolean;
   vendedorId: number;
   comentarios: string;
+  nuevoPago: { monto: number; metodoPago: string };
+  quitarPagos: number[];
 }>;
 
 export function crearVenta(eventoId: number, venta: CambiosVenta) {
@@ -788,11 +794,11 @@ export function getVendedores() {
   return request<Vendedor[]>("/api/vendedores");
 }
 
-export function crearVendedor(nombre: string, color?: string) {
-  return request<Vendedor[]>("/api/vendedores", { method: "POST", body: JSON.stringify({ nombre, color: color ?? null }) });
+export function crearVendedor(nombre: string, grupo: GrupoVendedor, color?: string) {
+  return request<Vendedor[]>("/api/vendedores", { method: "POST", body: JSON.stringify({ nombre, color: color ?? null, grupo }) });
 }
 
-export function patchVendedor(id: number, cambios: Partial<Pick<Vendedor, "nombre" | "color" | "activo" | "orden">>) {
+export function patchVendedor(id: number, cambios: Partial<Pick<Vendedor, "nombre" | "color" | "activo" | "orden" | "grupo">>) {
   return request<Vendedor[]>(`/api/vendedores/${id}`, { method: "PATCH", body: JSON.stringify(cambios) });
 }
 

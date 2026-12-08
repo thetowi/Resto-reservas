@@ -9,6 +9,10 @@ namespace Barrancas.Api.Models;
 /// una reserva (ReservaId) para asignarle mesa; mientras le falte la
 /// factura, la tarjeta o el saldo, la fila lo avisa. Si se la deja sin pago
 /// o se borra la venta, su fila sale de la planilla.
+///
+/// Los pagos van uno por uno en Pagos (ver PagoVenta), cada uno con su
+/// medio. Pagado y MetodoPago son un resumen que se mantiene al día: la
+/// suma de los pagos y el medio del último.
 /// </summary>
 public class VentaEvento
 {
@@ -24,9 +28,12 @@ public class VentaEvento
     public int Menores { get; set; }
     public int SinCargo { get; set; }
 
+    // El medio del último pago (en un evento sin costo, el que se eligió).
     public string? MetodoPago { get; set; }
-    // Lo que ya pagó (una seña o el total). El saldo es Total - Pagado.
+    // Lo que ya pagó: la suma de Pagos. El saldo es Total - Pagado.
     public decimal Pagado { get; set; }
+
+    public List<PagoVenta> Pagos { get; set; } = new();
 
     public bool FacturaEnviada { get; set; }
     public bool TarjetaEntregada { get; set; }

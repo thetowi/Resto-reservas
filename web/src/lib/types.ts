@@ -181,12 +181,22 @@ export interface VentaEnReserva {
 
 // ---- Eventos con menú especial (Configuración → Eventos, pestaña Ventas)
 
+// Grupo de cada responsable de venta: el reporte y las estadísticas de
+// ventas suman por grupo (y por nombre adentro de cada uno).
+export type GrupoVendedor = "recepcion" | "salon";
+
+export const GRUPOS_VENDEDOR: { grupo: GrupoVendedor; nombre: string }[] = [
+  { grupo: "recepcion", nombre: "Recepción" },
+  { grupo: "salon", nombre: "Salón" },
+];
+
 export interface Vendedor {
   id: number;
   nombre: string;
   color: string;
   activo: boolean;
   orden: number;
+  grupo: GrupoVendedor;
 }
 
 export interface Evento {
@@ -241,6 +251,17 @@ export interface VentaEvento {
   reservaId: number | null;
   creadaEn: string;
   creadaPor: string | null;
+  // Cada pago con su medio (seña, saldo…). pagado es la suma y metodoPago,
+  // el medio del último.
+  pagos: PagoVenta[];
+}
+
+export interface PagoVenta {
+  id: number;
+  monto: number;
+  metodoPago: string;
+  fecha: string;
+  creadoPor: string | null;
 }
 
 export interface VentasEvento {
