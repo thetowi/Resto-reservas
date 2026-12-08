@@ -54,7 +54,8 @@ public class EventosService
             v.Id, v.EventoId, v.Nombre, v.Telefono, v.Adultos, v.Menores, v.SinCargo, total,
             v.MetodoPago, v.Pagado, Math.Max(0, total - v.Pagado), v.FacturaEnviada, v.TarjetaEntregada,
             v.VendedorId, v.Vendedor?.Nombre, v.Comentarios, v.ReservaId, v.CreadaEn, v.CreadaPor,
-            OrdenDePago(v.Pagos).Select(p => new PagoVentaDto(p.Id, p.Monto, p.MetodoPago, p.Fecha, p.CreadoPor)).ToList());
+            OrdenDePago(v.Pagos).Select(p => new PagoVentaDto(p.Id, p.Monto, p.MetodoPago, p.Fecha, p.CreadoPor)).ToList(),
+            v.Huesped, v.Habitacion);
     }
 
     public async Task<EventoDto> ADtoAsync(Evento e)
@@ -206,6 +207,8 @@ public class EventosService
             throw new ErrorEventos("Lo pagado supera el total de la venta: revisá el monto.");
         }
 
+        if (req.Huesped is not null) v.Huesped = req.Huesped.Value;
+        if (req.Habitacion is not null) v.Habitacion = NormalizarHabitacion(req.Habitacion);
         if (req.FacturaEnviada is not null) v.FacturaEnviada = req.FacturaEnviada.Value;
         if (req.TarjetaEntregada is not null) v.TarjetaEntregada = req.TarjetaEntregada.Value;
         if (req.VendedorId is not null)
@@ -309,6 +312,19 @@ public class EventosService
         if (pago.Id != 0) _db.PagosVenta.Remove(pago);
     }
 
+    private static readonly Regex PrefijoHabitacion = new(@"^\s*hab(itaci[oó]n)?\.?\s*", RegexOptions.IgnoreCase);
+
+    /// <summary>«Hab. 214», «habitación 214» o «214» → «214» (null si queda vacío).</summary>
+    public static string? NormalizarHabitacion(string texto)
+    {
+        var t = PrefijoHabitacion.Replace(texto.Trim(), "").Trim();
+        if (t.Length == 0) return null;
+        return t.Length > 20 ? t[..20] : t;
+    }
+
+    /// <summary>Lo que va en la columna Hab / Tel de la fila: la habitación si ya se sabe, si no el teléfono.</summary>
+    public static string? HabTelDeFila(VentaEvento v) => v.Habitacion is not null ? $"Hab. {v.Habitacion}" : v.Telefono;
+
     private static string? Recortar(string texto, int max)
     {
         var t = texto.Trim();
@@ -360,7 +376,7 @@ public class EventosService
         fila.Hora = e.HoraInicio;
         fila.Pax = v.Pax;
         fila.Nombre = v.Nombre;
-        fila.HabTel = v.Telefono;
+        fila.HabTel = HabTelDeFila(v);
         fila.Comentarios = ComentarioDeFila(v, e);
         fila.RecibidaPor = v.VendedorId is int vid
             ? await _db.Vendedores.Where(x => x.Id == vid).Select(x => x.Nombre).FirstOrDefaultAsync()

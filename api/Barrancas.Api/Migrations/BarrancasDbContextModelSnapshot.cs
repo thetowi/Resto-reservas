@@ -1127,6 +1127,13 @@ namespace Barrancas.Api.Migrations
                     b.Property<bool>("FacturaEnviada")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Habitacion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("Huesped")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Menores")
                         .HasColumnType("integer");
 

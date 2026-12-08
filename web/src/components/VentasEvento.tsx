@@ -59,8 +59,9 @@ function faltantes(v: VentaEvento): string[] {
   const f: string[] = [];
   if (!estaPagada(v)) f.push("pago");
   else if (v.saldo > 0) f.push(`saldo ${plata(v.saldo)}`);
-  if (!v.facturaEnviada) f.push("factura");
-  if (!v.tarjetaEntregada) f.push("tarjeta");
+  // A un huésped la factura y la tarjeta se le entregan al ingresar.
+  if (!v.huesped && !v.facturaEnviada) f.push("factura");
+  if (!v.huesped && !v.tarjetaEntregada) f.push("tarjeta");
   return f;
 }
 
@@ -399,7 +400,23 @@ function Chips({ v }: { v: Pick<VentaEvento, "adultos" | "menores" | "sinCargo">
   );
 }
 
-function Interruptor({ on, si, no, onClick, etiqueta }: { on: boolean; si: string; no: string; onClick: () => void; etiqueta: string }) {
+function Interruptor({
+  on,
+  si,
+  no,
+  onClick,
+  etiqueta,
+  tono = "ok",
+}: {
+  on: boolean;
+  si: string;
+  no: string;
+  onClick: () => void;
+  etiqueta: string;
+  tono?: "ok" | "huesped";
+}) {
+  const prendido = tono === "huesped" ? "border-huesped/45 bg-huesped-suave text-huesped" : "border-asistio/50 bg-asistio-suave text-asistio-oscuro";
+  const circulo = tono === "huesped" ? "border-huesped bg-huesped" : "border-asistio bg-asistio";
   return (
     <button
       type="button"
@@ -407,14 +424,37 @@ function Interruptor({ on, si, no, onClick, etiqueta }: { on: boolean; si: strin
       aria-label={etiqueta}
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1 text-xs font-semibold whitespace-nowrap ${
-        on ? "border-asistio/50 bg-asistio-suave text-asistio-oscuro" : "border-borde bg-superficie text-tinta-suave"
+        on ? prendido : "border-borde bg-superficie text-tinta-suave"
       }`}
     >
-      <i className={`grid h-[18px] w-[18px] place-items-center rounded-full border-2 text-[11px] text-white not-italic ${on ? "border-asistio bg-asistio" : "border-borde"}`}>
+      <i className={`grid h-[18px] w-[18px] place-items-center rounded-full border-2 text-[11px] text-white not-italic ${on ? circulo : "border-borde"}`}>
         {on ? "✓" : ""}
       </i>
       {on ? si : no}
     </button>
+  );
+}
+
+// Huésped del hotel: factura y tarjeta se le entregan al ingresar.
+function AlIngresar({ texto = "Al ingresar" }: { texto?: string }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-huesped/40 bg-huesped-suave py-1 pr-2.5 pl-2 text-xs font-semibold whitespace-nowrap text-huesped"
+      title="Se aloja en el hotel: se entrega cuando hace el ingreso"
+    >
+      <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8" />
+      </svg>
+      {texto}
+    </span>
+  );
+}
+
+function EtiquetaHuesped() {
+  return (
+    <span className="ml-1.5 inline-block rounded-full bg-huesped-suave px-1.5 py-px align-[1px] text-[9.5px] font-extrabold tracking-[0.03em] text-huesped uppercase">
+      Huésped
+    </span>
   );
 }
 
@@ -461,8 +501,13 @@ function FilaVenta({
     <tr className={`border-b border-borde/50 align-middle ${falta.length === 0 ? "bg-asistio-suave/40" : ""} hover:bg-fila-zebra-hover`}>
       <td className="max-w-[220px] px-2.5 py-2">
         <button type="button" onClick={onEditar} className="block max-w-full text-left">
-          <b className="block truncate text-[13.5px] hover:underline">{v.nombre}</b>
-          <small className="block truncate text-xs text-tinta-suave">{[v.telefono, v.comentarios].filter(Boolean).join(" · ") || "—"}</small>
+          <b className="block truncate text-[13.5px] hover:underline">
+            {v.nombre}
+            {v.huesped && <EtiquetaHuesped />}
+          </b>
+          <small className="block truncate text-xs text-tinta-suave">
+            {[v.habitacion ? `Hab. ${v.habitacion}` : null, v.telefono, v.comentarios].filter(Boolean).join(" · ") || "—"}
+          </small>
         </button>
       </td>
       <td className="px-2 py-2">
@@ -509,10 +554,18 @@ function FilaVenta({
         )}
       </td>
       <td className="px-2 py-2">
-        <Interruptor on={v.facturaEnviada} si="Enviada" no="No enviada" etiqueta={`Factura de ${v.nombre}`} onClick={() => onCambiar({ facturaEnviada: !v.facturaEnviada })} />
+        {v.huesped ? (
+          <AlIngresar />
+        ) : (
+          <Interruptor on={v.facturaEnviada} si="Enviada" no="No enviada" etiqueta={`Factura de ${v.nombre}`} onClick={() => onCambiar({ facturaEnviada: !v.facturaEnviada })} />
+        )}
       </td>
       <td className="px-2 py-2">
-        <Interruptor on={v.tarjetaEntregada} si="Entregada" no="Pendiente" etiqueta={`Tarjeta de ${v.nombre}`} onClick={() => onCambiar({ tarjetaEntregada: !v.tarjetaEntregada })} />
+        {v.huesped ? (
+          <AlIngresar />
+        ) : (
+          <Interruptor on={v.tarjetaEntregada} si="Entregada" no="Pendiente" etiqueta={`Tarjeta de ${v.nombre}`} onClick={() => onCambiar({ tarjetaEntregada: !v.tarjetaEntregada })} />
+        )}
       </td>
       <td className="px-2 py-2">
         <select
@@ -585,6 +638,10 @@ function HojaVenta({
   const [tipoPago, setTipoPago] = useState<"total" | "sena">(venta && venta.pagado > 0 && venta.saldo > 0 ? "sena" : "total");
   const [sena, setSena] = useState(venta && venta.saldo > 0 && venta.pagado > 0 ? String(venta.pagado) : "");
   const [factura, setFactura] = useState(venta?.facturaEnviada ?? false);
+  const [huesped, setHuesped] = useState(venta?.huesped ?? false);
+  // Si escriben «Hab. …» en el teléfono se propone «Huésped», salvo que ya lo
+  // hayan tocado a mano.
+  const huespedTocado = useRef(venta !== null);
   const [tarjeta, setTarjeta] = useState(venta?.tarjetaEntregada ?? false);
   const [vendedorId, setVendedorId] = useState<number>(venta?.vendedorId ?? 0);
   const [comentarios, setComentarios] = useState(venta?.comentarios ?? "");
@@ -601,7 +658,7 @@ function HojaVenta({
   // Datos sin guardar: se compara con lo que había al abrir la hoja. Con
   // algo cargado, tocar fuera de la hoja ya no la cierra (sacude el panel y
   // avisa), y Esc o «Cancelar» preguntan antes de descartar.
-  const actual = JSON.stringify([nombre, telefono, cant, metodo, tipoPago, sena, factura, tarjeta, vendedorId, comentarios, quitar, nuevoMetodo, nuevoMonto]);
+  const actual = JSON.stringify([nombre, telefono, cant, metodo, tipoPago, sena, factura, tarjeta, huesped, vendedorId, comentarios, quitar, nuevoMetodo, nuevoMonto]);
   const [inicial] = useState(actual);
   const sucio = actual !== inicial;
   const [avisoSinGuardar, setAvisoSinGuardar] = useState(false);
@@ -698,6 +755,7 @@ function HojaVenta({
         : { metodoPago: metodo, pagado }),
       facturaEnviada: factura,
       tarjetaEntregada: tarjeta,
+      huesped,
       vendedorId,
       comentarios: comentarios.trim(),
     };
@@ -754,7 +812,11 @@ function HojaVenta({
           </label>
           <label className="grid gap-1 text-xs font-semibold text-tinta-suave">
             Teléfono o habitación
-            <input id="venta-tel" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta" placeholder="11 5555-5555 o Hab. 210" value={telefono} maxLength={30} onChange={(e) => setTelefono(e.target.value)} />
+            <input id="venta-tel" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta" placeholder="11 5555-5555 o Hab. 210" value={telefono} maxLength={30} onChange={(e) => {
+                setTelefono(e.target.value);
+                if (!huespedTocado.current) setHuesped(/^\s*hab/i.test(e.target.value));
+              }}
+            />
           </label>
           <div className="grid gap-1.5">
             <span className="text-xs font-semibold text-tinta-suave">Comensales</span>
@@ -854,9 +916,36 @@ function HojaVenta({
             </>
           )}
           <div className="flex flex-wrap gap-2">
-            <Interruptor on={factura} si="Factura enviada" no="Factura no enviada" etiqueta="Factura enviada" onClick={() => setFactura(!factura)} />
-            <Interruptor on={tarjeta} si="Tarjeta entregada" no="Tarjeta pendiente" etiqueta="Tarjeta entregada" onClick={() => setTarjeta(!tarjeta)} />
+            {huesped ? (
+              <>
+                <AlIngresar texto="Factura · al ingresar" />
+                <AlIngresar texto="Tarjeta · al ingresar" />
+              </>
+            ) : (
+              <>
+                <Interruptor on={factura} si="Factura enviada" no="Factura no enviada" etiqueta="Factura enviada" onClick={() => setFactura(!factura)} />
+                <Interruptor on={tarjeta} si="Tarjeta entregada" no="Tarjeta pendiente" etiqueta="Tarjeta entregada" onClick={() => setTarjeta(!tarjeta)} />
+              </>
+            )}
+            <Interruptor
+              on={huesped}
+              si="Huésped"
+              no="Huésped"
+              tono="huesped"
+              etiqueta="Huésped: se aloja en el hotel"
+              onClick={() => {
+                huespedTocado.current = true;
+                setHuesped(!huesped);
+              }}
+            />
           </div>
+          {huesped && (
+            <p className="rounded-lg bg-huesped-suave px-3 py-2 text-[12.5px] text-huesped">
+              <b className="block">Se aloja en el hotel{venta?.habitacion ? ` · habitación ${venta.habitacion}` : ""}</b>
+              La factura y la tarjeta se le entregan cuando hace el ingreso: no quedan como pendientes. La habitación se carga en la planilla
+              (columna Hab / Tel) cuando se sepa.
+            </p>
+          )}
           <label className="grid gap-1 text-xs font-semibold text-tinta-suave">
             Responsable de la venta
             <select id="venta-responsable" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta" value={vendedorId} onChange={(e) => setVendedorId(Number(e.target.value))}>

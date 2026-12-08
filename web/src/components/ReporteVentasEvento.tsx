@@ -98,7 +98,10 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
   const sinPagar = ventas.filter((v) => !estaPagada(v)).sort(porNombre);
   const conSena = ventas.filter((v) => estaPagada(v) && v.saldo > 0).sort(porNombre);
   const pagadas = ventas.filter((v) => estaPagada(v) && v.saldo <= 0).sort(porNombre);
-  const pendientes = ventas.filter((v) => estaPagada(v) && (!v.facturaEnviada || !v.tarjetaEntregada)).sort(porNombre);
+  // A los huéspedes la factura y la tarjeta se les entregan al ingresar: van
+  // en su propia lista, no como pendientes.
+  const pendientes = ventas.filter((v) => estaPagada(v) && !v.huesped && (!v.facturaEnviada || !v.tarjetaEntregada)).sort(porNombre);
+  const huespedes = ventas.filter((v) => v.huesped).sort(porNombre);
   const cantidadPagos = medios.reduce((s, m) => s + m.pagos, 0);
   const ahora = new Date();
   const impreso = `${fechaLarga(ahora.toISOString().slice(0, 10))}, ${ahora.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}`;
@@ -110,10 +113,13 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
       <tr key={v.id}>
         <td className="rve-num">{i + 1}</td>
         <td className="rve-nom">
-          <b>{v.nombre}</b>
+          <b>
+            {v.nombre}
+            {v.huesped && <span className="rve-hu">Huésped</span>}
+          </b>
           {v.comentarios && <i>{v.comentarios}</i>}
         </td>
-        <td className="rve-nw">{v.telefono ?? "—"}</td>
+        <td className="rve-nw">{v.habitacion ? `Hab. ${v.habitacion}` : (v.telefono ?? "—")}</td>
         <td className="rve-pax">
           {v.adultos}
           <span>·</span>
@@ -132,12 +138,20 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
             </small>
           ))}
         </td>
-        <td className="rve-c">
-          <span className={`rve-ck ${v.facturaEnviada ? "on" : ""}`}>{v.facturaEnviada ? "✓" : ""}</span>
-        </td>
-        <td className="rve-c">
-          <span className={`rve-ck ${v.tarjetaEntregada ? "on" : ""}`}>{v.tarjetaEntregada ? "✓" : ""}</span>
-        </td>
+        {v.huesped ? (
+          <td className="rve-c rve-ingr" colSpan={2}>
+            al ingresar
+          </td>
+        ) : (
+          <>
+            <td className="rve-c">
+              <span className={`rve-ck ${v.facturaEnviada ? "on" : ""}`}>{v.facturaEnviada ? "✓" : ""}</span>
+            </td>
+            <td className="rve-c">
+              <span className={`rve-ck ${v.tarjetaEntregada ? "on" : ""}`}>{v.tarjetaEntregada ? "✓" : ""}</span>
+            </td>
+          </>
+        )}
         <td className="rve-resp">
           <b>{v.vendedor ?? "Sin asignar"}</b>
           {v.vendedorId !== null && grupoDe.get(v.vendedorId) && <small>{grupoDe.get(v.vendedorId)}</small>}
@@ -377,6 +391,52 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {huespedes.length > 0 && (
+        <section className="rve-bloque">
+          <h2 className="rve-g hu">
+            Se entrega en el check-in{" "}
+            <small>
+              huéspedes: factura y tarjeta al ingresar · {huespedes.length === 1 ? "1 venta" : `${huespedes.length} ventas`}
+            </small>
+          </h2>
+          <table className="rve-tab rve-chica">
+            <thead>
+              <tr>
+                <th>Apellido y nombre</th>
+                <th>Hab.</th>
+                <th className="rve-c">Com.</th>
+                <th>Pago</th>
+                <th>Vendió</th>
+              </tr>
+            </thead>
+            <tbody>
+              {huespedes.map((v) => (
+                <tr key={v.id}>
+                  <td>
+                    <b>{v.nombre}</b>
+                  </td>
+                  <td>{v.habitacion ?? "—"}</td>
+                  <td className="rve-c">{v.adultos + v.menores + v.sinCargo}</td>
+                  <td>
+                    {!estaPagada(v) ? (
+                      <span className="rve-est sin">Sin pagar</span>
+                    ) : v.saldo > 0 ? (
+                      <span className="rve-est sena">Seña · falta {plata(v.saldo)}</span>
+                    ) : (
+                      <span className="rve-est ok">Pagado</span>
+                    )}
+                  </td>
+                  <td>
+                    {v.vendedor ?? "Sin asignar"}
+                    {v.vendedorId !== null && grupoDe.get(v.vendedorId) ? ` · ${grupoDe.get(v.vendedorId)}` : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </section>
       )}
 

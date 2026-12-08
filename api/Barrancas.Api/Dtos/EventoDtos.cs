@@ -77,7 +77,9 @@ public record VentaEventoDto(
     int? ReservaId,
     DateTime CreadaEn,
     string? CreadaPor,
-    List<PagoVentaDto> Pagos);
+    List<PagoVentaDto> Pagos,
+    bool Huesped,
+    string? Habitacion);
 
 public record VentasEventoDto(EventoDto Evento, List<VentaEventoDto> Ventas, List<VendedorDto> Vendedores);
 
@@ -102,9 +104,12 @@ public record GuardarVentaRequest(
     int? VendedorId,
     string? Comentarios,
     PagoRequest? NuevoPago = null,
-    List<int>? QuitarPagos = null);
+    List<int>? QuitarPagos = null,
+    bool? Huesped = null,
+    string? Habitacion = null);
 
-// En la planilla, la fila de una venta: el desglose y lo que le falta.
+// En la planilla, la fila de una venta: el desglose y lo que le falta. A un
+// huésped no le faltan factura ni tarjeta: se le entregan al ingresar.
 public record VentaEnReservaDto(
     int VentaId,
     int Adultos,
@@ -113,4 +118,5 @@ public record VentaEnReservaDto(
     decimal Saldo,
     bool FacturaEnviada,
     bool TarjetaEntregada,
-    string? Vendedor);
+    string? Vendedor,
+    bool Huesped = false);

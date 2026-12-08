@@ -653,8 +653,10 @@ function Detalle({
   const numero = numeroWhatsApp(r.habTel);
   // Venta de un evento: nombre, pax, hora y demás se editan en la pestaña Ventas.
   const venta = !!r.venta;
+  // Hab / Tel sí se edita en una venta: a un huésped se le carga la
+  // habitación cuando ingresa.
   const guardar = (campo: "nombre" | "habTel" | "comentarios", valor: string, antes: string | null) => {
-    if (!venta && valor.trim() !== (antes ?? "").trim()) onPatch({ [campo]: valor.trim() });
+    if ((!venta || campo === "habTel") && valor.trim() !== (antes ?? "").trim()) onPatch({ [campo]: valor.trim() });
   };
   return (
     <>
@@ -662,6 +664,7 @@ function Detalle({
         <b>{r.nombre?.trim() || r.habTel?.trim() || "Reserva"}</b>
         {r.origen === "web" && <span className="pc-tag">web</span>}
         {venta && <span className="pc-tag pc-tag-evento">evento</span>}
+        {r.venta?.huesped && <span className="pc-tag pc-tag-huesped">huésped</span>}
         <span className="pc-h-x">
           {r.hora ?? "Sin hora"} · {salon}
         </span>
@@ -701,8 +704,8 @@ function Detalle({
         <input className="pc-inp" readOnly={venta} value={nombre} onChange={(e) => setNombre(e.target.value)} onBlur={() => guardar("nombre", nombre, r.nombre)} />
       </label>
       <label className="pc-campo">
-        <small>Hab / Tel</small>
-        <input className="pc-inp" readOnly={venta} value={habTel} onChange={(e) => setHabTel(e.target.value)} onBlur={() => guardar("habTel", habTel, r.habTel)} inputMode="tel" />
+        <small>{r.venta?.huesped ? "Habitación (huésped)" : "Hab / Tel"}</small>
+        <input className="pc-inp" value={habTel} onChange={(e) => setHabTel(e.target.value)} onBlur={() => guardar("habTel", habTel, r.habTel)} inputMode="tel" />
       </label>
       <label className="pc-campo">
         <small>Comentarios</small>

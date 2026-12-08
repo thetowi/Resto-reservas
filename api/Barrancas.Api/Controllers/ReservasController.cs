@@ -19,13 +19,15 @@ public class ReservasController : ControllerBase
     private readonly IHubContext<ReservasHub> _hub;
     private readonly DiaService _diaService;
     private readonly ReservaWebService _reservasWeb;
+    private readonly EventosService _eventos;
 
-    public ReservasController(BarrancasDbContext db, IHubContext<ReservasHub> hub, DiaService diaService, ReservaWebService reservasWeb)
+    public ReservasController(BarrancasDbContext db, IHubContext<ReservasHub> hub, DiaService diaService, ReservaWebService reservasWeb, EventosService eventos)
     {
         _db = db;
         _hub = hub;
         _diaService = diaService;
         _reservasWeb = reservasWeb;
+        _eventos = eventos;
     }
 
     [HttpPost]
@@ -80,9 +82,27 @@ public class ReservasController : ControllerBase
         var teniaReserva = TieneDatos(reserva) || teniaMesas;
 
         // La fila de una venta de un evento: sus datos (hora, nombre, pax,
-        // teléfono, comentarios) se editan en la pestaña Ventas; acá solo
-        // mesas y tildes.
+        // comentarios) se editan en la pestaña Ventas; acá solo mesas,
+        // tildes y la columna Hab / Tel, que va a la venta: a un huésped se
+        // le carga la habitación (en general la sabe recién al ingresar) y a
+        // los demás, el teléfono.
         var esVenta = await EsVentaAsync(reserva.Id);
+        VentaEvento? ventaTocada = null;
+        if (esVenta && req.HabTel is not null)
+        {
+            ventaTocada = await _db.VentasEvento.FirstAsync(v => v.ReservaId == reserva.Id);
+            if (ventaTocada.Huesped)
+            {
+                ventaTocada.Habitacion = EventosService.NormalizarHabitacion(req.HabTel);
+            }
+            else
+            {
+                var tel = req.HabTel.Trim();
+                ventaTocada.Telefono = tel.Length == 0 ? null : tel.Length > 30 ? tel[..30] : tel;
+            }
+            ventaTocada.UpdatedAt = DateTime.UtcNow;
+            reserva.HabTel = EventosService.HabTelDeFila(ventaTocada);
+        }
         if (!esVenta)
         {
             if (req.Hora is not null) reserva.Hora = req.Hora;
@@ -154,6 +174,13 @@ public class ReservasController : ControllerBase
 
         reserva.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
+
+        // La pestaña Ventas también se entera de la habitación nueva.
+        if (ventaTocada is not null)
+        {
+            var evento = await _db.Eventos.FirstAsync(e => e.Id == ventaTocada.EventoId);
+            await _eventos.AvisarAsync(evento);
+        }
 
         var data = await BroadcastTurnoAsync(reserva.Fecha, reserva.Turno, reserva.SalonId);
         return Ok(data);

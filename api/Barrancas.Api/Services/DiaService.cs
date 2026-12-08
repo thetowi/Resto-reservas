@@ -117,7 +117,7 @@ public class DiaService
                         Venta = new VentaEnReservaDto(
                             v.Id, v.Adultos, v.Menores, v.SinCargo,
                             Math.Max(0, evento.TotalDe(v.Adultos, v.Menores) - v.Pagado),
-                            v.FacturaEnviada, v.TarjetaEntregada, v.Vendedor?.Nombre),
+                            v.FacturaEnviada, v.TarjetaEntregada, v.Vendedor?.Nombre, v.Huesped),
                     }
                     : r)
                 .ToList();

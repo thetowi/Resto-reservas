@@ -117,6 +117,7 @@ public class BarrancasDbContext : DbContext
             e.HasIndex(x => x.EventoId);
             e.HasIndex(x => x.ReservaId);
             e.Property(x => x.Pagado).HasPrecision(14, 2);
+            e.Property(x => x.Habitacion).HasMaxLength(20);
             e.HasOne(x => x.Evento)
                 .WithMany(x => x.Ventas)
                 .HasForeignKey(x => x.EventoId)

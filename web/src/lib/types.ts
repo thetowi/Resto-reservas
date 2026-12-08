@@ -177,6 +177,8 @@ export interface VentaEnReserva {
   facturaEnviada: boolean;
   tarjetaEntregada: boolean;
   vendedor: string | null;
+  // Huésped del hotel: factura y tarjeta al ingresar.
+  huesped?: boolean;
 }
 
 // ---- Eventos con menú especial (Configuración → Eventos, pestaña Ventas)
@@ -254,6 +256,10 @@ export interface VentaEvento {
   // Cada pago con su medio (seña, saldo…). pagado es la suma y metodoPago,
   // el medio del último.
   pagos: PagoVenta[];
+  // Se aloja en el hotel: factura y tarjeta se le entregan al ingresar (no
+  // quedan como pendientes). La habitación se carga cuando se sabe.
+  huesped: boolean;
+  habitacion: string | null;
 }
 
 export interface PagoVenta {

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modo huésped en ventas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#6b6a66;--b:#dcdbd6;--ar:#a87a4c;--ars:#efeeeb;
+--ok:#2c9a6b;--oks:#dcf1e6;--oko:#1e7a52;--av:#8a5a00;--avs:#fbf0d9;--rj:#c63a32;--rjs:#f8e0de;
+--ev:#9c7a3c;--evs:#f6efdc;--evt:#6e531f;--hu:#2f5f7f;--hus:#e5eef5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 60px}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:820px}
+.nota{margin-top:12px;display:flex;gap:10px;align-items:flex-start;background:var(--sup);border:1px solid var(--b);border-radius:12px;padding:12px 14px;max-width:820px}
+.nota b{white-space:nowrap}
+h2{font-size:15px;margin:30px 0 4px}
+h2+p{margin:0 0 12px;color:var(--s);font-size:13px;max-width:820px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media(max-width:900px){.dos{grid-template-columns:1fr}}
+.op{background:var(--sup);border:1px solid var(--b);border-radius:16px;padding:16px;display:grid;gap:12px;align-content:start}
+.op-t{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.op-t b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#111;color:#e8c25a;font-size:13px}
+.op-t span{font-weight:700}
+.op-t small{flex-basis:100%;color:var(--s);font-size:12.5px}
+/* hoja */
+.hoja{border:1px solid var(--b);border-radius:14px;padding:14px;display:grid;gap:11px;background:var(--sup)}
+.hoja h3{margin:0;font-size:16px}.hoja h3+small{color:var(--s);font-size:12px;margin-top:-8px}
+.campo{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--s)}
+.campo div{border:1px solid var(--b);border-radius:9px;padding:8px 11px;font-size:13.5px;color:var(--t);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.int{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid var(--b);border-radius:999px;padding:4px 10px 4px 4px;font-size:12px;font-weight:600;color:var(--s);background:var(--sup)}
+.int i{width:18px;height:18px;border-radius:50%;border:2px solid var(--b);display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff}
+.int.on{border-color:rgba(44,154,107,.5);background:var(--oks);color:var(--oko)}.int.on i{background:var(--ok);border-color:var(--ok)}
+.int.hu.on{border-color:rgba(47,95,127,.45);background:var(--hus);color:var(--hu)}.int.hu.on i{background:var(--hu);border-color:var(--hu)}
+.int.ing{border-style:dashed;color:var(--hu);background:var(--hus);border-color:rgba(47,95,127,.35)}
+.int.ing i{border-color:transparent;background:transparent;color:var(--hu);font-size:13px}
+.aviso-hu{display:flex;gap:10px;align-items:flex-start;background:var(--hus);color:var(--hu);border-radius:10px;padding:9px 11px;font-size:12.5px}
+.aviso-hu b{display:block;color:#1f3f55}
+/* tabla */
+.tab{width:100%;border-collapse:collapse;font-size:12.5px}
+.tab th{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--s);text-align:left;padding:6px;border-bottom:2px solid var(--b);white-space:nowrap}
+.tab td{padding:8px 6px;border-bottom:1px solid #ecebe7;vertical-align:middle}
+.tab td b{display:block;font-size:13px}.tab td small{color:var(--s);font-size:11.5px}
+.tab tr.completa td{background:rgba(220,241,230,.4)}
+.etq{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;white-space:nowrap}
+.etq.ok{background:var(--oks);color:var(--oko)}.etq.av{background:var(--avs);color:var(--av);border-radius:10px}
+.etq.hu{background:var(--hus);color:var(--hu)}
+.etq.mini{font-size:9.5px;padding:1px 6px;margin-left:6px;vertical-align:1px;letter-spacing:.03em;text-transform:uppercase}
+.btn-ing{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(47,95,127,.45);color:var(--hu);background:var(--sup);border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.scroll{overflow-x:auto}
+/* reporte */
+.papel{background:#fff;border:1px solid var(--b);border-radius:6px;box-shadow:0 10px 24px -18px rgba(0,0,0,.4);padding:14px 16px;font-size:10px;line-height:1.35}
+.papel h4{font-size:11.5px;margin:0 0 6px;display:flex;gap:7px;align-items:baseline}
+.papel h4 small{font-weight:500;color:var(--s);font-size:9px}
+.papel h4::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--hu);align-self:center}
+.rt{width:100%;border-collapse:collapse;font-size:9.5px}
+.rt th{font-size:7.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--s);text-align:left;padding:3px 4px;border-bottom:1.5px solid #111}
+.rt td{padding:4px;border-bottom:1px solid #e6e5e1}
+.rt .c{text-align:center}.rt .r{text-align:right}
+.ck{display:inline-block;width:10px;height:10px;border:1px solid #999;border-radius:2px;vertical-align:middle}
+.ck.on{background:#111;border-color:#111}
+.ingr{color:var(--hu);font-weight:700;font-size:8.5px}
+.est{display:inline-block;font-size:7.5px;font-weight:700;padding:1px 5px;border-radius:4px;text-transform:uppercase}
+.est.ok{background:var(--oks);color:var(--oko)}.est.sena{background:var(--avs);color:var(--av)}
+/* planilla */
+.fila{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;border:1px solid var(--b);border-radius:10px;padding:9px 12px;background:var(--sup);font-size:13px}
+.fila .ev{display:inline-block;background:var(--evs);color:var(--evt);font-weight:800;font-size:11px;border-radius:999px;padding:2px 8px}
+.muted{color:var(--s)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ventas de evento · modo huésped</h1>
+  <p class="bajada">Para quien se aloja en el hotel: la factura y la tarjeta se entregan al hacer el ingreso, así que no quedan como pendientes. Datos de ejemplo.</p>
+  <div class="nota"><b>Nombre:</b><span>Recomiendo <b style="display:inline">«Huésped»</b>: es una palabra, se lee rápido en una etiqueta chica y es la que usa recepción. «Alojado» queda en la explicación («Se aloja en el hotel…»).</span></div>
+
+  <h2>1 · En la hoja de la venta</h2>
+  <p>Un interruptor más al lado de Factura y Tarjeta. Si el teléfono dice «Hab.», se propone tildado (se puede sacar).</p>
+  <div class="dos">
+    <div class="hoja">
+      <h3>Editar venta</h3><small>Sin huésped (como hoy)</small>
+      <div class="campo">Teléfono o habitación<div>11 5555-1234</div></div>
+      <div class="chips">
+        <span class="int"><i></i>Factura no enviada</span>
+        <span class="int"><i></i>Tarjeta pendiente</span>
+        <span class="int hu"><i></i>Huésped</span>
+      </div>
+    </div>
+    <div class="hoja">
+      <h3>Editar venta</h3><small>Con huésped</small>
+      <div class="campo">Teléfono o habitación<div>Hab. 214</div></div>
+      <div class="chips">
+        <span class="int hu on"><i>✓</i>Huésped</span>
+        <span class="int ing"><i>⌂</i>Factura · al ingresar</span>
+        <span class="int ing"><i>⌂</i>Tarjeta · al ingresar</span>
+      </div>
+      <div class="aviso-hu"><span>
+        <b>Se aloja en el hotel</b>La factura y la tarjeta se le entregan cuando hace el ingreso: no quedan como pendientes.</span></div>
+    </div>
+  </div>
+
+  <h2>2 · En la tabla de ventas y en el reporte</h2>
+  <p>Dos formas de cerrarlo. En A, el huésped queda completo apenas paga. En B, recepción además tilda «Entregado al ingresar» el día del check-in, para que quede registrado.</p>
+  <div class="dos">
+    <div class="op">
+      <div class="op-t"><b>A</b><span>Queda «Al ingresar»</span><small>Más simple: con el pago hecho, la venta del huésped ya cuenta como completa.</small></div>
+      <div class="scroll"><table class="tab">
+        <thead><tr><th>Apellido y nombre</th><th>Factura</th><th>Tarjeta</th><th>Estado</th></tr></thead>
+        <tbody>
+          <tr><td><b>Acosta, Mariela</b><small>11 5555-1234</small></td><td><span class="int on"><i>✓</i>Enviada</span></td><td><span class="int"><i></i>Pendiente</span></td><td><span class="etq av">En reservas · falta tarjeta</span></td></tr>
+          <tr class="completa"><td><b>Benítez, Carolina<span class="etq hu mini">Huésped</span></b><small>Hab. 214</small></td><td><span class="int ing"><i>⌂</i>Al ingresar</span></td><td><span class="int ing"><i>⌂</i>Al ingresar</span></td><td><span class="etq ok">✓ Completa</span></td></tr>
+          <tr class="completa"><td><b>Quiroga, Agustina<span class="etq hu mini">Huésped</span></b><small>Hab. 309</small></td><td><span class="int ing"><i>⌂</i>Al ingresar</span></td><td><span class="int ing"><i>⌂</i>Al ingresar</span></td><td><span class="etq ok">✓ Completa</span></td></tr>
+        </tbody>
+      </table></div>
+      <div class="papel">
+        <h4>Se entrega en el check-in <small>huéspedes: factura y tarjeta al ingresar · 2 ventas</small></h4>
+        <table class="rt"><thead><tr><th>Apellido y nombre</th><th>Hab.</th><th class="c">Com.</th><th>Pago</th><th>Vendió</th></tr></thead>
+        <tbody>
+          <tr><td><b>Benítez, Carolina</b></td><td>214</td><td class="c">2</td><td><span class="est ok">Pagado</span></td><td>Lucía · Recepción</td></tr>
+          <tr><td><b>Quiroga, Agustina</b></td><td>309</td><td class="c">4</td><td><span class="est ok">Pagado</span></td><td>Andrés · Recepción</td></tr>
+        </tbody></table>
+        <p class="muted" style="margin:6px 0 0;font-size:8.5px">En las tablas de arriba del reporte, Fact. y Tarj. dicen <span class="ingr">al ingr.</span> en vez del casillero.</p>
+      </div>
+    </div>
+
+    <div class="op">
+      <div class="op-t"><b>B</b><span>Recepción tilda al entregar</span><small>Un paso más: queda «Entrega al ingresar» hasta que alguien tilda que se entregó. Así se sabe a quién le falta.</small></div>
+      <div class="scroll"><table class="tab">
+        <thead><tr><th>Apellido y nombre</th><th>Factura</th><th>Tarjeta</th><th>Estado</th></tr></thead>
+        <tbody>
+          <tr><td><b>Acosta, Mariela</b><small>11 5555-1234</small></td><td><span class="int on"><i>✓</i>Enviada</span></td><td><span class="int"><i></i>Pendiente</span></td><td><span class="etq av">En reservas · falta tarjeta</span></td></tr>
+          <tr><td><b>Benítez, Carolina<span class="etq hu mini">Huésped</span></b><small>Hab. 214</small></td><td colspan="2"><span class="btn-ing">⌂ Entregado al ingresar</span></td><td><span class="etq hu">Entrega al ingresar</span></td></tr>
+          <tr class="completa"><td><b>Quiroga, Agustina<span class="etq hu mini">Huésped</span></b><small>Hab. 309</small></td><td><span class="int on"><i>✓</i>Entregada</span></td><td><span class="int on"><i>✓</i>Entregada</span></td><td><span class="etq ok">✓ Completa</span></td></tr>
+        </tbody>
+      </table></div>
+      <div class="papel">
+        <h4>Se entrega en el check-in <small>tildar al entregar factura y tarjeta · 2 ventas</small></h4>
+        <table class="rt"><thead><tr><th>Apellido y nombre</th><th>Hab.</th><th class="c">Com.</th><th>Pago</th><th class="c">Entregado</th></tr></thead>
+        <tbody>
+          <tr><td><b>Benítez, Carolina</b></td><td>214</td><td class="c">2</td><td><span class="est ok">Pagado</span></td><td class="c"><span class="ck"></span></td></tr>
+          <tr><td><b>Quiroga, Agustina</b></td><td>309</td><td class="c">4</td><td><span class="est ok">Pagado</span></td><td class="c"><span class="ck on"></span></td></tr>
+        </tbody></table>
+        <p class="muted" style="margin:6px 0 0;font-size:8.5px">El filtro «Falta algo» muestra a los huéspedes que todavía no recibieron factura y tarjeta.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2>3 · En la planilla de Reservas</h2>
+  <p>La fila de la venta lleva la etiqueta «Huésped» en vez de «Falta tarjeta / factura».</p>
+  <div class="fila">
+    <span>21:00</span><span class="muted">Mesa 14</span><span>2</span><span><b>Benítez, Carolina</b> <span class="muted">· Hab. 214</span></span><span style="margin-left:auto"><span class="ev">Evento</span> <span class="etq hu mini" style="margin-left:4px">Huésped</span></span>
+  </div>
+</div>
+</body>
+</html>

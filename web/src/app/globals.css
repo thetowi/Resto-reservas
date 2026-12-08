@@ -86,6 +86,9 @@
   --color-evento: #9c7a3c;
   --color-evento-suave: #f6efdc;
   --color-evento-tinta: #6e531f;
+  /* Huésped del hotel en una venta de evento (factura y tarjeta al ingresar). */
+  --color-huesped: #2f5f7f;
+  --color-huesped-suave: #e5eef5;
   --color-asistio-oscuro: #1e7a52;
   /* Comensales de un evento: menú infantil y menores sin cargo. */
   --color-infantil: #2f5f8f;
@@ -125,6 +128,8 @@
   --color-evento: var(--color-evento);
   --color-evento-suave: var(--color-evento-suave);
   --color-evento-tinta: var(--color-evento-tinta);
+  --color-huesped: var(--color-huesped);
+  --color-huesped-suave: var(--color-huesped-suave);
   --color-asistio-oscuro: var(--color-asistio-oscuro);
   --color-infantil: var(--color-infantil);
   --color-infantil-suave: var(--color-infantil-suave);
@@ -573,6 +578,8 @@ select option {
   --color-evento: #b08d4a;
   --color-evento-suave: #241d10;
   --color-evento-tinta: #e2c48a;
+  --color-huesped: #8dbbd9;
+  --color-huesped-suave: #14232e;
   --color-walkin-suave: #221a33;
   --color-aviso: #e0a942;
   --color-aviso-suave: #2a2210;
@@ -1693,6 +1700,7 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 
 /* Eventos con menú especial en el panel del celular. */
 .pc-tag.pc-tag-evento { background: var(--color-evento-suave); color: var(--color-evento-tinta); }
+.pc-tag.pc-tag-huesped { background: var(--color-huesped-suave); color: var(--color-huesped); }
 .pc-aviso.pc-evento { background: var(--color-evento-suave); color: var(--color-evento-tinta); }
 .pc-nota-evento { font-size: 12px; color: var(--color-evento-tinta); background: var(--color-evento-suave); border-radius: 10px; padding: 8px 10px; }
 
@@ -2008,7 +2016,7 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .rve { display: none; }
 @media print {
   html.imprimiendo-ventas body > *:not(#reporte-ventas) { display: none !important; }
-  html.imprimiendo-ventas, html.imprimiendo-ventas body { padding-left: 0 !important; background: #fff !important; }
+  html.imprimiendo-ventas, html.imprimiendo-ventas body { padding-left: 0 !important; background: #fff !important; color-scheme: light !important; }
   html.imprimiendo-ventas #reporte-ventas { display: block; }
 }
 .rve { --rve-t: #111; --rve-s: #6b6a66; --rve-b: #dcdbd6; --rve-f: #efeeeb; --rve-av: #8a5a00; --rve-avs: #fbf0d9;
@@ -2033,6 +2041,9 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .rve h2.rve-g.sin::before { background: var(--rve-rj); }
 .rve h2.rve-g.sena::before { background: #c48a2c; }
 .rve h2.rve-g.ok::before { background: var(--rve-ok); }
+.rve h2.rve-g.hu::before { background: #2f5f7f; }
+.rve .rve-ingr { color: #2f5f7f; font-weight: 700; font-size: 8.5px; white-space: nowrap; }
+.rve-hu { display: inline-block; margin-left: 5px; padding: 0 4px; border-radius: 3px; background: #e5eef5; color: #2f5f7f; font-size: 7px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px; }
 .rve-medios { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
 .rve-medio { border: 1px solid var(--rve-b); border-radius: 8px; padding: 7px 9px; display: grid; gap: 3px; margin: 0; break-inside: avoid; }
 .rve-medio dt { font-size: 9px; font-weight: 700; color: #333; }

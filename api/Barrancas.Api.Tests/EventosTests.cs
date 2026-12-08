@@ -284,4 +284,29 @@ public class EventosTests : IClassFixture<BarrancasWebApplicationFactory>
         res.EnsureSuccessStatusCode();
         Assert.Equal(Vendedor.GrupoRecepcion, (await res.Content.ReadFromJsonAsync<List<VendedorDto>>(Json))!.Single(v => v.Id == diego.Id).Grupo);
     }
+
+    [Fact]
+    public async Task Un_huesped_recibe_factura_y_tarjeta_al_ingresar()
+    {
+        var admin = await ClienteAsync();
+        var salonId = await RestaurantAsync(admin);
+        var fecha = EnDias(28);
+        var ev = await CrearEventoAsync(admin, Evento(fecha, salonId));
+
+        var venta = Assert.Single((await VenderAsync(admin, ev.Id, Venta("Benítez, Carolina", 2, pagado: 170000, metodo: "Efectivo") with { Huesped = true })).Ventas);
+        Assert.True(venta.Huesped);
+        Assert.Null(venta.Habitacion);
+        var fila = Assert.Single((await CenaAsync(admin, fecha, salonId)).Reservas);
+        Assert.True(fila.Venta!.Huesped);
+        Assert.Equal("11 5555-1234", fila.HabTel);
+
+        // La habitación se sabe al ingresar: se carga desde la planilla y
+        // queda en la venta (el teléfono no se pierde).
+        var res = await admin.PatchAsJsonAsync($"/api/reservas/{fila.Id}", new { habTel = "hab 214" }, Json);
+        res.EnsureSuccessStatusCode();
+        Assert.Equal("Hab. 214", Assert.Single((await CenaAsync(admin, fecha, salonId)).Reservas).HabTel);
+        var ventas = await admin.GetFromJsonAsync<VentasEventoDto>($"/api/eventos/{ev.Id}/ventas", Json);
+        Assert.Equal("214", ventas!.Ventas.Single().Habitacion);
+        Assert.Equal("11 5555-1234", ventas.Ventas.Single().Telefono);
+    }
 }

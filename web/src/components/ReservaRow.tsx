@@ -362,12 +362,14 @@ export default function ReservaRow({
         <input
           className="celda"
           value={local.habTel ?? ""}
-          {...soloLectura}
+          // En la fila de una venta sí se edita: a un huésped se le carga la
+          // habitación cuando ingresa (va a la venta).
+          title={venta ? (venta.huesped ? "Habitación del huésped" : "Teléfono de la venta") : undefined}
           onFocus={() => (focusedField.current = "habTel")}
           onChange={(e) => commit("habTel", e.target.value)}
           onBlur={() => onBlurTexto("habTel")}
           onKeyDown={alPresionarTecla}
-          placeholder="Hab / Tel"
+          placeholder={venta?.huesped ? "Hab." : "Hab / Tel"}
         />
       </td>
       <td>
@@ -701,13 +703,22 @@ function MesaSelector({
 // por el bot de WhatsApp. Las que quedaron "a confirmar" (grupos grandes,
 // otros salones, sin mesa libre) se resaltan para que el equipo las llame.
 // En la fila de una venta del evento: qué le falta (saldo, factura,
-// tarjeta) o, si está todo, «Evento ✓».
+// tarjeta) o, si está todo, «Evento ✓». A un huésped del hotel la factura y
+// la tarjeta se le entregan al ingresar: no le faltan, lleva «Huésped».
 function EtiquetaVenta({ venta }: { venta: NonNullable<Reserva["venta"]> }) {
   const falta = [
     venta.saldo > 0 ? `saldo ${plata(venta.saldo)}` : null,
-    !venta.facturaEnviada ? "factura" : null,
-    !venta.tarjetaEntregada ? "tarjeta" : null,
+    !venta.huesped && !venta.facturaEnviada ? "factura" : null,
+    !venta.huesped && !venta.tarjetaEntregada ? "tarjeta" : null,
   ].filter(Boolean) as string[];
+  const huesped = venta.huesped ? (
+    <span
+      className="shrink-0 rounded-full bg-huesped-suave px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-huesped"
+      title="Se aloja en el hotel: factura y tarjeta se entregan al ingresar"
+    >
+      Huésped
+    </span>
+  ) : null;
   const desglose = [
     `${venta.adultos} ${venta.adultos === 1 ? "adulto" : "adultos"}`,
     venta.menores ? `${venta.menores} menú infantil` : null,
@@ -718,18 +729,24 @@ function EtiquetaVenta({ venta }: { venta: NonNullable<Reserva["venta"]> }) {
   const titulo = `Venta del evento${venta.vendedor ? ` (${venta.vendedor})` : ""}: ${desglose}.`;
   if (falta.length === 0) {
     return (
-      <span className="shrink-0 rounded-full bg-evento-suave px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-evento-tinta" title={titulo}>
-        Evento ✓
-      </span>
+      <>
+        <span className="shrink-0 rounded-full bg-evento-suave px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-evento-tinta" title={titulo}>
+          Evento ✓
+        </span>
+        {huesped}
+      </>
     );
   }
   return (
-    <span
-      className="shrink-0 rounded-full bg-aviso-suave px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-aviso"
-      title={`${titulo} Falta: ${falta.join(", ")}.`}
-    >
-      {falta.length === 1 ? `Falta ${falta[0].startsWith("saldo") ? "saldo" : falta[0]}` : `Faltan ${falta.length}`}
-    </span>
+    <>
+      <span
+        className="shrink-0 rounded-full bg-aviso-suave px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-aviso"
+        title={`${titulo} Falta: ${falta.join(", ")}.`}
+      >
+        {falta.length === 1 ? `Falta ${falta[0].startsWith("saldo") ? "saldo" : falta[0]}` : `Faltan ${falta.length}`}
+      </span>
+      {huesped}
+    </>
   );
 }
 

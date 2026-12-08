@@ -38,6 +38,13 @@ public class VentaEvento
     public bool FacturaEnviada { get; set; }
     public bool TarjetaEntregada { get; set; }
 
+    // Se aloja en el hotel: la factura y la tarjeta se le entregan al hacer
+    // el ingreso, así que no quedan como pendientes.
+    public bool Huesped { get; set; }
+    // La habitación, si ya se sabe (en general recién al hacer el ingreso):
+    // se carga en la venta o desde la planilla, en la columna Hab / Tel.
+    public string? Habitacion { get; set; }
+
     public int? VendedorId { get; set; }
     public Vendedor? Vendedor { get; set; }
 

@@ -776,6 +776,8 @@ export type CambiosVenta = Partial<{
   comentarios: string;
   nuevoPago: { monto: number; metodoPago: string };
   quitarPagos: number[];
+  huesped: boolean;
+  habitacion: string;
 }>;
 
 export function crearVenta(eventoId: number, venta: CambiosVenta) {
