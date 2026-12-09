@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Croquis de mesas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#ecebe7;--sup:#fff;--t:#111;--s:#5f5e5a;--b:#d6d5d0;--ar:#a87a4c;--artx:#8a6237;--sombra:0 30px 60px -30px rgba(0,0,0,.45)}
+:root[data-theme="dark"]{--fondo:#0b0b0b;--sup:#151515;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--artx:#d2a77c;--sombra:0 30px 60px -30px rgba(0,0,0,.9)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1180px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:780px}
+.acc{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.btn[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 6px}
+.opciones button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:var(--artx);margin-right:6px}
+.opciones button[aria-pressed="true"] b{color:#d4a843}
+.desc{color:var(--s);font-size:13px;margin:0 0 16px;max-width:860px;min-height:38px}
+.desc b{color:var(--t)}
+button:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+.notas{margin-top:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:16px;padding:14px 16px;display:grid;gap:8px}
+.nota h4{margin:0;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+
+/* ---------- la hoja (papel: siempre blanco) ---------- */
+.hoja-wrap{position:relative;width:100%;margin:0 auto}
+.hoja{--tinta:#111;--suave:#5c5b57;--linea:#cfcdc7;--gris:#f1f0ec;
+--dt-celiaco:#a86a12;--dt-diabetico:#c0392b;--dt-lactosa:#2f6f9f;--dt-vegano:#2c8a4f;--dt-vegetariano:#5f7f1f;--dt-frutos_secos:#8a5a2b;--dt-sin_sal:#5b6470;--dt-otra:#7a4fb3;
+position:absolute;top:0;left:0;transform-origin:0 0;background:#fff;color:var(--tinta);box-shadow:var(--sombra);
+font-family:Inter,system-ui,sans-serif;padding:26px 28px;display:flex;flex-direction:column;gap:12px;color-scheme:light}
+.hoja.h{width:1123px;height:794px}
+.hoja.v{width:794px;height:1123px}
+.bn .hoja{filter:grayscale(1)}
+.dt-celiaco{--dt:var(--dt-celiaco)}.dt-diabetico{--dt:var(--dt-diabetico)}.dt-lactosa{--dt:var(--dt-lactosa)}.dt-vegano{--dt:var(--dt-vegano)}
+.dt-vegetariano{--dt:var(--dt-vegetariano)}.dt-frutos_secos{--dt:var(--dt-frutos_secos)}.dt-sin_sal{--dt:var(--dt-sin_sal)}.dt-otra{--dt:var(--dt-otra)}
+
+.cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding-bottom:10px;border-bottom:2px solid var(--tinta)}
+.cab h2{margin:0;font-size:22px;letter-spacing:-.01em;line-height:1.1}
+.cab h2 span{font-weight:500;color:var(--suave)}
+.cab .tot{display:flex;gap:18px;font-size:13px;color:var(--suave);white-space:nowrap}
+.cab .tot b{color:var(--tinta);font-size:20px;font-weight:800;margin-right:4px;font-variant-numeric:tabular-nums}
+
+/* íconos de dieta en papel: trazo del color, sin relleno (se leen en B/N por la forma) */
+.di{display:inline-flex;align-items:center;gap:2px;font-weight:800;font-size:12px;color:var(--tinta);white-space:nowrap}
+.di svg{color:var(--dt);flex:none}
+.dis{display:flex;flex-wrap:wrap;gap:3px 9px}
+
+/* ---- A: plano con tarjetas ---- */
+.plano{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(5,1fr);gap:8px;min-height:0}
+.m{border:2px solid var(--tinta);border-radius:10px;padding:7px 8px 6px;display:flex;flex-direction:column;gap:3px;min-width:0;min-height:0;overflow:hidden}
+.m-cab{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.num{display:inline-grid;place-items:center;min-width:34px;height:26px;padding:0 7px;border-radius:7px;background:var(--tinta);color:#fff;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.pax{font-size:20px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.pax small{font-size:11px;font-weight:600;color:var(--suave);margin-left:2px}
+.nom{font-size:14px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.hab{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.02em;padding:0 5px;border:1.5px solid var(--tinta);border-radius:5px;margin-right:4px;vertical-align:1px}
+.com{font-size:11.5px;line-height:1.25;color:var(--tinta);font-style:italic;border-top:1px dashed var(--linea);padding-top:3px;margin-top:auto}
+.m.libre{border:1.5px dashed var(--linea);color:var(--suave)}
+.m.libre .num{background:transparent;color:var(--suave);border:1.5px solid var(--linea)}
+.m.libre .rayas{flex:1;background:repeating-linear-gradient(transparent 0 21px,var(--gris) 21px 22px)}
+.m.junta{grid-row:span 2}
+.junta-tag{font-size:10.5px;font-weight:700;color:var(--suave);text-transform:uppercase;letter-spacing:.05em}
+.lado{grid-column:6 / span 2;grid-row:3 / span 3;border:1.5px solid var(--linea);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.lado h5{margin:0;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
+.ley{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px}
+.ley span{display:flex;align-items:center;gap:5px;font-weight:600}
+.ley svg{color:var(--dt);flex:none}
+.coc{display:grid;gap:3px}
+.coc div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--linea);padding-bottom:2px}
+.coc b{font-variant-numeric:tabular-nums}
+.ref{margin-top:auto;display:flex;align-items:center;gap:6px;color:var(--suave);font-size:11px}
+
+/* ---- B: plano chico + lista ---- */
+.dos{flex:1;display:grid;grid-template-columns:380px 1fr;gap:20px;min-height:0}
+.mini{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(5,52px);gap:5px;align-content:start}
+.mm{border:1.5px solid var(--tinta);border-radius:7px;display:grid;place-items:center;align-content:center;gap:0;line-height:1.05;background:var(--tinta);color:#fff;position:relative}
+.mm b{font-size:16px;font-weight:800}
+.mm small{font-size:10.5px;font-weight:600;opacity:.85}
+.mm.libre{background:#fff;color:var(--suave);border:1.5px dashed var(--linea)}
+.mm.junta{grid-row:span 2}
+.mm i{position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--tinta)}
+.mini-ley{display:flex;gap:12px;font-size:11px;color:var(--suave);margin-top:8px;flex-wrap:wrap}
+.mini-ley span{display:inline-flex;align-items:center;gap:5px}
+.mini-ley em{display:inline-block;width:14px;height:10px;border-radius:3px;background:var(--tinta)}
+.mini-ley em.l{background:#fff;border:1.5px dashed var(--linea)}
+.mini-ley em.d{width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--tinta)}
+table.lista{width:100%;border-collapse:collapse;font-size:13px}
+.lista th{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);text-align:left;padding:4px 6px;border-bottom:2px solid var(--tinta)}
+.lista td{padding:6px 6px;border-bottom:1px solid var(--linea);vertical-align:top}
+.lista tr:nth-child(even) td{background:#fafaf8}
+.lista .c-m{width:76px}.lista .num{white-space:nowrap}.lista .c-p{width:40px;text-align:center;font-weight:800;font-size:16px}
+.lista .num{font-size:14px;height:22px;min-width:30px}
+.lista .nom{font-size:13.5px}
+.lista .c-d{width:150px}
+.lista .di{font-size:11.5px;font-weight:700}
+.lista .com{border:0;padding:0;font-size:12px;margin:0}
+.libres-l{font-size:12px;color:var(--suave);margin-top:8px}
+.libres-l b{color:var(--tinta)}
+
+/* ---- C: tarjetas por mesa (vertical) ---- */
+.hoja.v .cab h2{font-size:19px}
+.tarjs{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(112px,auto);gap:8px;align-content:start}
+.tarjs .m{min-height:112px}
+.tarjs .nom{font-size:15px}
+.pie{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--suave);border-top:1px solid var(--linea);padding-top:8px}
+.pie .ley{display:flex;flex-wrap:wrap;gap:4px 12px;grid-template-columns:none}
+
+@media print{
+  @page{size:A4 landscape;margin:0}
+  body{background:#fff;padding:0}
+  .wrap > *:not(.hoja-wrap){display:none!important}
+  .hoja-wrap{height:auto!important}
+  .hoja{position:static;transform:none!important;box-shadow:none}
+}
+@media (prefers-reduced-motion:no-preference){.opciones button,.btn{transition:background .15s,color .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Croquis de mesas para imprimir</h1>
+      <p class="bajada">Una hoja por salón y por turno para tener en la carpeta durante el servicio. Muestra solo la mesa, cuántos son, a nombre de quién (o la habitación), la dieta y los comentarios. Los datos son de ejemplo.</p>
+    </div>
+    <div class="acc">
+      <button class="btn" id="bn" type="button" aria-pressed="false">Ver en blanco y negro</button>
+      <button class="btn" id="tema" type="button">Modo oscuro</button>
+    </div>
+  </div>
+
+  <div class="opciones" role="group" aria-label="Opción">
+    <button type="button" data-op="A" aria-pressed="true"><b>A</b>Plano con tarjetas</button>
+    <button type="button" data-op="B" aria-pressed="false"><b>B</b>Plano chico + lista</button>
+    <button type="button" data-op="C" aria-pressed="false"><b>C</b>Tarjetas por mesa</button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <div class="hoja-wrap" id="hw"><div class="hoja h" id="hoja"></div></div>
+
+  <div class="notas">
+    <div class="nota">
+      <h4>Dónde se imprime</h4>
+      <ul>
+        <li>En la barra lateral, debajo de «Imprimir el día», aparece <b>«Imprimir croquis»</b>.</li>
+        <li>Imprime el salón y el turno que estás viendo, en una sola hoja A4.</li>
+        <li>Si el turno tiene más mesas de las que entran, la letra se achica antes de pasar a una segunda hoja.</li>
+      </ul>
+    </div>
+    <div class="nota">
+      <h4>Pensado para el papel</h4>
+      <ul>
+        <li>Casi todo en negro: se lee igual en una impresora <b>blanco y negro</b> (probá el botón de arriba). Los íconos de dieta se distinguen por la forma.</li>
+        <li>Las mesas libres quedan en blanco, con renglones, para anotar a mano a los que llegan sin reserva.</li>
+        <li>Las mesas juntas se ven como una sola tarjeta («12 + 13»).</li>
+      </ul>
+    </div>
+    <div class="nota">
+      <h4>De dónde salen los datos</h4>
+      <ul>
+        <li>La ubicación de cada mesa sale del <b>Mapa del salón</b>; el croquis la ordena en una grilla para que todo entre.</li>
+        <li>Nombre, habitación, pax, dieta y comentarios: los de la planilla. Las ventas de eventos salen con su nombre igual que una reserva.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const TRAZOS = {
+  celiaco:'<path d="M12 21V9"/><path d="M12 9c-2.2-.4-3.3-2-3.3-4 2.2.4 3.3 2 3.3 4Zm0 0c2.2-.4 3.3-2 3.3-4-2.2.4-3.3 2-3.3 4Z"/><path d="M12 13.5c-2.2-.4-3.3-2-3.3-4 2.2.4 3.3 2 3.3 4Zm0 0c2.2-.4 3.3-2 3.3-4-2.2.4-3.3 2-3.3 4Z"/><path d="M12 18c-2.2-.4-3.3-2-3.3-4 2.2.4 3.3 2 3.3 4Zm0 0c2.2-.4 3.3-2 3.3-4-2.2.4-3.3 2-3.3 4Z"/><path d="M4 4l16 16"/>',
+  diabetico:'<path d="M12 3.5s-6 6.6-6 10.7a6 6 0 0 0 12 0C18 10.1 12 3.5 12 3.5Z"/><path d="M9.6 15.2h4.8M12 12.8v4.8"/>',
+  lactosa:'<path d="M9 3h6v2.5l2 3V20a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8.5l2-3Z"/><path d="M7 12h10"/><path d="M4 4l16 16"/>',
+  vegano:'<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14Z"/><path d="M5 19 13 11"/>',
+  vegetariano:'<path d="M14.5 9.5 5 19.5c-.6.6-1.5-.3-.9-.9L14 9"/><path d="M14 9c1.5-1.5 4-1.5 5 0s-.5 3.5-2 5l-2.5 2.5"/><path d="M16 8l2.5-4.5M17.5 9.5 21 8"/>',
+  frutos_secos:'<path d="M12 4c3.5 0 6 2.6 6 7 0 5-3 9-6 9s-6-4-6-9c0-4.4 2.5-7 6-7Z"/><path d="M12 4v16M9 9.5c1 .6 2 .8 3 .8M15 13.5c-1-.6-2-.8-3-.8"/>',
+  sin_sal:'<path d="M8 9h8l1 11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1Z"/><path d="M8.5 9 9.5 4h5l1 5"/><path d="M11 6.5h.01M13 6.5h.01"/><path d="M4 4l16 16"/>',
+  otra:'<path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M6 18l2.1-2.1M15.9 8.1 18 6"/><circle cx="12" cy="12" r="2.2"/>'
+};
+const NOMBRE = {celiaco:"Celíaco",diabetico:"Diabético",lactosa:"Sin lactosa",vegano:"Vegano",vegetariano:"Vegetariano",frutos_secos:"Frutos secos",sin_sal:"Sin sal",otra:"Otra"};
+const ic = (t,s=15)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRAZOS[t]}</svg>`;
+
+// Grilla del croquis (columna, fila) — sale del Mapa del salón.
+const GRILLA = {14:[0,0],24:[1,0],44:[2,0],45:[3,0],46:[4,0],47:[5,0],60:[6,0],
+  13:[0,1],23:[1,1],33:[2,1],43:[3,1],53:[4,1],54:[5,1],55:[6,1],
+  12:[0,2],22:[1,2],32:[2,2],42:[3,2],52:[4,2],
+  11:[0,3],21:[1,3],31:[2,3],41:[3,3],51:[4,3],
+  40:[3,4],50:[4,4]};
+// Reservas del turno (ejemplo). mesas: las que ocupa; hab: habitación.
+const RES = [
+  {mesas:["14"],pax:6,nom:"Ruiz, Familia",dieta:[["celiaco",2]],com:"Cumpleaños: traen torta"},
+  {mesas:["12","13"],pax:8,nom:"Sosa, Martina",dieta:[["vegano",0]],com:"Grupo: mesas juntas"},
+  {mesas:["11"],pax:4,nom:"Méndez",hab:"214"},
+  {mesas:["23"],pax:2,nom:"Pérez, Laura",com:"Aniversario"},
+  {mesas:["22"],pax:2,nom:"Gómez",hab:"108",dieta:[["lactosa",1]]},
+  {mesas:["33"],pax:4,nom:"Fernández, Pablo",dieta:[["diabetico",1],["sin_sal",1]]},
+  {mesas:["32"],pax:3,nom:"Ibarra, Sofía",com:"Silla para bebé"},
+  {mesas:["45"],pax:6,nom:"López, Andrés",dieta:[["vegetariano",2],["otra",1]],otra:"sin cebolla"},
+  {mesas:["46"],pax:2,nom:"Torres",hab:"305"},
+  {mesas:["60"],pax:4,nom:"Rodríguez, Ana",com:"Cerca de la ventana si se puede"},
+  {mesas:["43"],pax:2,nom:"Díaz, Julián",dieta:[["frutos_secos",1]]},
+  {mesas:["42"],pax:4,nom:"Castro",hab:"221",dieta:[["celiaco",0]]},
+  {mesas:["41"],pax:3,nom:"Romero, Lucía"},
+  {mesas:["51"],pax:4,nom:"Benítez, Carla",com:"Llegan 21:30"},
+  {mesas:["50"],pax:2,nom:"Morales, Iván",dieta:[["vegano",2]]},
+];
+const ocupada = {}; RES.forEach(r=>r.mesas.forEach(m=>ocupada[m]=r));
+const totPax = RES.reduce((a,r)=>a+r.pax,0);
+const libres = Object.keys(GRILLA).filter(m=>!ocupada[m]).sort((a,b)=>a-b);
+
+const cant = n => n===0 ? "?" : n;
+const dis = (r,conNombre=false) => (r.dieta||[]).length ? `<div class="dis">${r.dieta.map(([t,n])=>`<span class="di dt-${t}" title="${NOMBRE[t]}">${ic(t)}${conNombre?`<span style="font-weight:600">${t==="otra"&&r.otra?r.otra:NOMBRE[t]}</span>`:t==="otra"&&r.otra?`<span style="font-weight:600;font-style:italic">${r.otra}</span>`:""}${n===1&&!conNombre?"":` ${cant(n)}`}</span>`).join("")}</div>` : "";
+const nomHtml = r => `<div class="nom">${r.hab?`<span class="hab">HAB ${r.hab}</span>`:""}${r.nom}</div>`;
+const numTxt = r => r.mesas.join(" + ");
+const cab = (extra="") => `<div class="cab"><h2>Croquis de mesas · Restaurant <span>· Sábado 12/12 · Cena</span></h2><div class="tot"><span><b>${RES.length}</b>mesas</span><span><b>${totPax}</b>pax</span><span><b>${libres.length}</b>libres</span>${extra}</div></div>`;
+
+function totalesCocina(){
+  const m = {};
+  RES.forEach(r=>(r.dieta||[]).forEach(([t,n])=>{const v=m[t]||(m[t]={p:0,q:false}); v.p+=n; if(n===0) v.q=true;}));
+  return Object.keys(NOMBRE).filter(t=>m[t]).map(t=>{const v=m[t];return [t, v.q ? (v.p? v.p+"+?" : "?") : v.p];});
+}
+const leyenda = () => Object.keys(NOMBRE).map(t=>`<span class="dt-${t}">${ic(t,14)}${NOMBRE[t]}</span>`).join("");
+
+function tarjeta(r){
+  return `<div class="m${r.mesas.length>1?" junta":""}">
+    <div class="m-cab"><span class="num">${numTxt(r)}</span><span class="pax">${r.pax}<small>pax</small></span></div>
+    ${nomHtml(r)}${dis(r)}${r.com?`<div class="com">${r.com}</div>`:""}
+  </div>`;
+}
+
+function hojaA(){
+  let celdas = "";
+  const hecho = new Set();
+  for (const [m,[c,f]] of Object.entries(GRILLA)) {
+    if (hecho.has(m)) continue;
+    const r = ocupada[m];
+    if (r && r.mesas.length>1){ r.mesas.forEach(x=>hecho.add(x)); }
+    const pos = r && r.mesas.length>1 ? `grid-column:1;grid-row:2 / span 2` : `grid-column:${c+1};grid-row:${f+1}`;
+    celdas += r ? tarjeta(r).replace('<div class="m','<div style="'+pos+'" class="m')
+      : `<div class="m libre" style="${pos}"><div class="m-cab"><span class="num">${m}</span><span class="pax" style="color:#c9c7c1">__<small>pax</small></span></div><div class="rayas"></div></div>`;
+  }
+  celdas += `<div class="lado"><h5>Para cocina</h5><div class="coc">${totalesCocina().map(([t,v])=>`<div class="dt-${t}"><span class="di">${ic(t,14)}${NOMBRE[t]}</span><b>${v}</b></div>`).join("")}</div>
+    <h5>Íconos</h5><div class="ley">${leyenda()}</div>
+    <div class="ref"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7 7 7-7"/></svg>Entrada · «?» = no saben cuántos</div></div>`;
+  return cab() + `<div class="plano">${celdas}</div>`;
+}
+
+function hojaB(){
+  let mini = ""; const hecho = new Set();
+  for (const [m,[c,f]] of Object.entries(GRILLA)) {
+    if (hecho.has(m)) continue;
+    const r = ocupada[m];
+    if (r && r.mesas.length>1) r.mesas.forEach(x=>hecho.add(x));
+    const pos = r && r.mesas.length>1 ? `grid-column:1;grid-row:2 / span 2` : `grid-column:${c+1};grid-row:${f+1}`;
+    mini += r ? `<div class="mm${r.mesas.length>1?" junta":""}" style="${pos}"><b>${r.mesas.length>1?"12+13":m}</b><small>${r.pax} pax</small>${(r.dieta||[]).length?"<i></i>":""}</div>`
+      : `<div class="mm libre" style="${pos}"><b>${m}</b></div>`;
+  }
+  const orden = [...RES].sort((a,b)=>Math.min(...a.mesas)-Math.min(...b.mesas));
+  const filas = orden.map(r=>`<tr><td class="c-m"><span class="num">${numTxt(r)}</span></td><td class="c-p">${r.pax}</td><td>${nomHtml(r)}</td><td class="c-d">${dis(r,true)}</td><td>${r.com?`<div class="com">${r.com}</div>`:""}</td></tr>`).join("");
+  return cab() + `<div class="dos">
+    <div><div class="mini">${mini}</div>
+      <div class="mini-ley"><span><em></em>Con reserva</span><span><em class="l"></em>Libre</span><span><em class="d"></em>Tiene dieta</span></div>
+      <div class="lado" style="margin-top:14px;border-style:solid"><h5>Para cocina</h5><div class="coc">${totalesCocina().map(([t,v])=>`<div class="dt-${t}"><span class="di">${ic(t,14)}${NOMBRE[t]}</span><b>${v}</b></div>`).join("")}</div></div>
+    </div>
+    <div><table class="lista"><thead><tr><th>Mesa</th><th style="text-align:center">Pax</th><th>Nombre / Hab</th><th>Dieta</th><th>Comentarios</th></tr></thead><tbody>${filas}</tbody></table>
+      <p class="libres-l">Libres: <b>${libres.join(" · ")}</b></p></div>
+  </div>`;
+}
+
+function hojaC(){
+  const orden = [...RES].sort((a,b)=>Math.min(...a.mesas)-Math.min(...b.mesas));
+  return cab() + `<div class="tarjs">${orden.map(r=>tarjeta(r).replace(' junta','')).join("")}</div>
+   <div class="pie"><span>Libres: <b style="color:#111">${libres.join(" · ")}</b></span><div class="ley">${leyenda()}</div></div>`;
+}
+
+const DESC = {
+  A:'<b>A · Plano con tarjetas.</b> El croquis del salón en una hoja apaisada: cada mesa ocupada es una tarjeta con número, pax, nombre o habitación, íconos de dieta y comentario. Las libres quedan con renglones para anotar. Se encuentra la mesa de un vistazo.',
+  B:'<b>B · Plano chico + lista.</b> A la izquierda, el plano solo con número y pax (las ocupadas en negro). A la derecha, la lista ordenada por mesa, con más lugar para el nombre, la dieta escrita y los comentarios largos.',
+  C:'<b>C · Tarjetas por mesa.</b> Sin plano: tarjetas grandes ordenadas por número de mesa, en una hoja vertical. Es la más fácil de leer, pero no muestra dónde está cada mesa.'
+};
+
+let op = "A";
+function pintar(){
+  document.querySelectorAll(".opciones button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.op===op));
+  document.getElementById("desc").innerHTML = DESC[op];
+  const h = document.getElementById("hoja");
+  h.className = "hoja " + (op==="C" ? "v" : "h");
+  h.innerHTML = op==="A" ? hojaA() : op==="B" ? hojaB() : hojaC();
+  escalar();
+}
+function escalar(){
+  const w = document.getElementById("hw"), h = document.getElementById("hoja");
+  const ancho = op==="C" ? 794 : 1123, alto = op==="C" ? 1123 : 794;
+  const max = op==="C" ? Math.min(w.parentElement.clientWidth, 640) : w.parentElement.clientWidth;
+  const k = Math.min(1, max/ancho);
+  w.style.width = ancho*k+"px"; w.style.height = alto*k+"px";
+  h.style.transform = `scale(${k})`;
+}
+document.querySelector(".opciones").addEventListener("click", e=>{const b=e.target.closest("button"); if(!b) return; op=b.dataset.op; pintar();});
+document.getElementById("bn").addEventListener("click", e=>{const on=document.body.classList.toggle("bn"); e.currentTarget.setAttribute("aria-pressed", on);});
+const tb=document.getElementById("tema");
+tb.addEventListener("click",()=>{const d=document.documentElement.dataset.theme==="dark"; document.documentElement.dataset.theme=d?"light":"dark"; tb.textContent=d?"Modo oscuro":"Modo claro";});
+addEventListener("resize", escalar);
+pintar();
+</script>
+</body>
+</html>

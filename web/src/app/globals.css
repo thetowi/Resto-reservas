@@ -2134,6 +2134,65 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .rve-firmas div { border-top: 1px solid var(--rve-t); padding-top: 4px; font-size: 9px; color: var(--rve-s); text-align: center; }
 .rve-pie { margin-top: 18px; padding-top: 8px; display: flex; justify-content: space-between; font-size: 8.5px; color: var(--rve-s); border-top: 1px solid var(--rve-b); }
 
+/* ===== Croquis de ubicación (components/ReporteCroquis.tsx) =====
+   Hoja A4 apaisada para la carpeta del servicio (opción B del mockup
+   capax-croquis-mesas): plano chico a la izquierda (float, así la lista
+   puede seguir en otra hoja) y la lista por mesa a la derecha. Colores
+   fijos: el papel es siempre blanco aunque la pantalla esté en oscuro. */
+.cq { color: #111; background: #fff; font-size: 12px; line-height: 1.35;
+  --dt-celiaco: #a86a12; --dt-diabetico: #c0392b; --dt-lactosa: #2f6f9f; --dt-vegano: #2c8a4f;
+  --dt-vegetariano: #5f7f1f; --dt-frutos_secos: #8a5a2b; --dt-sin_sal: #5b6470; --dt-otra: #7a4fb3; }
+.cq-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 2px solid #111; }
+.cq-cab h1 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
+.cq-cab h1 span { font-weight: 500; color: #5c5b57; }
+.cq-tot { display: flex; gap: 16px; font-size: 12px; color: #5c5b57; white-space: nowrap; }
+.cq-tot b { margin-right: 3px; color: #111; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cq-izq { float: left; margin-right: 18px; }
+.cq-der { display: flow-root; }
+.cq-plano { display: grid; gap: 4px; }
+.cq-m { position: relative; min-width: 0; display: grid; place-items: center; align-content: center; border-radius: 6px; line-height: 1.05; text-align: center;
+  background: #111; color: #fff; border: 1.5px solid #111; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cq-m b { font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
+.cq-m small { font-size: 9.5px; font-weight: 600; opacity: 0.85; white-space: nowrap; }
+.cq-m.libre { background: #fff; color: #6b6a66; border: 1.5px dashed #bdbbb5; }
+.cq-m.walkin { background: #e4e3df; color: #111; border-color: #8f8d88; }
+.cq-m i { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px #111; }
+.cq-ley { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 7px; font-size: 10.5px; color: #5c5b57; }
+.cq-ley span { display: inline-flex; align-items: center; gap: 5px; }
+.cq-ley em { display: inline-block; width: 13px; height: 9px; border-radius: 3px; background: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cq-ley em.l { background: #fff; border: 1.5px dashed #bdbbb5; }
+.cq-ley em.d { width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px #111; }
+.cq-cocina { margin-top: 12px; padding: 8px 10px; border: 1.5px solid #cfcdc7; border-radius: 8px; display: grid; gap: 3px; break-inside: avoid; }
+.cq-cocina h2 { margin: 0 0 3px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #5c5b57; }
+.cq-cocina div { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 2px; border-bottom: 1px dotted #cfcdc7; }
+.cq-cocina b { font-variant-numeric: tabular-nums; }
+.cq-di { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; white-space: nowrap; }
+.cq-di svg { flex: none; color: var(--dt); }
+.cq-dietas { display: grid; gap: 2px; font-size: 11px; }
+.cq-lista { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cq-lista thead { display: table-header-group; }
+.cq-lista th { padding: 3px 6px; border-bottom: 2px solid #111; text-align: left; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #5c5b57; }
+.cq-lista td { padding: 5px 6px; border-bottom: 1px solid #d6d4ce; vertical-align: top; }
+.cq-lista tr { break-inside: avoid; }
+.cq-lista .cq-c { text-align: center; }
+.cq-cm { width: 1%; white-space: nowrap; }
+.cq-num { display: inline-grid; place-items: center; min-width: 28px; height: 20px; padding: 0 6px; border-radius: 5px; background: #111; color: #fff; font-size: 12.5px;
+  font-weight: 800; font-variant-numeric: tabular-nums; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cq-num.sin { background: #fff; color: #5c5b57; border: 1.5px dashed #bdbbb5; font-size: 10.5px; font-weight: 600; }
+.cq-pax { width: 1%; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cq-nom { min-width: 140px; font-size: 12.5px; font-weight: 700; }
+.cq-hab { display: inline-block; margin-right: 5px; padding: 0 4px; border: 1.5px solid #111; border-radius: 4px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.02em; vertical-align: 1px; }
+.cq-cd { width: 22%; }
+.cq-com { font-style: italic; }
+.cq-vacio { padding: 12px 6px; text-align: center; color: #5c5b57; }
+.cq-libres { margin: 6px 0 0; font-size: 11px; color: #5c5b57; }
+.cq-libres b { color: #111; }
+/* El papel siempre blanco, aunque la pantalla esté en modo oscuro (si no,
+   los márgenes de la hoja salen negros). */
+@media print {
+  html, body { background: #fff !important; color-scheme: light !important; }
+}
+
 /* ===== Restricciones dietarias (components/Dieta.tsx) =====
    Columna «Dieta» de la planilla, la tarjeta «ver» y la ventana para
    cargarlas (mockup capax-restricciones-dietarias-v2). Un color por

@@ -14,6 +14,8 @@ import { LOGOS_CLIENTE, NOMBRE_PUBLICO } from "@/lib/marca";
 import type { Dia, Espera, FechaCerradaWeb, Mesa, Meta, Reserva, Salon, Turno, TurnoData } from "@/lib/types";
 import DateNav from "@/components/DateNav";
 import ReporteImpresion from "@/components/ReporteImpresion";
+import ReporteCroquis from "@/components/ReporteCroquis";
+import DialogoImprimir, { type TipoImpresion } from "@/components/DialogoImprimir";
 import SalonSelector from "@/components/SalonSelector";
 import ShiftSection from "@/components/ShiftSection";
 import SolicitudesTurno from "@/components/SolicitudesTurno";
@@ -84,6 +86,10 @@ export default function HomePage() {
     merienda: Espera[];
   } | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
+  // «Imprimir el día» pregunta qué imprimir (ver DialogoImprimir.tsx); con
+  // el croquis, croquisTurno es el turno que se está imprimiendo.
+  const [eligiendoImpresion, setEligiendoImpresion] = useState(false);
+  const [croquisTurno, setCroquisTurno] = useState<Turno | null>(null);
 
   const fechaRef = useRef(fecha);
   const turnoRef = useRef(turno);
@@ -453,9 +459,37 @@ export default function HomePage() {
     guardarContextoPlano(`/plano?fecha=${fecha}&turno=${turno}${salonId !== null ? `&salonId=${salonId}` : ""}`);
   }, [fecha, turno, salonId]);
 
-  // "Imprimir el día" de la barra lateral: imprime lo que se esta viendo.
+  // Croquis de ubicación (ver ReporteCroquis.tsx): hoja A4 apaisada solo
+  // mientras se imprime; al terminar se desmonta y la impresión vuelve a ser
+  // la del día.
+  function imprimirCroquis(t: Turno) {
+    setCroquisTurno(t);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const hoja = document.createElement("style");
+        hoja.textContent = "@page { size: A4 landscape; margin: 9mm; }";
+        document.head.appendChild(hoja);
+        const fin = () => {
+          hoja.remove();
+          setCroquisTurno(null);
+          window.removeEventListener("afterprint", fin);
+        };
+        window.addEventListener("afterprint", fin);
+        window.print();
+      }),
+    );
+  }
+
+  function elegirImpresion(tipo: TipoImpresion, t: Turno) {
+    setEligiendoImpresion(false);
+    if (tipo === "croquis") imprimirCroquis(t);
+    else void imprimir();
+  }
+
+  // "Imprimir el día" de la barra lateral: pregunta si el resumen del día o
+  // el croquis de ubicación, de lo que se esta viendo.
   useEffect(() => {
-    const alImprimir = () => void imprimir();
+    const alImprimir = () => setEligiendoImpresion(true);
     window.addEventListener(EVENTO_IMPRIMIR, alImprimir);
     return () => window.removeEventListener(EVENTO_IMPRIMIR, alImprimir);
   });
@@ -725,7 +759,25 @@ export default function HomePage() {
       )}
       </div>
 
-      {dia && meta && esperaImpresion && (
+      {eligiendoImpresion && (
+        <DialogoImprimir
+          turnoActual={turno}
+          conMerienda={!!dia?.merienda}
+          onImprimir={elegirImpresion}
+          onCerrar={() => setEligiendoImpresion(false)}
+        />
+      )}
+
+      {dia && croquisTurno && (croquisTurno !== "merienda" || dia.merienda) && (
+        <ReporteCroquis
+          fecha={fecha}
+          salonNombre={salonActual?.nombre ?? null}
+          turno={croquisTurno}
+          data={croquisTurno === "almuerzo" ? dia.almuerzo : croquisTurno === "cena" ? dia.cena : dia.merienda!}
+        />
+      )}
+
+      {dia && meta && esperaImpresion && !croquisTurno && (
         <ReporteImpresion
           fecha={fecha}
           salonNombre={salonActual?.nombre ?? null}
