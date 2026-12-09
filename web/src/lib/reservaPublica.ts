@@ -3,6 +3,8 @@
 // esos pedidos mandan el token del staff y ante un 401 redirigen a /login,
 // cosas que no tienen sentido para un cliente final.
 
+import type { Dieta } from "./dieta";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5238";
 
 export type TurnoPublico = "almuerzo" | "merienda" | "cena";
@@ -104,6 +106,10 @@ export interface PedidoReserva {
   habitacion: string | null;
   ocasion: string | null;
   comentarios: string | null;
+  // Restricciones alimentarias (opcional; cantidad 0 = «no sé cuántos»).
+  // Mismo formato que la planilla, ver lib/dieta.ts.
+  dieta: Dieta[] | null;
+  dietaOtra: string | null;
   aceptaPrivacidad: boolean;
   // Campo trampa (honeypot): siempre vacio en el formulario real.
   sitio: string;

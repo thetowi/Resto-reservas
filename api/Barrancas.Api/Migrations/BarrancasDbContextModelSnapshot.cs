@@ -639,6 +639,14 @@ namespace Barrancas.Api.Migrations
                     b.Property<string>("Comentarios")
                         .HasColumnType("text");
 
+                    b.Property<string>("Dieta")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("DietaOtra")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<int>("Estado")
                         .HasColumnType("integer");
 
@@ -736,6 +744,14 @@ namespace Barrancas.Api.Migrations
 
                     b.Property<DateTime>("CreadaEn")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Dieta")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("DietaOtra")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<int>("Estado")
                         .HasColumnType("integer");

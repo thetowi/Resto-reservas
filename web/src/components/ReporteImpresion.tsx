@@ -1,6 +1,7 @@
 import type { Espera, Mesa, TurnoData } from "@/lib/types";
 import { formatFechaLarga } from "@/lib/date";
 import { NOMBRE_CLIENTE } from "@/lib/marca";
+import { cantidadTotal, nombreDieta, textoDieta, totalesDieta } from "@/lib/dieta";
 import { SimboloCapax, WordmarkCapax } from "./MarcaCapax";
 
 interface Props {
@@ -98,6 +99,7 @@ function BloqueTurnoImpresion({
             <th className="py-1 pr-2">Pax</th>
             <th className="py-1 pr-2">Apellido / Nombre</th>
             <th className="py-1 pr-2">Hab / Tel</th>
+            <th className="py-1 pr-2">Dieta</th>
             <th className="py-1 pr-2">Comentarios</th>
             <th className="py-1 pr-2">Asistió</th>
             <th className="py-1 pr-2">Se fue</th>
@@ -106,7 +108,7 @@ function BloqueTurnoImpresion({
         <tbody>
           {reservas.length === 0 ? (
             <tr>
-              <td colSpan={9} className="py-2 text-center text-tinta-suave">
+              <td colSpan={10} className="py-2 text-center text-tinta-suave">
                 Sin reservas cargadas.
               </td>
             </tr>
@@ -119,6 +121,7 @@ function BloqueTurnoImpresion({
                 <td className="py-1 pr-2">{r.pax ?? "—"}</td>
                 <td className="py-1 pr-2">{r.nombre ?? "—"}</td>
                 <td className="py-1 pr-2">{r.habTel ?? "—"}</td>
+                <td className="py-1 pr-2">{textoDieta(r.dieta, r.dietaOtra)}</td>
                 <td className="py-1 pr-2">{r.comentarios ?? ""}</td>
                 <td className="py-1 pr-2">{r.asistio ? "Sí" : "No"}</td>
                 <td className="py-1 pr-2">{r.retirada ? "Sí" : ""}</td>
@@ -133,6 +136,15 @@ function BloqueTurnoImpresion({
         <span>Asistió: {data.totalAsistio}</span>
         <span>Mesas ocupadas: {data.mesasOcupadas.length}</span>
       </div>
+
+      {totalesDieta(reservas).length > 0 && (
+        <div className="mt-2.5 text-xs">
+          <strong>Para cocina (dieta): </strong>
+          {totalesDieta(reservas)
+            .map((t) => `${t.tipo === "otra" ? "Otras" : nombreDieta(t.tipo)} ${cantidadTotal(t)} (${t.mesas.join(", ")})`)
+            .join(" · ")}
+        </div>
+      )}
 
       <div className="mt-2.5 text-xs">
         <strong>Walk-ins: </strong>

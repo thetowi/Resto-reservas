@@ -8,6 +8,8 @@ import IntroLogoCliente from "@/components/IntroLogoCliente";
 import { linkGoogleCalendar, linkIcs, usaCalendarioApple } from "@/lib/calendario";
 import { LOGOS_CLIENTE, NOMBRE_PUBLICO, PRIVACIDAD_CLIENTE, WHATSAPP_CLIENTE } from "@/lib/marca";
 import { direccionMapa, opcionesMapa, type AppMapa } from "@/lib/mapas";
+import type { Dieta } from "@/lib/dieta";
+import { PildorasDieta, PreguntaDieta, dietaParaEnviar } from "./DietaCliente";
 import {
   ErrorReserva,
   confirmaAlInstante,
@@ -100,6 +102,10 @@ export default function ReservarPage() {
   const [habitacion, setHabitacion] = useState("");
   const [ocasion, setOcasion] = useState<string | null>(null);
   const [comentarios, setComentarios] = useState("");
+  // Restricciones alimentarias: null = no contestó (cuenta como «No»).
+  const [hayDieta, setHayDieta] = useState<boolean | null>(null);
+  const [dieta, setDieta] = useState<Dieta[]>([]);
+  const [dietaOtra, setDietaOtra] = useState("");
   const [acepta, setAcepta] = useState(false);
   const [sitio, setSitio] = useState("");
 
@@ -266,6 +272,7 @@ export default function ReservarPage() {
         habitacion: huesped ? habitacion.trim() || null : null,
         ocasion,
         comentarios: comentarios.trim() || null,
+        ...dietaParaEnviar(hayDieta, dieta, dietaOtra, pax),
         aceptaPrivacidad: acepta,
         sitio,
       });
@@ -289,6 +296,9 @@ export default function ReservarPage() {
 
   function reiniciar() {
     setResultado(null);
+    setHayDieta(null);
+    setDieta([]);
+    setDietaOtra("");
     setHora(null);
     setAcepta(false);
     setDir(-1);
@@ -380,7 +390,15 @@ export default function ReservarPage() {
   if (resultado) {
     return (
       <Marco ubicacion={config?.ubicacion}>
-        <Confirmacion r={resultado} nombre={nombre} comentarios={comentarios} tituloRef={tituloRef} onOtra={reiniciar} ubicacion={config?.ubicacion} />
+        <Confirmacion
+          r={resultado}
+          nombre={nombre}
+          comentarios={comentarios}
+          dieta={dietaParaEnviar(hayDieta, dieta, dietaOtra, resultado.pax)}
+          tituloRef={tituloRef}
+          onOtra={reiniciar}
+          ubicacion={config?.ubicacion}
+        />
       </Marco>
     );
   }
@@ -803,15 +821,16 @@ export default function ReservarPage() {
                 </button>
               ))}
             </div>
+            <PreguntaDieta hay={hayDieta} onHay={setHayDieta} dieta={dieta} onDieta={setDieta} otra={dietaOtra} onOtra={setDietaOtra} pax={pax} />
             <div className="rv-campo">
               <label htmlFor="rv-coment">
-                Alergias, preferencias o pedidos <span className="rv-opc">(opcional)</span>
+                Otros pedidos <span className="rv-opc">(opcional)</span>
               </label>
               <textarea
                 id="rv-coment"
                 value={comentarios}
                 onChange={(e) => setComentarios(e.target.value)}
-                placeholder="Ej. celíaco, mesa cerca de la ventana"
+                placeholder="Ej. mesa cerca de la ventana"
                 maxLength={500}
                 aria-describedby="rv-nota-ubic"
               />
@@ -1437,6 +1456,7 @@ function Confirmacion({
   r,
   nombre,
   comentarios,
+  dieta,
   tituloRef,
   onOtra,
   ubicacion,
@@ -1444,6 +1464,7 @@ function Confirmacion({
   r: ReservaCreada;
   nombre: string;
   comentarios: string;
+  dieta: { dieta: Dieta[] | null; dietaOtra: string | null };
   tituloRef: React.RefObject<HTMLHeadingElement | null>;
   onOtra: () => void;
   ubicacion?: UbicacionPublica | null;
@@ -1489,6 +1510,12 @@ function Confirmacion({
             <span>Lugar</span>
             <b>{r.salon}</b>
           </div>
+          {dieta.dieta && (
+            <div>
+              <span>Restricciones</span>
+              <PildorasDieta dieta={dieta.dieta} otra={dieta.dietaOtra} />
+            </div>
+          )}
           <div>
             <span>Código</span>
             <b>{r.codigo}</b>

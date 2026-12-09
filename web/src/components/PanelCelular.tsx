@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CeldaDieta, CirculoDieta } from "./Dieta";
+import { textoDieta } from "@/lib/dieta";
 import { ApiError, crearReserva, patchEspera, patchReserva, toggleWalkIn, vaciarReserva } from "@/lib/api";
 import { addDays, partesFecha, textoRelativo, todayISO } from "@/lib/date";
 import { excedioTolerancia, toleranciaDe } from "@/lib/tolerancia";
@@ -404,6 +406,13 @@ export default function PanelCelular(props: Props) {
                 {r.comentarios}
               </span>
             )}
+            {!!r.dieta?.length && (
+              <span className="pc-dato" title={textoDieta(r.dieta, r.dietaOtra)}>
+                {r.dieta.map((d) => (
+                  <CirculoDieta key={d.tipo} tipo={d.tipo} cantidad={d.cantidad} size={20} />
+                ))}
+              </span>
+            )}
             <Recibida r={r} numero={numeros.get(r.id)} ahora={ahora} />
           </div>
           <button
@@ -711,6 +720,18 @@ function Detalle({
         <small>Comentarios</small>
         <input className="pc-inp" readOnly={venta} value={com} onChange={(e) => setCom(e.target.value)} onBlur={() => guardar("comentarios", com, r.comentarios)} placeholder="—" />
       </label>
+      <div className="pc-campo">
+        <small>Dieta</small>
+        <CeldaDieta
+          dieta={r.dieta}
+          otra={r.dietaOtra}
+          nombre={r.nombre}
+          pax={r.pax}
+          detalle={r.hora ?? undefined}
+          compacta
+          onGuardar={(dieta, otra) => onPatch({ dieta, dietaOtra: otra })}
+        />
+      </div>
       {venta && <p className="pc-nota-evento">Venta del evento: sus datos se cambian desde la pestaña Ventas.</p>}
       <div className="pc-tog">
         <button type="button" className={r.asistio ? "on" : ""} onClick={() => onPatch({ asistio: !r.asistio })}>

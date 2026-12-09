@@ -1054,6 +1054,41 @@ select option {
 .rv-check input { margin-top: 1px; }
 .rv-check a { color: var(--color-tinta); text-decoration: underline; }
 .rv-trampa { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+/* Restricciones alimentarias del paso 5 (app/reservar/DietaCliente.tsx,
+   opción C del mockup capax-reservar-dieta): «¿Alguien tiene alguna?»
+   No / Sí, y con Sí los íconos (colores .dt-<tipo>, ver «Restricciones
+   dietarias») y cuántos de cada una. */
+.rv-dieta { display: grid; gap: 10px; padding: 12px; border-radius: 16px; border: 1px solid var(--color-borde); background: var(--color-superficie); }
+.rv-dieta-cab { display: flex; gap: 10px; align-items: flex-start; }
+.rv-dieta-cab svg { flex: none; margin-top: 1px; color: var(--rv-oro-tx); }
+.rv-dieta-cab b { display: block; font-size: 14.5px; }
+.rv-dieta-cab small { font-size: 12.5px; color: var(--color-tinta-suave); }
+.rv-sino { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 12px; background: var(--rv-apagado); }
+.rv-sino button { font: inherit; font-size: 14.5px; font-weight: 600; height: 40px; border-radius: 9px; border: 0; background: transparent;
+  color: var(--color-tinta-suave); cursor: pointer; transition: background .15s, box-shadow .15s; }
+.rv-sino button[aria-pressed="true"] { background: var(--color-superficie); color: var(--color-tinta); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.rv-dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.rv-dop { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 42px; padding: 6px 8px 6px 6px; border-radius: 12px;
+  border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta); font: inherit; font-size: 13.5px;
+  font-weight: 600; line-height: 1.2; text-align: left; cursor: pointer; transition: background .15s, box-shadow .15s; }
+.rv-dop > span:last-child { min-width: 0; }
+.rv-dop[aria-pressed="true"] { border-color: var(--dt); background: var(--dt-s); box-shadow: 0 0 0 1px var(--dt) inset; }
+.rv-dic { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--dt-s); color: var(--dt); }
+.rv-dic.on, .rv-dop[aria-pressed="true"] .rv-dic { background: var(--dt); color: #fff; }
+.rv-dfilas { display: grid; gap: 6px; }
+.rv-dfila { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 12px; background: var(--dt-s); }
+.rv-dnom { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.rv-dnom small { display: block; font-size: 12px; font-weight: 500; color: var(--color-tinta-suave); }
+.rv-dcont { flex: none; display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 10px; background: var(--color-superficie); }
+.rv-dcont button { width: 36px; height: 36px; border-radius: 8px; border: 0; background: transparent; color: var(--color-tinta); font: inherit;
+  font-size: 19px; font-weight: 600; cursor: pointer; }
+.rv-dcont button:disabled { opacity: 0.3; cursor: not-allowed; }
+.rv-dcont output { min-width: 46px; text-align: center; font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; }
+.rv-dpills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; min-width: 0; }
+.rv-resumen .rv-dpill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border-radius: 999px; background: var(--dt-s);
+  color: var(--color-tinta); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.rv-dpill .rv-dic { width: 20px; height: 20px; }
+@media (prefers-reduced-motion: reduce) { .rv-sino button, .rv-dop { transition: none; } }
 .rv-nota-ubic { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--color-aviso-suave);
   color: var(--color-aviso); font-size: 13px; line-height: 1.45; text-align: left; }
 .rv-nota-ubic svg { flex: none; margin-top: 2px; }
@@ -2098,3 +2133,98 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .rve-firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; break-inside: avoid; }
 .rve-firmas div { border-top: 1px solid var(--rve-t); padding-top: 4px; font-size: 9px; color: var(--rve-s); text-align: center; }
 .rve-pie { margin-top: 18px; padding-top: 8px; display: flex; justify-content: space-between; font-size: 8.5px; color: var(--rve-s); border-top: 1px solid var(--rve-b); }
+
+/* ===== Restricciones dietarias (components/Dieta.tsx) =====
+   Columna «Dieta» de la planilla, la tarjeta «ver» y la ventana para
+   cargarlas (mockup capax-restricciones-dietarias-v2). Un color por
+   restricción, con su versión para oscuro. */
+:root {
+  --dt-celiaco: #a86a12; --dt-celiaco-s: #fbefd9;
+  --dt-diabetico: #c0392b; --dt-diabetico-s: #fbe3e0;
+  --dt-lactosa: #2f6f9f; --dt-lactosa-s: #e3eef8;
+  --dt-vegano: #2c8a4f; --dt-vegano-s: #dff3e6;
+  --dt-vegetariano: #5f7f1f; --dt-vegetariano-s: #eef4dc;
+  --dt-frutos_secos: #8a5a2b; --dt-frutos_secos-s: #f3e8dc;
+  --dt-sin_sal: #5b6470; --dt-sin_sal-s: #e9ecef;
+  --dt-otra: #7a4fb3; --dt-otra-s: #eee6f8;
+}
+:root[data-theme="dark"] {
+  --dt-celiaco: #e9b35a; --dt-celiaco-s: #2b2110;
+  --dt-diabetico: #f08072; --dt-diabetico-s: #2f1512;
+  --dt-lactosa: #8cbbe6; --dt-lactosa-s: #132233;
+  --dt-vegano: #6fd39a; --dt-vegano-s: #0f2a1b;
+  --dt-vegetariano: #b5d36b; --dt-vegetariano-s: #1e2610;
+  --dt-frutos_secos: #d6a472; --dt-frutos_secos-s: #2a1e12;
+  --dt-sin_sal: #aab4bf; --dt-sin_sal-s: #1d2126;
+  --dt-otra: #c4a8ee; --dt-otra-s: #231a33;
+}
+.dt-celiaco { --dt: var(--dt-celiaco); --dt-s: var(--dt-celiaco-s); }
+.dt-diabetico { --dt: var(--dt-diabetico); --dt-s: var(--dt-diabetico-s); }
+.dt-lactosa { --dt: var(--dt-lactosa); --dt-s: var(--dt-lactosa-s); }
+.dt-vegano { --dt: var(--dt-vegano); --dt-s: var(--dt-vegano-s); }
+.dt-vegetariano { --dt: var(--dt-vegetariano); --dt-s: var(--dt-vegetariano-s); }
+.dt-frutos_secos { --dt: var(--dt-frutos_secos); --dt-s: var(--dt-frutos_secos-s); }
+.dt-sin_sal { --dt: var(--dt-sin_sal); --dt-s: var(--dt-sin_sal-s); }
+.dt-otra { --dt: var(--dt-otra); --dt-s: var(--dt-otra-s); }
+
+.dieta-circulo { position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 50%; color: var(--dt); background: var(--dt-s); }
+.dieta-circulo sup { position: absolute; top: -5px; right: -6px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px;
+  background: var(--color-tinta); color: var(--color-fondo); font-size: 9px; font-weight: 800; line-height: 14px; text-align: center; }
+
+.dieta-celda { display: flex; align-items: center; gap: 4px; min-height: 28px; min-width: 76px; padding: 2px 4px; border: 1px dashed transparent;
+  border-radius: 9px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.dieta-celda:hover, .dieta-celda:focus-visible { border-color: var(--color-borde); background: var(--color-arena-suave); outline: none; }
+.dieta-agregar { display: inline-flex; align-items: center; gap: 3px; color: var(--color-tinta-suave); font-size: 12px; opacity: 0; transition: opacity .15s; }
+tr:hover .dieta-agregar, .dieta-celda:focus-visible .dieta-agregar, .dieta-celda.compacta .dieta-agregar { opacity: 1; }
+@media (hover: none) { .dieta-agregar { opacity: .7; } }
+.dieta-mas { font-size: 11px; font-weight: 700; color: var(--color-tinta-suave); }
+
+.dieta-ver { position: fixed; z-index: 70; width: 220px; display: grid; gap: 10px; padding: 12px; border-radius: 16px; border: 1px solid var(--color-borde);
+  background: var(--color-superficie); color: var(--color-tinta); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .45); }
+.dieta-ver ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.dieta-ver li { display: flex; align-items: center; gap: 9px; font-size: 13.5px; }
+.dieta-ver li b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dieta-cant { margin-left: auto; padding: 1px 8px; border-radius: 7px; background: var(--color-arena-suave); font-weight: 800; font-variant-numeric: tabular-nums; }
+.dieta-editar, .dieta-btn { border: 1px solid var(--color-borde); border-radius: 10px; background: var(--color-superficie); color: var(--color-tinta);
+  font: inherit; font-size: 13.5px; font-weight: 700; padding: 8px 14px; cursor: pointer; }
+.dieta-editar:hover, .dieta-btn:hover { background: var(--color-arena-suave); }
+.dieta-btn.pri { background: var(--color-marca); color: var(--color-marca-tinta); border-color: transparent; }
+.dieta-btn.pri:disabled { opacity: .4; cursor: default; }
+
+.dieta-velo { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px;
+  background: color-mix(in srgb, var(--color-tinta) 30%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: venta-fondo .2s ease-out both; }
+.dieta-modal { width: 560px; max-width: 100%; max-height: calc(100dvh - 32px); overflow: auto; display: grid; gap: 14px; padding: 18px;
+  border-radius: 18px; border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .5); animation: dieta-sube .2s ease-out both; }
+@keyframes dieta-sube { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+.dieta-modal-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.dieta-modal-cab h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.dieta-modal-cab small { display: block; margin-top: 2px; color: var(--color-tinta-suave); font-size: 12.5px; }
+.dieta-x { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--color-tinta-suave); font-size: 16px; cursor: pointer; }
+.dieta-x:hover { background: var(--color-arena-suave); color: var(--color-tinta); }
+.dieta-grilla { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 480px) { .dieta-grilla { grid-template-columns: 1fr; } }
+.dieta-op { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 6px; border: 1px solid var(--color-borde); border-radius: 12px; background: var(--color-superficie); }
+.dieta-op.on { border-color: var(--dt); background: var(--dt-s); }
+.dieta-op-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; border: 0; background: none; color: var(--color-tinta);
+  font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; padding: 0; }
+.dieta-op.on .dieta-op-toggle { color: var(--dt); }
+.dieta-cont { display: inline-flex; align-items: center; gap: 3px; }
+.dieta-cont button { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--color-borde); background: var(--color-superficie);
+  color: var(--color-tinta); font-weight: 800; line-height: 1; cursor: pointer; }
+.dieta-cont button:disabled { opacity: .35; cursor: default; }
+.dieta-cont output { min-width: 16px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dieta-otra { border: 1px solid var(--color-borde); border-radius: 10px; padding: 8px 11px; background: var(--color-superficie); color: var(--color-tinta); font: inherit; font-size: 13.5px; }
+.dieta-resumen { margin: 0; font-size: 12.5px; color: var(--color-tinta-suave); }
+.dieta-resumen b { color: var(--color-tinta); }
+.dieta-aviso { margin: 0; padding: 7px 10px; border-radius: 9px; background: var(--color-aviso-suave); color: var(--color-aviso); font-size: 12.5px; font-weight: 600; }
+.dieta-modal-pie { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--color-borde); }
+.dieta-quitar { border: 0; background: none; color: var(--color-ocupada); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; padding: 8px 6px; }
+
+.dieta-cocina { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.dieta-cocina > b { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--color-tinta-suave); margin-right: 2px; }
+.dieta-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px 2px 2px; border-radius: 999px; background: var(--dt-s); color: var(--dt);
+  font-size: 12px; font-weight: 700; white-space: nowrap; }
+.dieta-chip em { font-style: normal; font-weight: 500; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .dieta-velo, .dieta-modal { animation: none; } }

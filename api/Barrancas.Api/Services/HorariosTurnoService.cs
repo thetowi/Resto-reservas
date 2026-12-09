@@ -63,6 +63,7 @@ public static class HorariosTurnoService
         || !string.IsNullOrWhiteSpace(r.Nombre)
         || !string.IsNullOrWhiteSpace(r.HabTel)
         || !string.IsNullOrWhiteSpace(r.Comentarios)
+        || !string.IsNullOrWhiteSpace(r.Dieta)
         || r.Asistio
         || r.PidioMesa
         || r.Retirada

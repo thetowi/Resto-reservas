@@ -5,6 +5,20 @@ import { ApiError, confirmarReservaWeb, getChequeoSolicitud, rechazarReservaWeb 
 import type { ChequeoSolicitud, ReservaWeb, Turno } from "@/lib/types";
 import { MOTIVOS_RECHAZO, fechaCorta, linkWhatsApp, linkWhatsAppTexto, mensajeAprobada, mensajeRechazo, numeroWhatsApp } from "@/lib/whatsapp";
 import { IconoWhatsApp } from "@/components/BorrarReserva";
+import { CirculoDieta } from "@/components/IconoDieta";
+import { textoDieta, type Dieta } from "@/lib/dieta";
+
+/** Las restricciones que marcó el cliente, como en la planilla (con «?» si no sabía cuántos). */
+export function DietaWeb({ dieta, otra }: { dieta: Dieta[]; otra?: string | null }) {
+  const texto = textoDieta(dieta, otra);
+  return (
+    <span className="inline-flex items-center gap-1.5 py-0.5" title={texto} role="img" aria-label={`Restricciones: ${texto}`}>
+      {dieta.map((d) => (
+        <CirculoDieta key={d.tipo} tipo={d.tipo} cantidad={d.cantidad} size={22} />
+      ))}
+    </span>
+  );
+}
 
 // Solicitudes del link (mockup capax-solicitudes-grupo): grupos de 6 o más y
 // los salones que no confirman solos. No están en la grilla: se aprueban
@@ -118,6 +132,7 @@ export function TarjetaSolicitud({
           <span className={chip}>{r.salon}</span>
           <span className={`${chip} tabular-nums`}>{r.telefono}</span>
           {r.habitacion && <span className={chip}>Hab {r.habitacion}</span>}
+          {r.dieta && r.dieta.length > 0 && <DietaWeb dieta={r.dieta} otra={r.dietaOtra} />}
         </div>
         {r.pedido && <p className="m-0 text-[13px] text-tinta-suave italic">“{r.pedido}”</p>}
         <Chequeo ch={ch} r={r} />
@@ -179,7 +194,16 @@ const areaMensaje =
 const botonSec = "h-10 rounded-[11px] border border-borde px-3.5 text-[13.5px] font-bold hover:bg-arena-suave disabled:opacity-50";
 
 const subtitulo = (r: ReservaWeb) => `${r.pax} pax · ${fechaCorta(r.fecha)} · ${NOMBRE_TURNO[r.turno]} ${r.hora} · ${r.salon}`;
-const datosMensaje = (r: ReservaWeb) => ({ nombre: r.nombre, pax: r.pax, fecha: r.fecha, hora: r.hora, salon: r.salon, codigo: r.codigo });
+const datosMensaje = (r: ReservaWeb) => ({
+  nombre: r.nombre,
+  pax: r.pax,
+  fecha: r.fecha,
+  hora: r.hora,
+  salon: r.salon,
+  codigo: r.codigo,
+  dieta: r.dieta,
+  dietaOtra: r.dietaOtra,
+});
 
 // Abre la pestaña de WhatsApp en el mismo click (si se abre después de la
 // respuesta del servidor, el navegador la bloquea) y le pone el link al

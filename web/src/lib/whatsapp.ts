@@ -1,4 +1,5 @@
 import { NOMBRE_PUBLICO } from "./marca";
+import { textoDieta, type Dieta } from "./dieta";
 
 // Saca un numero de WhatsApp de lo que haya en "Hab / Tel" (ej. "11 5555-0142"
 // o "Hab 214 · 11 5555-0142") y lo arma en formato internacional para
@@ -65,6 +66,10 @@ interface DatosSolicitud {
   hora: string;
   salon: string;
   codigo: string;
+  // Restricciones que marcó el cliente: se las repetimos para que sepa que
+  // quedaron anotadas.
+  dieta?: Dieta[] | null;
+  dietaOtra?: string | null;
 }
 
 // "¡Hola Lucía!"; si es "Familia Ortiz" o "Grupo ...", el nombre entero.
@@ -75,8 +80,14 @@ const saludo = (nombre: string) => {
   return `¡Hola${quien ? ` ${quien}` : ""}!`;
 };
 
+// « Anotamos: celíaco ×2, vegano.» (vacío si no marcó ninguna).
+const anotamos = (s: DatosSolicitud) => {
+  const t = textoDieta(s.dieta, s.dietaOtra).replace(/ ×\?/g, "");
+  return t ? ` Anotamos: ${t.toLowerCase()}.` : "";
+};
+
 export function mensajeAprobada(s: DatosSolicitud): string {
-  return `${saludo(s.nombre)} Te confirmamos la reserva en ${NOMBRE_PUBLICO} para ${s.pax} personas el ${fechaMensaje(s.fecha)} a las ${s.hora} (${s.salon}). Tu código es ${s.codigo}. Si necesitás cambiar algo, respondé este mensaje. ¡Te esperamos!`;
+  return `${saludo(s.nombre)} Te confirmamos la reserva en ${NOMBRE_PUBLICO} para ${s.pax} personas el ${fechaMensaje(s.fecha)} a las ${s.hora} (${s.salon}). Tu código es ${s.codigo}.${anotamos(s)} Si necesitás cambiar algo, respondé este mensaje. ¡Te esperamos!`;
 }
 
 // Motivos que se ofrecen al rechazar (el elegido se guarda en el registro).

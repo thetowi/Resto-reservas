@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CeldaDieta } from "./Dieta";
 import { patchReserva, borrarReserva } from "@/lib/api";
 import type { Mesa, Reserva, SectorTurno } from "@/lib/types";
 import { TOLERANCIA_MINUTOS, excedioTolerancia } from "@/lib/tolerancia";
@@ -357,6 +358,20 @@ export default function ReservaRow({
             </span>
           )}
         </div>
+      </td>
+      <td className="w-[92px]">
+        <CeldaDieta
+          dieta={local.dieta}
+          otra={local.dietaOtra}
+          nombre={local.nombre}
+          pax={local.pax}
+          detalle={[local.hora, local.mesaCodigos.length ? `Mesa ${local.mesaCodigos.join(" + ")}` : null].filter(Boolean).join(" · ")}
+          onGuardar={(dieta, otra) => {
+            commit("dieta", dieta);
+            commit("dietaOtra", otra);
+            enviar({ dieta, dietaOtra: otra });
+          }}
+        />
       </td>
       <td className="w-24">
         <input

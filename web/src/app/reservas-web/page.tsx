@@ -10,7 +10,7 @@ import type { EstadoReservaWeb, ReservaWeb, Turno } from "@/lib/types";
 import { fechaCorta, linkWhatsApp, numeroWhatsApp } from "@/lib/whatsapp";
 import { IconoWhatsApp } from "@/components/BorrarReserva";
 import { esNuevaWeb, guardarVistoWeb, leerVistoWeb } from "@/lib/avisosWeb";
-import { DialogoAprobar, DialogoRechazar, TarjetaSolicitud } from "@/components/Solicitudes";
+import { DialogoAprobar, DialogoRechazar, DietaWeb, TarjetaSolicitud } from "@/components/Solicitudes";
 
 // Reservas por el link: todas las que hicieron los clientes desde /reservar,
 // de cualquier dia y salon, incluidas las canceladas (el registro queda
@@ -293,7 +293,12 @@ export default function ReservasWebPage() {
                     </td>
                     <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">{r.telefono}</td>
                     <td className="max-w-[220px] px-4 py-2.5">
-                      {r.pedido ?? <span className="text-tinta-suave">—</span>}
+                      {r.dieta && r.dieta.length > 0 && (
+                        <span className="mb-1 flex">
+                          <DietaWeb dieta={r.dieta} otra={r.dietaOtra} />
+                        </span>
+                      )}
+                      {r.pedido ?? (r.dieta?.length ? null : <span className="text-tinta-suave">—</span>)}
                       {r.estado === "cancelada" && <small className="block text-[11.5px] text-tinta-suave">{quienCancelo(r)}</small>}
                       {r.estado === "rechazada" && (
                         <small className="block text-[11.5px] text-tinta-suave">

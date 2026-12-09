@@ -128,6 +128,8 @@ public class ReservaWebService
         // actuales (el staff pudo correr la hora o cambiar los pax).
         var fila = w.Reserva is { Origen: OrigenReserva.Web } r && !string.IsNullOrWhiteSpace(r.Nombre) ? r : null;
         var pedido = string.Join(" · ", new[] { w.Ocasion, w.Comentarios }.Where(p => !string.IsNullOrWhiteSpace(p)));
+        var dieta = fila is not null ? fila.Dieta : w.Dieta;
+        var dietaOtra = fila is not null ? fila.DietaOtra : w.DietaOtra;
         return new ReservaWebDto(
             w.Id,
             Codigo(w.Id),
@@ -150,7 +152,9 @@ public class ReservaWebService
             w.CanceladaPor,
             w.RechazadaEn,
             w.RechazadaPor,
-            w.MotivoRechazo);
+            w.MotivoRechazo,
+            DietaReserva.Leer(dieta),
+            dietaOtra);
     }
 
     /// <summary>
@@ -180,6 +184,8 @@ public class ReservaWebService
         reserva.Nombre = null;
         reserva.HabTel = null;
         reserva.Comentarios = null;
+        reserva.Dieta = null;
+        reserva.DietaOtra = null;
         reserva.Asistio = false;
         reserva.PidioMesa = false;
         reserva.Retirada = false;

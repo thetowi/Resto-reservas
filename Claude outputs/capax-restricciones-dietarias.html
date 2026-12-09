@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restricciones dietarias</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#6b6a66;--b:#dcdbd6;--z:#f6f6f4;--ar:#a87a4c;--ars:#efeeeb;--sombra:0 18px 40px -18px rgba(0,0,0,.35);
+--cel:#a86a12;--cels:#fbefd9;--dia:#c0392b;--dias:#fbe3e0;--lac:#2f6f9f;--lacs:#e3eef8;--vgn:#2c8a4f;--vgns:#dff3e6;--vgt:#6b8e23;--vgts:#eef4dc;
+--nue:#8a5a2b;--nues:#f3e8dc;--mar:#b4536b;--mars:#f8e3e9;--sal:#5b6470;--sals:#e9ecef;--otr:#7a4fb3;--otrs:#eee6f8}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#8f8e89;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--sombra:0 18px 40px -18px rgba(0,0,0,.8);
+--cel:#e9b35a;--cels:#2b2110;--dia:#f08072;--dias:#2f1512;--lac:#8cbbe6;--lacs:#132233;--vgn:#6fd39a;--vgns:#0f2a1b;--vgt:#b5d36b;--vgts:#1e2610;
+--nue:#d6a472;--nues:#2a1e12;--mar:#ec9db1;--mars:#2e1820;--sal:#aab4bf;--sals:#1d2126;--otr:#c4a8ee;--otrs:#231a33}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:760px}
+.tema{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 6px}
+.opciones button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:#d4a843;margin-right:6px}
+.desc{color:var(--s);font-size:13px;margin:0 0 12px;max-width:820px;min-height:38px}
+.tarjeta{background:var(--sup);border:1px solid var(--b);border-radius:16px;padding:16px 18px}
+.tarjeta h2{margin:0 0 10px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.tarjeta h2::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--ar)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:980px}
+th{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--s);text-align:left;padding:6px;border-bottom:2px solid var(--b);white-space:nowrap}
+td{padding:7px 6px;border-bottom:1px solid var(--b);vertical-align:middle}
+tbody tr:nth-child(even) td{background:var(--z)}
+.mesa{display:inline-block;min-width:30px;text-align:center;border:1px solid var(--b);border-radius:7px;padding:2px 6px;font-weight:700}
+.muted{color:var(--s)}
+.ck{width:16px;height:16px;border:1.5px solid var(--b);border-radius:5px;display:inline-block}
+/* restricciones */
+.ico{width:17px;height:17px;flex:none}
+.rd{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;position:relative;flex:none}
+.rd sup{position:absolute;top:-5px;right:-6px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:var(--t);color:var(--fondo);font-size:9px;font-weight:800;line-height:14px;text-align:center}
+.celda-dieta{display:flex;align-items:center;gap:4px;min-height:28px;border:1px dashed transparent;border-radius:9px;padding:2px 4px;cursor:pointer;background:none;font:inherit;color:inherit;text-align:left}
+.celda-dieta:hover,.celda-dieta:focus-visible{border-color:var(--b);background:var(--ars);outline:none}
+.agregar{display:inline-flex;align-items:center;gap:4px;color:var(--s);font-size:12px;opacity:.0;transition:opacity .15s}
+tr:hover .agregar,.celda-dieta:focus-visible .agregar{opacity:1}
+.mas{font-size:11px;font-weight:700;color:var(--s)}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 9px 3px 4px;font-size:11.5px;font-weight:700;background:var(--ars);white-space:nowrap}
+.pill .rd{width:20px;height:20px}
+.nombre-c{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chip-txt{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 8px 2px 3px;font-size:11px;font-weight:700;white-space:nowrap}
+.chip-txt .rd{width:18px;height:18px}
+.chip-txt .ico{width:12px;height:12px}
+/* popover */
+.pop{position:fixed;z-index:50;width:356px;max-width:calc(100vw - 24px);background:var(--sup);border:1px solid var(--b);border-radius:16px;box-shadow:var(--sombra);padding:14px;display:grid;gap:10px}
+.pop[hidden]{display:none}
+.pop-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pop-t b{font-size:14px}.pop-t small{color:var(--s);font-size:12px}
+.grilla{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.op{display:flex;align-items:center;gap:8px;border:1px solid var(--b);border-radius:11px;padding:6px 8px;background:var(--sup);color:var(--t);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left}
+.op .rd{width:26px;height:26px}
+.op[aria-pressed="true"]{border-color:currentColor}
+.op span.n{margin-left:auto;display:none;align-items:center;gap:2px}
+.op[aria-pressed="true"] span.n{display:inline-flex}
+.n i{font-style:normal;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;border:1px solid var(--b);color:var(--t);font-size:12px;font-weight:800}
+.n output{min-width:14px;text-align:center;font-weight:800;color:var(--t)}
+.otra{display:none;gap:6px}
+.otra.on{display:flex}
+.otra input{flex:1;min-width:0;border:1px solid var(--b);border-radius:9px;padding:7px 9px;background:var(--sup);color:var(--t);font:inherit;font-size:13px}
+.pop-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--b);padding-top:9px}
+.pop-pie small{color:var(--s);font-size:11.5px}
+.listo{border:0;border-radius:9px;background:var(--t);color:var(--fondo);font:inherit;font-weight:700;font-size:13px;padding:7px 14px;cursor:pointer}
+/* resumen cocina */
+.cocina{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--b);padding-top:12px}
+.cocina > b{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--s);margin-right:4px}
+.cocina .chip-txt{font-size:12px;padding:3px 10px 3px 3px}
+.cocina .chip-txt em{font-style:normal;font-weight:500;opacity:.8}
+.ley{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:22px;font-size:12.5px}
+.ley span{display:inline-flex;align-items:center;gap:6px}
+.nota{margin-top:20px;display:grid;gap:6px;max-width:860px;color:var(--s);font-size:13px}
+.nota b{color:var(--t)}
+.cel{color:var(--cel);background:var(--cels)}.dia{color:var(--dia);background:var(--dias)}.lac{color:var(--lac);background:var(--lacs)}
+.vgn{color:var(--vgn);background:var(--vgns)}.vgt{color:var(--vgt);background:var(--vgts)}.nue{color:var(--nue);background:var(--nues)}
+.mar{color:var(--mar);background:var(--mars)}.sal{color:var(--sal);background:var(--sals)}.otr{color:var(--otr);background:var(--otrs)}
+.op.cel,.op.dia,.op.lac,.op.vgn,.op.vgt,.op.nue,.op.mar,.op.sal,.op.otr{background:var(--sup)}
+.op[aria-pressed="true"].cel{background:var(--cels)}.op[aria-pressed="true"].dia{background:var(--dias)}.op[aria-pressed="true"].lac{background:var(--lacs)}
+.op[aria-pressed="true"].vgn{background:var(--vgns)}.op[aria-pressed="true"].vgt{background:var(--vgts)}.op[aria-pressed="true"].nue{background:var(--nues)}
+.op[aria-pressed="true"].mar{background:var(--mars)}.op[aria-pressed="true"].sal{background:var(--sals)}.op[aria-pressed="true"].otr{background:var(--otrs)}
+.op:not([aria-pressed="true"]) .lbl{color:var(--t)}
+@media (prefers-reduced-motion:no-preference){.pop{animation:aparece .14s ease-out}@keyframes aparece{from{opacity:0;transform:translateY(-4px)}}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Íconos propios, trazo 2 sobre 24 -->
+    <symbol id="i-cel" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="M12 9c-2.2-.4-3.3-2-3.3-4 2.2.4 3.3 2 3.3 4Zm0 0c2.2-.4 3.3-2 3.3-4-2.2.4-3.3 2-3.3 4Z"/><path d="M12 13.5c-2.2-.4-3.3-2-3.3-4 2.2.4 3.3 2 3.3 4Zm0 0c2.2-.4 3.3-2 3.3-4-2.2.4-3.3 2-3.3 4Z"/><path d="M12 18c-2.2-.4-3.3-2-3.3-4 2.2.4 3.3 2 3.3 4Zm0 0c2.2-.4 3.3-2 3.3-4-2.2.4-3.3 2-3.3 4Z"/><path d="M4 4l16 16"/></g></symbol>
+    <symbol id="i-dia" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5s-6 6.6-6 10.7a6 6 0 0 0 12 0C18 10.1 12 3.5 12 3.5Z"/><path d="M9.6 15.2h4.8M12 12.8v4.8"/></g></symbol>
+    <symbol id="i-lac" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v2.5l2 3V20a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8.5l2-3Z"/><path d="M7 12h10"/><path d="M4 4l16 16"/></g></symbol>
+    <symbol id="i-vgn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14Z"/><path d="M5 19 13 11"/></g></symbol>
+    <symbol id="i-vgt" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 9.5 5 19.5c-.6.6-1.5-.3-.9-.9L14 9"/><path d="M14 9c1.5-1.5 4-1.5 5 0s-.5 3.5-2 5l-2.5 2.5"/><path d="M16 8l2.5-4.5M17.5 9.5 21 8"/></g></symbol>
+    <symbol id="i-nue" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4c3.5 0 6 2.6 6 7 0 5-3 9-6 9s-6-4-6-9c0-4.4 2.5-7 6-7Z"/><path d="M12 4v16M9 9.5c1 .6 2 .8 3 .8M15 13.5c-1-.6-2-.8-3-.8"/></g></symbol>
+    <symbol id="i-mar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6.5C16.5 5 14.4 4 12 4a8 8 0 0 0-8 8c0 2.2.9 4.2 2.3 5.7"/><path d="M6.3 17.7 9 20.5l1-3.5 3.2-1.2"/><path d="M18 6.5c1.4 1.4 2 3.2 2 5 0 3-2 5.5-5 5.5-2.5 0-4-1.6-4-3.8 0-2 1.6-3.4 3.4-3.4"/><path d="M15.5 3.5 18 6.5l3-1.5"/></g></symbol>
+    <symbol id="i-sal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8l1 11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1Z"/><path d="M8.5 9 9.5 4h5l1 5"/><path d="M11 6.5h.01M13 6.5h.01"/><path d="M4 4l16 16"/></g></symbol>
+    <symbol id="i-otr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M6 18l2.1-2.1M15.9 8.1 18 6"/><circle cx="12" cy="12" r="2.2"/></g></symbol>
+    <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Restricciones dietarias en la planilla</h1>
+      <p class="bajada">Cada reserva puede llevar restricciones (celíaco, diabético, vegano…). Se eligen tocando la celda y quedan en la fila como íconos. Probalo: tocá la celda de cualquier fila. Datos de ejemplo.</p>
+    </div>
+    <button class="tema" id="tema" type="button">Ver en oscuro</button>
+  </div>
+
+  <div class="opciones" role="group" aria-label="Cómo se ven en la fila">
+    <button type="button" data-op="A" aria-pressed="true"><b>A</b>Columna «Dieta» con íconos</button>
+    <button type="button" data-op="B" aria-pressed="false"><b>B</b>Íconos junto al nombre</button>
+    <button type="button" data-op="C" aria-pressed="false"><b>C</b>Chips con texto</button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <section class="tarjeta">
+    <h2>Cena</h2>
+    <div class="scroll"><table>
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <div class="cocina" id="cocina"></div>
+  </section>
+
+  <div class="ley" id="ley"></div>
+
+  <div class="nota">
+    <span><b>Cantidad:</b> en una mesa de 4 puede haber 1 celíaco. Al marcar una restricción se elige para cuántas personas (por defecto 1); el número aparece sobre el ícono.</span>
+    <span><b>Para cocina:</b> abajo de la planilla, el total del turno por restricción y en qué mesas. También sale en «Imprimir el día».</span>
+    <span><b>«Otra»:</b> para lo que no está en la lista (ej. «sin ajo»), con un texto corto.</span>
+    <span><b>Ventas de eventos:</b> la venta puede llevar las mismas restricciones y pasan solas a su fila de la planilla.</span>
+  </div>
+</div>
+
+<div class="pop" id="pop" hidden role="dialog" aria-label="Restricciones dietarias">
+  <div class="pop-t"><b>Restricciones dietarias</b><small id="pop-sub"></small></div>
+  <div class="grilla" id="grilla"></div>
+  <div class="otra" id="otra"><input id="otra-txt" placeholder="¿Cuál? (ej. sin ajo)" maxlength="40"></div>
+  <div class="pop-pie"><small>Se guarda al tocar</small><button class="listo" type="button" id="listo">Listo</button></div>
+</div>
+
+<script>
+const R = [
+  { k: "cel", n: "Celíaco", c: "Sin TACC" },
+  { k: "dia", n: "Diabético", c: "Sin azúcar" },
+  { k: "lac", n: "Sin lactosa", c: "Intolerante a la lactosa" },
+  { k: "vgn", n: "Vegano", c: "Nada de origen animal" },
+  { k: "vgt", n: "Vegetariano", c: "Sin carne ni pescado" },
+  { k: "nue", n: "Frutos secos", c: "Alergia a frutos secos" },
+  { k: "mar", n: "Mariscos", c: "Alergia a mariscos" },
+  { k: "sal", n: "Sin sal", c: "Hipertenso" },
+  { k: "otr", n: "Otra", c: "" },
+];
+const byK = Object.fromEntries(R.map((r) => [r.k, r]));
+const filas = [
+  { h: "20:00", m: "13", pax: 4, nom: "García, Mariana", tel: "Hab. 214", com: "Aniversario", d: { cel: 1 } },
+  { h: "20:00", m: "22", pax: 2, nom: "Pérez, Ana", tel: "11 5555-1201", com: "", d: { vgn: 2 } },
+  { h: "20:30", m: "32", pax: 6, nom: "Sosa, Martín", tel: "11 5555-3302", com: "Silla para bebé", d: { cel: 2, lac: 1, nue: 1, otr: 1 }, otra: "Sin ajo" },
+  { h: "20:30", m: "", pax: 2, nom: "Rodríguez, Laura", tel: "Hab. 118", com: "", d: {} },
+  { h: "21:00", m: "45", pax: 5, nom: "Fernández, Diego", tel: "11 5555-8890", com: "Cerca de la ventana", d: { dia: 1, vgt: 1 } },
+  { h: "21:00", m: "42", pax: 3, nom: "Ibarra, Sofía", tel: "351 555-7812", com: "", d: {} },
+  { h: "21:30", m: "60", pax: 4, nom: "López, Valentina", tel: "Hab. 305", com: "", d: { mar: 1, sal: 1 } },
+];
+const DESC = {
+  A: "Una columna nueva, «Dieta», entre Apellido / Nombre y Hab / Tel. Íconos de color en círculos (hasta 3 y «+N»). Ocupa poco y se ve de un vistazo; la fila sin restricciones muestra «+ Agregar» al pasar el mouse.",
+  B: "Sin columna nueva: los íconos van pegados al nombre. No suma ancho a la planilla, pero compite con el nombre y en nombres largos se corta.",
+  C: "Columna «Dieta» con chips que dicen la restricción. Es lo más claro para alguien nuevo, pero ocupa más y con 3 o más se desborda (se resume en «+N»).",
+};
+let opcion = "A";
+let abierta = null;
+
+const svg = (k, cls = "ico") => `<svg class="${cls}"><use href="#i-${k}"/></svg>`;
+const circulo = (k, n) => `<span class="rd ${k}" title="${titulo(k, n)}">${svg(k)}${n > 1 ? `<sup>${n}</sup>` : ""}</span>`;
+function titulo(k, n, f) {
+  const r = byK[k];
+  const nombre = k === "otr" && f?.otra ? f.otra : r.n;
+  return `${nombre}${n > 1 ? ` ×${n}` : ""}${r.c && k !== "otr" ? ` (${r.c})` : ""}`;
+}
+const activas = (f) => R.filter((r) => f.d[r.k]).map((r) => r.k);
+
+function celdaDieta(f, i, modo) {
+  const ks = activas(f);
+  if (ks.length === 0) return `<button class="celda-dieta" data-i="${i}" aria-label="Agregar restricciones de ${f.nom}"><span class="agregar">${svg("mas")}Agregar</span></button>`;
+  let dentro;
+  if (modo === "C") {
+    const vis = ks.slice(0, 2);
+    dentro = vis.map((k) => `<span class="chip-txt ${k}"><span class="rd ${k}">${svg(k)}</span>${k === "otr" && f.otra ? f.otra : byK[k].n}${f.d[k] > 1 ? ` ×${f.d[k]}` : ""}</span>`).join("") + (ks.length > 2 ? `<span class="mas">+${ks.length - 2}</span>` : "");
+  } else {
+    const max = modo === "B" ? 4 : 3;
+    const vis = ks.length > max ? ks.slice(0, max - 1) : ks;
+    dentro = vis.map((k) => circulo(k, f.d[k])).join("") + (ks.length > vis.length ? `<span class="mas">+${ks.length - vis.length}</span>` : "");
+  }
+  const etiqueta = ks.map((k) => titulo(k, f.d[k], f)).join(", ");
+  return `<button class="celda-dieta" data-i="${i}" title="${etiqueta}" aria-label="Restricciones de ${f.nom}: ${etiqueta}">${dentro}</button>`;
+}
+
+function pintar() {
+  document.getElementById("desc").textContent = DESC[opcion];
+  const conCol = opcion !== "B";
+  document.getElementById("thead").innerHTML = `<tr><th>Hora</th><th>Mesa</th><th>Pax</th><th>Apellido / Nombre</th>${conCol ? "<th>Dieta</th>" : ""}<th>Hab / Tel</th><th>Comentarios</th><th>Asistió</th><th>Se fue</th></tr>`;
+  document.getElementById("tbody").innerHTML = filas
+    .map((f, i) => {
+      const nombre = opcion === "B" ? `<div class="nombre-c">${f.nom}${celdaDieta(f, i, "B")}</div>` : f.nom;
+      return `<tr><td>${f.h}</td><td>${f.m ? `<span class="mesa">${f.m}</span>` : '<span class="muted">—</span>'}</td><td>${f.pax}</td><td>${nombre}</td>${conCol ? `<td style="width:${opcion === "C" ? 230 : 130}px">${celdaDieta(f, i, opcion)}</td>` : ""}<td>${f.tel}</td><td class="muted">${f.com}</td><td><span class="ck"></span></td><td><span class="ck"></span></td></tr>`;
+    })
+    .join("");
+  // Resumen para cocina
+  const tot = {};
+  filas.forEach((f) => activas(f).forEach((k) => {
+    tot[k] ??= { n: 0, mesas: [] };
+    tot[k].n += f.d[k];
+    tot[k].mesas.push(f.m ? `M${f.m}` : f.nom.split(",")[0]);
+  }));
+  const chips = R.filter((r) => tot[r.k]).map((r) => `<span class="chip-txt ${r.k}"><span class="rd ${r.k}">${svg(r.k)}</span>${r.k === "otr" ? "Otras" : r.n} ${tot[r.k].n} <em>· ${tot[r.k].mesas.join(", ")}</em></span>`).join("");
+  document.getElementById("cocina").innerHTML = `<b>Para cocina</b>${chips || '<span class="muted">Sin restricciones cargadas.</span>'}`;
+  document.querySelectorAll(".celda-dieta").forEach((b) => b.addEventListener("click", (e) => abrir(+b.dataset.i, b, e)));
+}
+
+function abrir(i, ancla, e) {
+  e.stopPropagation();
+  abierta = i;
+  const f = filas[i];
+  const pop = document.getElementById("pop");
+  document.getElementById("pop-sub").textContent = `${f.nom} · ${f.pax} pax`;
+  pintarPop();
+  pop.hidden = false;
+  const r = ancla.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  pop.style.left = Math.max(12, Math.min(r.left, innerWidth - w - 12)) + "px";
+  const abajo = r.bottom + 6;
+  pop.style.top = (abajo + pop.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - pop.offsetHeight - 6) : abajo) + "px";
+}
+function pintarPop() {
+  const f = filas[abierta];
+  document.getElementById("grilla").innerHTML = R.map((r) => {
+    const n = f.d[r.k] || 0;
+    return `<button type="button" class="op ${r.k}" data-k="${r.k}" aria-pressed="${n > 0}" title="${r.c}"><span class="rd ${r.k}">${svg(r.k)}</span><span class="lbl">${r.n}</span><span class="n"><i data-d="-1" role="button" aria-label="Menos">−</i><output>${n}</output><i data-d="1" role="button" aria-label="Más">+</i></span></button>`;
+  }).join("");
+  const otra = document.getElementById("otra");
+  otra.classList.toggle("on", !!f.d.otr);
+  document.getElementById("otra-txt").value = f.otra || "";
+  document.querySelectorAll(".op").forEach((b) => b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const k = b.dataset.k;
+    const d = e.target.closest("[data-d]");
+    if (d) {
+      f.d[k] = Math.max(0, Math.min(f.pax, (f.d[k] || 0) + +d.dataset.d));
+    } else {
+      f.d[k] = f.d[k] ? 0 : 1;
+    }
+    if (!f.d[k]) delete f.d[k];
+    pintarPop();
+    pintar();
+    if (k === "otr" && f.d.otr) document.getElementById("otra-txt").focus();
+  }));
+}
+document.getElementById("otra-txt").addEventListener("input", (e) => { filas[abierta].otra = e.target.value; pintar(); });
+const cerrar = () => { document.getElementById("pop").hidden = true; abierta = null; };
+document.getElementById("listo").addEventListener("click", cerrar);
+document.addEventListener("click", (e) => { if (abierta !== null && e.target.isConnected && !e.target.closest("#pop")) cerrar(); });
+document.addEventListener("keydown", (e) => e.key === "Escape" && cerrar());
+
+document.querySelectorAll(".opciones button").forEach((b) => b.addEventListener("click", () => {
+  opcion = b.dataset.op;
+  document.querySelectorAll(".opciones button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  cerrar();
+  pintar();
+}));
+document.getElementById("tema").addEventListener("click", (e) => {
+  const raiz = document.documentElement;
+  const osc = raiz.dataset.theme !== "dark";
+  raiz.dataset.theme = osc ? "dark" : "light";
+  e.target.textContent = osc ? "Ver en claro" : "Ver en oscuro";
+});
+document.getElementById("ley").innerHTML = R.map((r) => `<span><span class="rd ${r.k}">${svg(r.k)}</span>${r.n}${r.c ? ` <span class="muted">· ${r.c}</span>` : ""}</span>`).join("");
+pintar();
+</script>
+</body>
+</html>

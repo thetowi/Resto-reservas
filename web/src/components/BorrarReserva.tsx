@@ -11,7 +11,17 @@ const DESHACER_MS = 8000;
 
 // ¿La fila tiene algo cargado? (si esta vacia no hay nada que borrar).
 export function filaConDatos(r: Reserva) {
-  return !!(r.nombre?.trim() || r.pax != null || r.habTel?.trim() || r.comentarios?.trim() || r.mesaIds.length || r.asistio || r.pidioMesa || r.retirada);
+  return !!(
+    r.nombre?.trim() ||
+    r.pax != null ||
+    r.habTel?.trim() ||
+    r.comentarios?.trim() ||
+    r.dieta?.length ||
+    r.mesaIds.length ||
+    r.asistio ||
+    r.pidioMesa ||
+    r.retirada
+  );
 }
 
 function IconoTacho() {

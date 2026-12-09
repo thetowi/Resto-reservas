@@ -30,7 +30,11 @@ public record ReservaWebDto(
     string? CanceladaPor,
     DateTime? RechazadaEn = null,
     string? RechazadaPor = null,
-    string? MotivoRechazo = null
+    string? MotivoRechazo = null,
+    // Restricciones dietarias (las de la fila si sigue siendo esta reserva;
+    // si no, las que marco el cliente).
+    List<DietaDto>? Dieta = null,
+    string? DietaOtra = null
 );
 
 // Aprobar una solicitud (POST /api/reservas-web/{id}/confirmar). MesaIds es
@@ -84,7 +88,10 @@ public record RestaurarReservaRequest(
     string? RecibidaPor = null,
     // Si era el grupo de un sector completo, el sector (vuelve a quedar
     // ocupado por el grupo).
-    int? SectorId = null
+    int? SectorId = null,
+    // Restricciones dietarias que tenía (ver Models/DietaReserva.cs).
+    List<DietaDto>? Dieta = null,
+    string? DietaOtra = null
 );
 
 // Arrastrar una reserva a otra fila (vacia) del mismo turno.

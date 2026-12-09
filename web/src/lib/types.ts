@@ -1,3 +1,4 @@
+import type { Dieta } from "./dieta";
 // "merienda" es un turno intermedio (16:00 a 18:00, cada 30 min) pensado
 // para el lobby bar: solo aparece como opción elegible en los salones que
 // lo tienen habilitado (ver Salon.permiteMerienda más abajo).
@@ -166,6 +167,10 @@ export interface Reserva {
   // Fila de una venta de un evento (ver VentaEvento): el desglose y lo que
   // le falta. Sus datos se editan en la pestaña Ventas.
   venta?: VentaEnReserva | null;
+  // Restricciones dietarias (ver lib/dieta.ts): cuáles y para cuántas
+  // personas; dietaOtra es el texto de «otra».
+  dieta?: Dieta[] | null;
+  dietaOtra?: string | null;
 }
 
 export interface VentaEnReserva {
@@ -468,6 +473,9 @@ export interface ReservaWeb {
   rechazadaEn?: string | null;
   rechazadaPor?: string | null;
   motivoRechazo?: string | null;
+  // Restricciones dietarias (las que marcó el cliente, o las de la fila).
+  dieta?: Dieta[] | null;
+  dietaOtra?: string | null;
 }
 
 // Chequeo de lugar de una solicitud (GET /api/reservas-web/{id}/chequeo).

@@ -520,6 +520,29 @@ public class ReservaOnlineService
         return t.Length > max ? t[..max] : t;
     }
 
+    /// <summary>
+    /// Restricciones alimentarias que marco el cliente: las valida como la
+    /// planilla (DietaReserva.Armar) y ademas que ninguna pase la cantidad de
+    /// personas de la reserva. «Otra» sin texto no se guarda.
+    /// </summary>
+    private static (string? Dieta, string? DietaOtra) DietaDelPedido(PublicoReservaRequest req)
+    {
+        if (req.Dieta is null || req.Dieta.Count == 0) return (null, null);
+        var otra = Recortar(req.DietaOtra, 40);
+        var lista = req.Dieta.Where(d => d.Tipo != DietaReserva.Otra || otra is not null).ToList();
+        if (lista.Any(d => d.Cantidad > req.Pax))
+        {
+            throw new ReservaOnlineException("Revisá cuántas personas tienen cada restricción: no pueden ser más que las de la reserva.");
+        }
+        var (guardado, error) = DietaReserva.Armar(lista);
+        if (error is not null)
+        {
+            throw new ReservaOnlineException("Revisá las restricciones alimentarias.");
+        }
+        var conOtra = guardado is not null && lista.Any(d => d.Tipo == DietaReserva.Otra);
+        return (guardado, conOtra ? otra : null);
+    }
+
     public async Task<PublicoReservaResultado> CrearAsync(PublicoReservaRequest req)
     {
         // Campo trampa: el formulario real nunca lo completa.
@@ -552,6 +575,7 @@ public class ReservaOnlineService
         var habitacion = Recortar(req.Habitacion, 10);
         var ocasion = Recortar(req.Ocasion, 40);
         var comentarios = Recortar(req.Comentarios, 500);
+        var (dieta, dietaOtra) = DietaDelPedido(req);
 
         var salon = await _db.Salones.FirstOrDefaultAsync(s => s.Id == req.SalonId && s.Activo && s.MostrarEnLink);
         if (salon is null)
@@ -646,6 +670,8 @@ public class ReservaOnlineService
             Habitacion = habitacion,
             Ocasion = ocasion,
             Comentarios = comentarios,
+            Dieta = dieta,
+            DietaOtra = dietaOtra,
             Estado = confirmada ? EstadoReservaWeb.Confirmada : EstadoReservaWeb.Pendiente,
         };
         if (confirmada)
@@ -709,6 +735,8 @@ public class ReservaOnlineService
         reserva.Nombre = w.Nombre;
         reserva.HabTel = w.Habitacion is not null ? $"Hab {w.Habitacion} · {w.Telefono}" : w.Telefono;
         reserva.Comentarios = partesComentario.Any() ? string.Join(" · ", partesComentario) : null;
+        reserva.Dieta = w.Dieta;
+        reserva.DietaOtra = w.DietaOtra;
         reserva.Asistio = false;
         reserva.PidioMesa = false;
         reserva.Retirada = false;

@@ -113,6 +113,14 @@ public class ReservasController : ControllerBase
         }
         if (req.Asistio.HasValue) reserva.Asistio = req.Asistio.Value;
 
+        // Restricciones dietarias: también en la fila de una venta (es para
+        // la cocina, no cambia la venta).
+        if (req.Dieta is not null)
+        {
+            var error = AplicarDieta(reserva, req.Dieta, req.DietaOtra);
+            if (error is not null) return BadRequest(new { error });
+        }
+
         if (req.MesaIds is not null)
         {
             // Con "Pidio mesa" tildado el conjunto de mesas queda bloqueado:
@@ -230,6 +238,8 @@ public class ReservasController : ControllerBase
         reserva.Nombre = null;
         reserva.HabTel = null;
         reserva.Comentarios = null;
+        reserva.Dieta = null;
+        reserva.DietaOtra = null;
         reserva.Asistio = false;
         reserva.PidioMesa = false;
         reserva.Retirada = false;
@@ -279,6 +289,10 @@ public class ReservasController : ControllerBase
         reserva.Nombre = req.Nombre;
         reserva.HabTel = req.HabTel;
         reserva.Comentarios = req.Comentarios;
+        if (req.Dieta is not null && AplicarDieta(reserva, req.Dieta, req.DietaOtra) is { } errorDieta)
+        {
+            return BadRequest(new { error = errorDieta });
+        }
         reserva.Asistio = req.Asistio;
         reserva.PidioMesa = req.PidioMesa;
         reserva.Retirada = req.Retirada;
@@ -357,6 +371,7 @@ public class ReservasController : ControllerBase
         var mesasOrigen = await _db.ReservaMesas.Where(rm => rm.ReservaId == origen.Id).ToListAsync();
         var destinoOcupado = !string.IsNullOrWhiteSpace(destino.Nombre) || destino.Pax is not null
             || !string.IsNullOrWhiteSpace(destino.HabTel) || !string.IsNullOrWhiteSpace(destino.Comentarios)
+            || !string.IsNullOrWhiteSpace(destino.Dieta)
             || await _db.ReservaMesas.AnyAsync(rm => rm.ReservaId == destino.Id);
         if (destinoOcupado)
         {
@@ -367,6 +382,8 @@ public class ReservasController : ControllerBase
         destino.Nombre = origen.Nombre;
         destino.HabTel = origen.HabTel;
         destino.Comentarios = origen.Comentarios;
+        destino.Dieta = origen.Dieta;
+        destino.DietaOtra = origen.DietaOtra;
         destino.Asistio = origen.Asistio;
         destino.PidioMesa = origen.PidioMesa;
         destino.Retirada = origen.Retirada;
@@ -384,6 +401,8 @@ public class ReservasController : ControllerBase
         origen.Nombre = null;
         origen.HabTel = null;
         origen.Comentarios = null;
+        origen.Dieta = null;
+        origen.DietaOtra = null;
         origen.Asistio = false;
         origen.PidioMesa = false;
         origen.Retirada = false;
@@ -419,7 +438,21 @@ public class ReservasController : ControllerBase
     // ¿La fila tiene una reserva cargada? (sin contar mesas ni tildes).
     private static bool TieneDatos(Reserva r) =>
         r.Pax is not null || !string.IsNullOrWhiteSpace(r.Nombre)
-        || !string.IsNullOrWhiteSpace(r.HabTel) || !string.IsNullOrWhiteSpace(r.Comentarios);
+        || !string.IsNullOrWhiteSpace(r.HabTel) || !string.IsNullOrWhiteSpace(r.Comentarios)
+        || !string.IsNullOrWhiteSpace(r.Dieta);
+
+    /// <summary>Valida y guarda las restricciones dietarias en la fila (no guarda en la base). Devuelve el error, si hay.</summary>
+    private static string? AplicarDieta(Reserva reserva, List<DietaDto> dieta, string? otra)
+    {
+        var (guardado, error) = DietaReserva.Armar(dieta);
+        if (error is not null) return error;
+        reserva.Dieta = guardado;
+        var texto = otra?.Trim() ?? "";
+        reserva.DietaOtra = dieta.Any(d => d.Tipo == DietaReserva.Otra) && texto.Length > 0
+            ? (texto.Length > 40 ? texto[..40] : texto)
+            : null;
+        return null;
+    }
 
     private Task<bool> TurnoCerradoAsync(Reserva reserva) =>
         _diaService.TurnoCerradoAsync(reserva.Fecha, reserva.Turno, reserva.SalonId);

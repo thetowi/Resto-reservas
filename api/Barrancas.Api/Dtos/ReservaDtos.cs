@@ -41,8 +41,16 @@ public record ReservaDto(
     int? SectorId = null,
     // Fila de una venta de un evento (ver Models/VentaEvento.cs): el
     // desglose de comensales y lo que le falta. Null en las demás.
-    VentaEnReservaDto? Venta = null
+    VentaEnReservaDto? Venta = null,
+    // Restricciones dietarias (ver Models/DietaReserva.cs): cuáles y para
+    // cuántas personas, y el texto de «otra».
+    List<DietaDto>? Dieta = null,
+    string? DietaOtra = null
 );
+
+// Una restricción dietaria de una reserva: Tipo (ver DietaReserva.Tipos) y
+// para cuántas personas de la mesa (0 = «?», todavía no se sabe cuántos).
+public record DietaDto(string Tipo, int Cantidad);
 
 // después
 public record TurnoDataDto(
@@ -118,5 +126,9 @@ public record ActualizarReservaRequest(
     string? Comentarios,
     bool? Asistio,
     bool? PidioMesa,
-    bool? Retirada
+    bool? Retirada,
+    // Restricciones dietarias: la lista completa (vacía = sin ninguna); null
+    // = no tocar. DietaOtra solo cuenta si viene «otra».
+    List<DietaDto>? Dieta = null,
+    string? DietaOtra = null
 );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ResumenDieta } from "./Dieta";
 import TurnoCerrado, { Persiana } from "./TurnoCerrado";
 import { ApiError, crearReserva, reducirSalonPorTurno, toggleCierre } from "@/lib/api";
 import type { Espera, FechaCerradaWeb, Mesa, Salon, Turno, TurnoData } from "@/lib/types";
@@ -364,6 +365,9 @@ export default function ShiftSection({
                   </th>
                   <th className="px-1.5 py-1.5 text-left">Pax</th>
                   <th className="px-1.5 py-1.5 text-left">Apellido / Nombre</th>
+                  <th className="px-1.5 py-1.5 text-left" title="Restricciones dietarias: celíaco, diabético, vegano…">
+                    Dieta
+                  </th>
                   <th className="px-1.5 py-1.5 text-left">Hab / Tel</th>
                   <th className="px-1.5 py-1.5 text-left">Comentarios</th>
                   <th className="px-1.5 py-1.5 text-left">Asistió</th>
@@ -399,6 +403,11 @@ export default function ShiftSection({
             </table>
             {capasArrastre}
           </div>
+          {reservas.some((r) => r.dieta?.length) && (
+            <div className="mt-2.5 border-t border-borde pt-2.5">
+              <ResumenDieta reservas={reservas} />
+            </div>
+          )}
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-borde pt-2.5">
             {evento ? (
               <ResumenCocina reservas={reservas} evento={evento} />

@@ -1,4 +1,5 @@
 import { getLlave, getToken, cerrarSesion, setToken } from "./auth";
+import type { Dieta } from "./dieta";
 import type {
   CalendarioDia,
   DispositivoSesion,
@@ -237,6 +238,9 @@ export type ActualizarReservaPayload = Partial<{
   asistio: boolean;
   pidioMesa: boolean;
   retirada: boolean;
+  // Restricciones dietarias: la lista completa ([] = ninguna) y el texto de «otra».
+  dieta: Dieta[];
+  dietaOtra: string | null;
 }>;
 
 export function patchReserva(id: number, payload: ActualizarReservaPayload) {
@@ -286,6 +290,9 @@ export function restaurarReserva(r: Reserva, reservaWebId: number | null) {
       recibidaEn: r.recibidaEn ?? null,
       recibidaPor: r.recibidaPor ?? null,
       sectorId: r.sectorId ?? null,
+      // Restricciones dietarias que tenía.
+      dieta: r.dieta ?? [],
+      dietaOtra: r.dietaOtra ?? null,
     }),
   });
 }

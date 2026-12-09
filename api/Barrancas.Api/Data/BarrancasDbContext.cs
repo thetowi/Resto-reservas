@@ -153,6 +153,8 @@ public class BarrancasDbContext : DbContext
                 modelBuilder.Entity<Reserva>(e =>
         {
             e.HasIndex(r => new { r.Fecha, r.Turno, r.SalonId });
+            e.Property(r => r.Dieta).HasMaxLength(200);
+            e.Property(r => r.DietaOtra).HasMaxLength(40);
             e.HasOne(r => r.Salon)
                 .WithMany()
                 .HasForeignKey(r => r.SalonId)
@@ -305,6 +307,8 @@ public class BarrancasDbContext : DbContext
 
         modelBuilder.Entity<ReservaWeb>(e =>
         {
+            e.Property(x => x.Dieta).HasMaxLength(200);
+            e.Property(x => x.DietaOtra).HasMaxLength(40);
             e.HasIndex(x => x.Fecha);
             e.HasIndex(x => x.ReservaId);
             // SetNull (no Cascade): si se quita la fila de la grilla, el

@@ -36,6 +36,12 @@ public class ReservaWeb
     public string? Ocasion { get; set; }
     public string? Comentarios { get; set; }
 
+    // Restricciones dietarias que marco el cliente (mismo formato que
+    // Reserva.Dieta / DietaOtra, ver DietaReserva). Se copian a la fila al
+    // entrar a la grilla.
+    public string? Dieta { get; set; }
+    public string? DietaOtra { get; set; }
+
     public EstadoReservaWeb Estado { get; set; }
 
     // Quien la confirmo a mano (las que quedaron como solicitud), y quien la

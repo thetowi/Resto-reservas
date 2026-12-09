@@ -31,6 +31,11 @@ public class Reserva
     public string? Nombre { get; set; }
     public string? HabTel { get; set; }
     public string? Comentarios { get; set; }
+
+    // Restricciones dietarias (ver DietaReserva): «celiaco:2;lactosa:1» y,
+    // si hay «otra», su texto en DietaOtra.
+    public string? Dieta { get; set; }
+    public string? DietaOtra { get; set; }
     public bool Asistio { get; set; }
 
     // Se tildo cuando la mesa fue pedida especificamente (por telefono, o el

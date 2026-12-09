@@ -66,6 +66,8 @@ public record PublicoDisponibilidadDto(DateOnly Fecha, bool Bloqueada, List<Publ
 
 // Sitio: campo trampa (honeypot) que el formulario real deja siempre vacio;
 // si viene con algo, es un bot llenando todos los campos.
+// Dieta / DietaOtra: restricciones alimentarias que marco el cliente
+// (opcional; cantidad 0 = «no sé cuántos», tope: Pax). Ver DietaReserva.
 public record PublicoReservaRequest(
     DateOnly Fecha,
     int SalonId,
@@ -78,7 +80,9 @@ public record PublicoReservaRequest(
     string? Ocasion,
     string? Comentarios,
     bool AceptaPrivacidad,
-    string? Sitio);
+    string? Sitio,
+    List<DietaDto>? Dieta = null,
+    string? DietaOtra = null);
 
 // Estado: "confirmada" | "pendiente" (solicitud que confirma el equipo).
 public record PublicoReservaResultado(
