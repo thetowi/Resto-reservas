@@ -37,7 +37,9 @@ export default function AdminUsuariosPage() {
       </div>
 
       <p className="mb-4 text-sm text-tinta-suave">
-        Las cuentas son con las que se entra a la app (usuario/contraseña + rol Admin o Staff).
+        Las cuentas son con las que se entra a la app (usuario/contraseña + rol). <b className="text-tinta">Admin</b> hace todo.{" "}
+        <b className="text-tinta">Staff</b> (recepción) carga reservas en las filas vacías de la planilla y cambia o vacía solo las que cargó;
+        las de otros usuarios las ve bloqueadas, y no toca mesas, horarios, tildes ni la configuración.
       </p>
 
       <PanelCuentas />

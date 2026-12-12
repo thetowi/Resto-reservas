@@ -1,5 +1,6 @@
 "use client";
 
+import { claveTurnoVentas, tomarPedidoVentas } from "@/lib/irAVentas";
 import { useEffect, useRef, useState } from "react";
 import { ResumenDieta } from "./Dieta";
 import TurnoCerrado, { Persiana } from "./TurnoCerrado";
@@ -76,6 +77,17 @@ export default function ShiftSection({
   const pestana: PestanaEvento =
     evento && pestanaElegida?.eventoId === evento.id ? pestanaElegida.pestana : fecha > todayISO() ? "ventas" : "reservas";
   const elegirPestana = (p: PestanaEvento) => evento && setPestanaElegida({ eventoId: evento.id, pestana: p });
+  // Llegó desde Eventos con «Ver ventas» o «+ Cargar venta» (lib/irAVentas.ts).
+  const [abrirNueva, setAbrirNueva] = useState(false);
+  const eventoId = evento?.id ?? null;
+  useEffect(() => {
+    if (eventoId === null) return;
+    const p = tomarPedidoVentas(claveTurnoVentas(fecha, turno, salonId));
+    if (!p) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPestanaElegida({ eventoId, pestana: "ventas" });
+    if (p.nueva) setAbrirNueva(true);
+  }, [eventoId, fecha, turno, salonId]);
   const [enviandoCierre, setEnviandoCierre] = useState(false);
 
   // "Reducir salón" (ver ReduccionesController del lado del backend): sacar
@@ -238,7 +250,13 @@ export default function ShiftSection({
             reservas={reservas.length}
             ventas={ventasEvento.datos?.ventas.length ?? null}
           />
-          <PanelVentas datos={ventasEvento.datos} onDatos={ventasEvento.setDatos} error={ventasEvento.error} />
+          <PanelVentas
+            datos={ventasEvento.datos}
+            onDatos={ventasEvento.setDatos}
+            error={ventasEvento.error}
+            abrirNueva={abrirNueva}
+            onNuevaAbierta={() => setAbrirNueva(false)}
+          />
         </div>
       </section>
     );
@@ -283,6 +301,19 @@ export default function ShiftSection({
               )}
             </div>
           </div>
+
+          {!admin && (
+            <div className="aviso-staff mb-3" role="note">
+              <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="9" rx="2" />
+                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+              </svg>
+              <span>
+                <b>Usuario Staff.</b> Podés cargar reservas en las filas vacías y cambiar o vaciar las que cargaste vos (las marcadas «Tuya»).
+                Las reservas de otros usuarios quedan en gris y bloqueadas: para cambiarlas, o para mesas y tildes, pedíselo a un administrador.
+              </span>
+            </div>
+          )}
 
           {evento ? (
             <>
@@ -412,12 +443,16 @@ export default function ShiftSection({
             {evento ? (
               <ResumenCocina reservas={reservas} evento={evento} />
             ) : (
-              <button
-                onClick={() => crearReserva(fecha, turno, salonId).catch(() => {})}
-                className="rounded-lg border border-dashed border-arena px-3.5 py-1.5 text-sm hover:bg-arena-suave"
-              >
-                + Agregar reserva
-              </button>
+              admin ? (
+                <button
+                  onClick={() => crearReserva(fecha, turno, salonId).catch(() => {})}
+                  className="rounded-lg border border-dashed border-arena px-3.5 py-1.5 text-sm hover:bg-arena-suave"
+                >
+                  + Agregar reserva
+                </button>
+              ) : (
+                <span />
+              )
             )}
             <div className="flex gap-4.5 text-sm text-tinta-suave">
               <span>
@@ -439,6 +474,7 @@ export default function ShiftSection({
             reservas={reservas}
             fecha={fecha}
             turno={turno}
+            soloLectura={!admin}
           />
           <EsperaPanel
             fecha={fecha}
@@ -446,6 +482,7 @@ export default function ShiftSection({
             salonId={salonId}
             lista={espera}
             onListaActualizada={onEsperaActualizada}
+            soloLectura={!admin}
           />
         </div>
       </div>

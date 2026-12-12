@@ -50,11 +50,20 @@ public class VentaEvento
 
     public string? Comentarios { get; set; }
 
+    // Restricciones dietarias de la mesa (mismo formato que Reserva.Dieta,
+    // ver DietaReserva). Se guardan aunque todavía no haya pagado; al pasar
+    // a la planilla la fila las copia, y si se cambian en la fila vuelven acá.
+    public string? Dieta { get; set; }
+    public string? DietaOtra { get; set; }
+
     // La fila de la planilla, cuando ya pasó a Reservas.
     public int? ReservaId { get; set; }
 
     public DateTime CreadaEn { get; set; } = DateTime.UtcNow;
     public string? CreadaPor { get; set; }
+    // Quién la cargó (Usuario.Id): un Staff solo edita o borra las suyas.
+    // Null en las de antes de esto (cuentan como de un administrador).
+    public int? CreadaPorId { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     public int Pax => Adultos + Menores + SinCargo;

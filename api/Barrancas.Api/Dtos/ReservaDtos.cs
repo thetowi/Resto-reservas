@@ -45,7 +45,10 @@ public record ReservaDto(
     // Restricciones dietarias (ver Models/DietaReserva.cs): cuáles y para
     // cuántas personas, y el texto de «otra».
     List<DietaDto>? Dieta = null,
-    string? DietaOtra = null
+    string? DietaOtra = null,
+    // Usuario (Id) que la cargó en la fila vacía (ver Reserva.CargadaPorId):
+    // el panel de un Staff marca las suyas y bloquea lo de los demás.
+    int? CargadaPorId = null
 );
 
 // Una restricción dietaria de una reserva: Tipo (ver DietaReserva.Tipos) y

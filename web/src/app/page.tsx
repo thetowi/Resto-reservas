@@ -1,5 +1,6 @@
 "use client";
 
+import { claveTurnoVentas, pedirVentas } from "@/lib/irAVentas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HubConnectionState, type HubConnection } from "@microsoft/signalr";
@@ -138,6 +139,9 @@ export default function HomePage() {
     if (f && /^\d{4}-\d{2}-\d{2}$/.test(f)) setFecha(f);
     if (t === "almuerzo" || t === "cena" || t === "merienda") setTurno(t);
     if (Number.isInteger(s) && s > 0) setSalonId(s);
+    // Desde Eventos (app/eventos): ir derecho a la pestaña Ventas.
+    const v = params.get("ventas");
+    if (v && f && t && s > 0) pedirVentas(claveTurnoVentas(f, t, s), v === "nueva");
     if (f || t || s) window.history.replaceState(null, "", "/");
     setListo(true);
   }, [router]);

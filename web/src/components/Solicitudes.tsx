@@ -96,8 +96,9 @@ export function TarjetaSolicitud({
   r: ReservaWeb;
   resaltada: boolean;
   actualizacion: number;
-  onAprobar: () => void;
-  onRechazar: () => void;
+  // Staff: ve la solicitud, pero aprobar o rechazar lo hace un administrador.
+  onAprobar?: () => void;
+  onRechazar?: () => void;
 }) {
   const ch = useChequeo(r.id, actualizacion);
   const ref = useRef<HTMLElement>(null);
@@ -138,16 +139,22 @@ export function TarjetaSolicitud({
         <Chequeo ch={ch} r={r} />
       </div>
       <div className="col-span-2 flex items-center gap-2 md:col-span-1">
-        <button type="button" onClick={onAprobar} className="h-[38px] rounded-[11px] bg-asistio px-3.5 text-[13.5px] font-bold text-[#04221c] hover:brightness-95">
-          ✓ Aprobar
-        </button>
-        <button
-          type="button"
-          onClick={onRechazar}
-          className="h-[38px] rounded-[11px] border border-ocupada/30 bg-ocupada-suave px-3.5 text-[13.5px] font-bold text-ocupada [[data-theme=dark]_&]:border-[#4a2024] [[data-theme=dark]_&]:bg-[#3a1418] [[data-theme=dark]_&]:text-[#ff8a8a]"
-        >
-          ✕ Rechazar
-        </button>
+        {onAprobar && onRechazar ? (
+          <>
+            <button type="button" onClick={onAprobar} className="h-[38px] rounded-[11px] bg-asistio px-3.5 text-[13.5px] font-bold text-[#04221c] hover:brightness-95">
+              ✓ Aprobar
+            </button>
+            <button
+              type="button"
+              onClick={onRechazar}
+              className="h-[38px] rounded-[11px] border border-ocupada/30 bg-ocupada-suave px-3.5 text-[13.5px] font-bold text-ocupada [[data-theme=dark]_&]:border-[#4a2024] [[data-theme=dark]_&]:bg-[#3a1418] [[data-theme=dark]_&]:text-[#ff8a8a]"
+            >
+              ✕ Rechazar
+            </button>
+          </>
+        ) : (
+          <span className="text-[12.5px] text-tinta-suave">La aprueba o rechaza un administrador.</span>
+        )}
         {numero && (
           <a
             href={linkWhatsApp(numero, r.nombre, r.fecha, r.hora)}

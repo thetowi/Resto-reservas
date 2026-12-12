@@ -308,7 +308,11 @@ export default function ReservarPage() {
   function cargarCalendario(paxCal: number) {
     if (!config) return;
     setDiasCal(null);
+    // Como al confirmar (ESPERA_MINIMA_MS): si responde muy rápido, la
+    // animación igual se ve un instante en vez de parpadear.
+    const inicio = Date.now();
     getDiasPublicos(paxCal, config.diasAdelante + 1)
+      .then((d) => new Promise<DiaPublico[]>((ok) => setTimeout(() => ok(d), Math.max(0, ESPERA_MINIMA_MS - (Date.now() - inicio)))))
       .then(setDiasCal)
       .catch((e) => setAviso(e instanceof ErrorReserva ? e.message : "No pudimos cargar el calendario."));
   }
@@ -517,7 +521,10 @@ export default function ReservarPage() {
                 </button>
               </div>
               {!dias ? (
-                <div className="rv-cargando chico" role="status">Buscando días con lugar…</div>
+                <div className="rv-buscando" role="status">
+                  <LoaderSillas size={22} />
+                  Buscando días con lugar…
+                </div>
               ) : (
                 <div className="rv-dias" role="group" aria-label="Días">
                   {dias.map((d, i) => {
@@ -1181,9 +1188,29 @@ function Calendario({
         ))}
       </div>
       {!dias ? (
-        <div className="rv-cargando chico" role="status">
-          Buscando días con lugar…
-        </div>
+        // Mientras busca (opción A2 del mockup capax-calendario-cargando-v2):
+        // el mes ya dibujado, una ola en diagonal que recorre los días y los
+        // puntos prendidos con un color que va corriendo por el mes.
+        <>
+          <div className="rv-cal-dias cargando" aria-hidden="true">
+            {Array.from({ length: hueco }, (_, i) => (
+              <span key={`h${i}`} />
+            ))}
+            {Array.from({ length: enMes }, (_, i) => {
+              const k = hueco + i;
+              return (
+                <span key={i} className="rv-cal-dia esq" style={{ ["--k" as string]: (k % 7) + Math.floor(k / 7) }}>
+                  {i + 1}
+                  <i />
+                </span>
+              );
+            })}
+          </div>
+          <div className="rv-buscando" role="status">
+            <LoaderSillas size={22} />
+            Buscando días con lugar…
+          </div>
+        </>
       ) : (
         <div className="rv-cal-dias">
           {Array.from({ length: hueco }, (_, i) => (
@@ -1407,9 +1434,9 @@ function Pie() {
   );
 }
 
-function LoaderSillas() {
+function LoaderSillas({ size = 56 }: { size?: number }) {
   return (
-    <svg className="rv-loader" viewBox="0 0 48 48" width={56} height={56} aria-hidden="true">
+    <svg className="rv-loader" viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
       <g fill="none" strokeWidth={5.2} strokeLinecap="round">
         {ARCOS_SILLAS.map((d, i) => (
           <path key={i} d={d} style={{ ["--i" as string]: i }} />

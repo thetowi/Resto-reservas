@@ -11,6 +11,7 @@ import { fechaCorta, linkWhatsApp, numeroWhatsApp } from "@/lib/whatsapp";
 import { IconoWhatsApp } from "@/components/BorrarReserva";
 import { esNuevaWeb, guardarVistoWeb, leerVistoWeb } from "@/lib/avisosWeb";
 import { DialogoAprobar, DialogoRechazar, DietaWeb, TarjetaSolicitud } from "@/components/Solicitudes";
+import { usePermisos } from "@/lib/permisos";
 
 // Reservas por el link: todas las que hicieron los clientes desde /reservar,
 // de cualquier dia y salon, incluidas las canceladas (el registro queda
@@ -71,6 +72,8 @@ function quienCancelo(r: ReservaWeb) {
 export default function ReservasWebPage() {
   const router = useRouter();
   const [listo, setListo] = useState(false);
+  // Staff: ve todo, pero no aprueba ni rechaza (ver lib/permisos.ts).
+  const { admin } = usePermisos();
   const [reservas, setReservas] = useState<ReservaWeb[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("pendiente");
@@ -228,8 +231,8 @@ export default function ReservasWebPage() {
                 r={r}
                 resaltada={resaltada === r.id}
                 actualizacion={vuelta}
-                onAprobar={() => setDialogo({ tipo: "aprobar", r })}
-                onRechazar={() => setDialogo({ tipo: "rechazar", r })}
+                onAprobar={admin ? () => setDialogo({ tipo: "aprobar", r }) : undefined}
+                onRechazar={admin ? () => setDialogo({ tipo: "rechazar", r }) : undefined}
               />
             ))
           )}

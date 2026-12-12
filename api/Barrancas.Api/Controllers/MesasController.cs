@@ -22,13 +22,13 @@ namespace Barrancas.Api.Controllers;
 ///
 /// La mayoria de estos endpoints son exclusivos de Admin: Staff puede ver el
 /// plano (mesas + ocupacion) en modo lectura desde /plano, pero no crear,
-/// mover ni borrar mesas. La excepcion es <see cref="DividirEnDos"/> (dividir
-/// una mesa al toque desde "Mesas disponibles" en la pantalla de reservas):
-/// esa la puede usar cualquiera de los dos roles, para no depender de que
-/// haya un Admin disponible durante el servicio — por eso el atributo de rol
-/// se pone accion por accion en vez de en la clase entera (mismo patron que
-/// ElementosPlanoController). La lectura de la lista de mesas en si vive en
-/// MetaController (GET /api/meta), abierta a cualquier rol autenticado.
+/// mover ni borrar mesas. Desde el 12/12/2026 tampoco dividir, unir ni
+/// renombrar mesas por turno (antes Staff podia, para no depender de un
+/// Admin en el servicio): Staff solo carga datos en la planilla (ver los
+/// permisos en ReservasController). El atributo de rol se pone accion por
+/// accion porque la clase entera sigue abierta a la lectura. La lectura de
+/// la lista de mesas en si vive en MetaController (GET /api/meta), abierta a
+/// cualquier rol autenticado.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -208,10 +208,10 @@ public class MesasController : ControllerBase
     /// parte la mesa entera al medio en dos mesas nuevas e independientes,
     /// "{codigo}a" y "{codigo}b", sin pedir ningun dato — pensada para
     /// resolver una mesa grande en dos chicas al toque, sin entrar a
-    /// /admin/mesas. Abierta a Admin y Staff (ver el comentario de la
-    /// clase). Las dos mitades heredan el salon de la mesa que se divide.
+    /// /admin/mesas. Solo Admin (ver el comentario de la clase). Las dos mitades heredan el salon de la mesa que se divide.
     /// </summary>
     [HttpPost("{id:int}/dividir-en-dos")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<List<MesaDto>>> DividirEnDos(int id)
     {
         var padre = await _db.Mesas.Include(m => m.Divisiones).FirstOrDefaultAsync(m => m.Id == id);
@@ -284,9 +284,10 @@ public class MesasController : ControllerBase
     /// indicada — cualquier otro turno o dia sigue viendo la mesa entera. Pide
     /// cuantos pax van a cada mitad (no reparte al medio solo): las dos tienen
     /// que sumar exactamente la capacidad de la mesa base, para no crear ni
-    /// perder pax. Abierta a Admin y Staff (ver comentario de la clase).
+    /// perder pax. Solo Admin (ver comentario de la clase).
     /// </summary>
     [HttpPost("{id:int}/dividir-turno")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult> DividirPorTurno(int id, DividirPorTurnoRequest req)
     {
         var padre = await _db.Mesas.FirstOrDefaultAsync(m => m.Id == id);
@@ -421,6 +422,7 @@ public class MesasController : ControllerBase
     /// reservas).
     /// </summary>
     [HttpPost("{id:int}/unir-turno")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult> UnirPorTurno(int id, UnirPorTurnoRequest req)
     {
         var division = await _db.DivisionesMesaTurno.FirstOrDefaultAsync(d =>
@@ -464,6 +466,7 @@ public class MesasController : ControllerBase
     /// guardado, no crea uno segundo.
     /// </summary>
     [HttpPost("{id:int}/guardar-default-division")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult> GuardarDefaultDivision(int id)
     {
         var division = await _db.DivisionesMesaTurno.FirstOrDefaultAsync(d =>
@@ -512,11 +515,12 @@ public class MesasController : ControllerBase
     /// Codigo real de la mesa — solo hace que ESE turno la vea con otro
     /// numero. Caso tipico: se corrio la mesa "55" junto a la ventana y por
     /// esta noche se la quiere ver como "48". Al terminar el turno deja de
-    /// aplicarse solo. Abierta a Admin y Staff (ver comentario de la clase).
+    /// aplicarse solo. Solo Admin (ver comentario de la clase).
     /// Volver a llamar a este mismo endpoint sobre una mesa ya renombrada
     /// actualiza el renombre (no crea uno segundo).
     /// </summary>
     [HttpPost("{id:int}/renombrar-turno")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult> RenombrarPorTurno(int id, RenombrarPorTurnoRequest req)
     {
         var mesa = await _db.Mesas.FirstOrDefaultAsync(m => m.Id == id);
@@ -571,6 +575,7 @@ public class MesasController : ControllerBase
     /// turno siguiente). Se pide con el Id real de la mesa.
     /// </summary>
     [HttpPost("{id:int}/revertir-nombre-turno")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult> RevertirNombrePorTurno(int id, RevertirNombrePorTurnoRequest req)
     {
         var renombre = await _db.RenombresMesaTurno.FirstOrDefaultAsync(r =>

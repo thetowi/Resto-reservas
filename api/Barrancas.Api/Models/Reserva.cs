@@ -76,6 +76,13 @@ public class Reserva
     public DateTime? RecibidaEn { get; set; }
     public string? RecibidaPor { get; set; }
 
+    // El usuario del panel (Usuario.Id) que empezó a cargar esta reserva en
+    // la fila vacía: un Staff solo puede cambiar o vaciar las suyas (en las
+    // de otros, solo completar lo que está vacío). Null en las filas vacías,
+    // en las del link, del bot y de eventos, y en las de antes de esto
+    // (cuentan como de un administrador). Ver ReservasController.
+    public int? CargadaPorId { get; set; }
+
     // Reserva de un grupo que ocupa un sector completo en este turno (ver
     // Models/SectorTurno.cs): el sector. Null en las reservas comunes.
     public int? SectorId { get; set; }

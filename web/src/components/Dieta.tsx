@@ -32,6 +32,7 @@ export function CeldaDieta({
   detalle,
   onGuardar,
   compacta = false,
+  editable = true,
 }: {
   dieta: Dieta[] | null | undefined;
   otra: string | null | undefined;
@@ -41,6 +42,8 @@ export function CeldaDieta({
   detalle?: string;
   onGuardar: (dieta: Dieta[], otra: string | null) => void;
   compacta?: boolean;
+  // Un Staff en una reserva ajena con dieta cargada: solo la ve (sin «Editar»).
+  editable?: boolean;
 }) {
   const lista = dieta ?? [];
   const [ver, setVer] = useState<DOMRect | null>(null);
@@ -49,7 +52,9 @@ export function CeldaDieta({
   const texto = textoDieta(lista, otra);
 
   function tocar() {
-    if (lista.length === 0) setEditando(true);
+    if (lista.length === 0) {
+      if (editable) setEditando(true);
+    }
     else setVer(boton.current?.getBoundingClientRect() ?? null);
   }
 
@@ -61,7 +66,8 @@ export function CeldaDieta({
         ref={boton}
         type="button"
         onClick={tocar}
-        className={`dieta-celda ${lista.length === 0 ? "vacia" : ""} ${compacta ? "compacta" : ""}`}
+        disabled={!editable && lista.length === 0}
+        className={`dieta-celda ${lista.length === 0 ? "vacia" : ""} ${compacta ? "compacta" : ""} ${!editable && lista.length === 0 ? "bloqueada" : ""}`}
         title={texto || "Agregar restricciones dietarias"}
         aria-label={lista.length === 0 ? `Agregar restricciones dietarias${nombre ? ` de ${nombre}` : ""}` : `Restricciones dietarias: ${texto}`}
       >
@@ -87,10 +93,14 @@ export function CeldaDieta({
           dieta={lista}
           otra={otra}
           onCerrar={() => setVer(null)}
-          onEditar={() => {
-            setVer(null);
-            setEditando(true);
-          }}
+          onEditar={
+            editable
+              ? () => {
+                  setVer(null);
+                  setEditando(true);
+                }
+              : undefined
+          }
         />
       )}
       {editando && (
@@ -125,7 +135,8 @@ function VerDieta({
   dieta: Dieta[];
   otra: string | null | undefined;
   onCerrar: () => void;
-  onEditar: () => void;
+  // Sin onEditar (reserva ajena para un Staff): solo se ve.
+  onEditar?: () => void;
 }) {
   const caja = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -179,15 +190,71 @@ function VerDieta({
           </li>
         ))}
       </ul>
-      <button type="button" className="dieta-editar" onClick={onEditar} autoFocus>
-        Editar
-      </button>
+      {onEditar ? (
+        <button type="button" className="dieta-editar" onClick={onEditar} autoFocus>
+          Editar
+        </button>
+      ) : (
+        <p className="dieta-resumen">Esta reserva la cargó otro usuario: solo un administrador la puede cambiar.</p>
+      )}
     </div>,
     document.body,
   );
 }
 
 // ---------------------------------------------------------------- ventana
+
+/**
+ * Las 8 restricciones para marcar, con su contador al marcarlas (arranca en
+ * «?»). marcadas: tipo → cantidad (0 = «?»); onCambiar con null = desmarcar.
+ * La usan la ventana de la planilla y la hoja de venta de un evento.
+ */
+export function GrillaDieta({
+  marcadas,
+  tope,
+  onCambiar,
+}: {
+  marcadas: Partial<Record<TipoDieta, number>>;
+  tope: number;
+  onCambiar: (tipo: TipoDieta, valor: number | null) => void;
+}) {
+  return (
+    <div className="dieta-grilla">
+      {DIETAS.map((d) => {
+        const on = marcadas[d.tipo] !== undefined;
+        const n = marcadas[d.tipo] ?? 0;
+        return (
+          <div key={d.tipo} className={`dieta-op dt-${d.tipo} ${on ? "on" : ""}`}>
+            <button
+              type="button"
+              className="dieta-op-toggle"
+              aria-pressed={on}
+              title={d.detalle || undefined}
+              // Al marcarla arranca en «?»: con + se dice cuántos, si se sabe.
+              onClick={() => onCambiar(d.tipo, on ? null : 0)}
+            >
+              <CirculoDieta tipo={d.tipo} size={30} />
+              <span>{d.nombre}</span>
+            </button>
+            {on && (
+              <span className="dieta-cont">
+                <button type="button" aria-label={`Una persona menos con ${d.nombre}`} disabled={n === 0} onClick={() => onCambiar(d.tipo, n - 1)}>
+                  −
+                </button>
+                <output aria-label={`Personas con ${d.nombre}`} title={n === 0 ? "No se sabe cuántos" : undefined}>
+                  {n === 0 ? "?" : n}
+                </output>
+                <button type="button" aria-label={`Una persona más con ${d.nombre}`} disabled={n >= tope} onClick={() => onCambiar(d.tipo, n + 1)}>
+                  +
+                </button>
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 function ModalDieta({
   dieta,
@@ -286,40 +353,7 @@ function ModalDieta({
           </button>
         </div>
 
-        <div className="dieta-grilla">
-          {DIETAS.map((d) => {
-            const on = marcada(d.tipo);
-            const n = borrador[d.tipo] ?? 0;
-            return (
-              <div key={d.tipo} className={`dieta-op dt-${d.tipo} ${on ? "on" : ""}`}>
-                <button
-                  type="button"
-                  className="dieta-op-toggle"
-                  aria-pressed={on}
-                  title={d.detalle || undefined}
-                  // Al marcarla arranca en «?»: con + se dice cuántos, si se sabe.
-                  onClick={() => cambiar(d.tipo, on ? null : 0)}
-                >
-                  <CirculoDieta tipo={d.tipo} size={30} />
-                  <span>{d.nombre}</span>
-                </button>
-                {on && (
-                  <span className="dieta-cont">
-                    <button type="button" aria-label={`Una persona menos con ${d.nombre}`} disabled={n === 0} onClick={() => cambiar(d.tipo, n - 1)}>
-                      −
-                    </button>
-                    <output aria-label={`Personas con ${d.nombre}`} title={n === 0 ? "No se sabe cuántos" : undefined}>
-                      {n === 0 ? "?" : n}
-                    </output>
-                    <button type="button" aria-label={`Una persona más con ${d.nombre}`} disabled={n >= tope} onClick={() => cambiar(d.tipo, n + 1)}>
-                      +
-                    </button>
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <GrillaDieta marcadas={borrador} tope={tope} onCambiar={cambiar} />
 
         {marcada("otra") ? (
           <input

@@ -174,6 +174,7 @@ public class SectoresService
                 }
                 fila.RecibidaEn = DateTime.UtcNow;
                 fila.RecibidaPor = usuario;
+                fila.CargadaPorId = null;
                 fila.Asistio = false;
                 fila.Retirada = false;
             }

@@ -10,6 +10,7 @@ import { useConfirm } from "./ConfirmProvider";
 import BorrarReserva, { filaConDatos } from "./BorrarReserva";
 import { AsaArrastre, type Arrastre } from "./ArrastreReservas";
 import { cuandoLlego, quienLaCargo, tieneReserva } from "@/lib/llegada";
+import { MOTIVO_BLOQUEO, MOTIVO_SOLO_ADMIN, esMia, puedeEditarFila, usePermisos } from "@/lib/permisos";
 
 interface Props {
   reserva: Reserva;
@@ -41,7 +42,7 @@ interface Props {
 function elementosFocables(contenedor: ParentNode): HTMLElement[] {
   return Array.from(
     contenedor.querySelectorAll<HTMLElement>(
-      "input:not(:disabled), select:not(:disabled), button.selector-mesas:not(:disabled)",
+      "input:not(:disabled):not([readonly]), select:not(:disabled), button.selector-mesas:not(:disabled)",
     ),
   );
 }
@@ -144,6 +145,14 @@ export default function ReservaRow({
   sectorDelGrupo,
 }: Props) {
   const { confirmar } = useConfirm();
+  // Staff (ver lib/permisos.ts): completa lo vacío y cambia o vacía lo suyo;
+  // mesas, hora, tildes y filas quedan para un Admin.
+  const permisos = usePermisos();
+  const staff = !permisos.admin;
+  const mia = staff && esMia(reserva, permisos);
+  // Reserva de otro usuario: toda la fila en gris con un candadito junto a
+  // la hora (mockup capax-staff-filas-bloqueadas, opción C).
+  const bloqueada = staff && !puedeEditarFila(reserva, permisos);
   const [local, setLocal] = useState(reserva);
   const focusedField = useRef<string | null>(null);
 
@@ -181,6 +190,15 @@ export default function ReservaRow({
   const venta = reserva.venta ?? null;
   const soloLectura = venta ? { readOnly: true, title: "Se edita en la pestaña Ventas", tabIndex: -1 } : {};
 
+  // Un campo de datos para un Staff: bloqueado (la reserva la cargó otro;
+  // el gris lo pone la fila, ver tr.fila-bloqueada) o libre (fila vacía o
+  // reserva suya), que se ve como cualquier celda.
+  function permisoCampo(placeholder: string) {
+    if (!bloqueada) return { className: "celda", placeholder };
+    return { className: "celda celda-bloqueada", placeholder: "", readOnly: true, tabIndex: -1, title: MOTIVO_BLOQUEO };
+  }
+  const tildeStaff = staff ? { disabled: true, title: MOTIVO_SOLO_ADMIN } : {};
+
   useEffect(() => {
     setLocal((prev) => {
       const next: Reserva = { ...reserva };
@@ -216,21 +234,24 @@ export default function ReservaRow({
   // que el gris genérico --color-arena-suave que se usa en hovers de
   // botones — ver globals.css) para que se distingan a simple vista sin
   // depender del hover. Prioridad de colores (la primera condicion que se
-  // cumple gana): "Asistio" (verde lima, --color-fila-asistio) > "Retirada"
+  // cumple gana): para un Staff, la reserva de otro usuario (gris
+  // bloqueado, aunque tenga Asistió: el verde queda en el tilde) > "Asistio" (verde lima, --color-fila-asistio) > "Retirada"
   // (atenuada) > tolerancia vencida (ambar, todavia no llego) > intercalado
   // por defecto. Asistio queda por encima de Retirada a proposito: una vez
   // que se tildo que vino, el verde queda para siempre como registro de que
   // esa reserva se cumplio, aunque despues se tilde "Se fue" — la mesa se
   // libera igual para un walk-in (ver DiaService), eso no depende del color.
-  const filaClase = local.asistio
-    ? "bg-fila-asistio"
-    : local.retirada
-      ? "opacity-60"
-      : enTolerancia
-        ? "bg-aviso-suave"
-        : impar
-          ? "bg-fila-zebra hover:bg-fila-zebra-hover"
-          : "hover:bg-fila-zebra-hover";
+  const filaClase = bloqueada
+    ? `fila-bloqueada${local.retirada ? " opacity-60" : ""}`
+    : local.asistio
+      ? "bg-fila-asistio"
+      : local.retirada
+        ? "opacity-60"
+        : enTolerancia
+          ? "bg-aviso-suave"
+          : impar
+            ? "bg-fila-zebra hover:bg-fila-zebra-hover"
+            : "hover:bg-fila-zebra-hover";
 
   // Mientras se arrastra una reserva: la propia fila se atenua, las filas
   // vacias se marcan en verde (donde se puede soltar) y la que esta debajo
@@ -248,32 +269,33 @@ export default function ReservaRow({
 
   return (
     <tr
-      className={filaClase + claseArrastre + (efecto?.tipo === "asistio" ? " fila-ola" : "")}
+      className={filaClase + claseArrastre + (efecto?.tipo === "asistio" ? " fila-ola" : "") + (mia ? " fila-tuya" : "")}
       data-reserva-id={reserva.id}
       // El grupo que ocupa un sector completo se pinta del color del sector
       // (salvo que ya se haya tildado «Asistió», que tiene su propio verde).
       style={
-        sectorDelGrupo && !local.asistio
+        sectorDelGrupo && !local.asistio && !bloqueada
           ? { backgroundColor: `color-mix(in srgb, ${sectorDelGrupo.color} 30%, transparent)` }
           : undefined
       }
     >
       <td className="w-5 pr-0">
-        <AsaArrastre reserva={reserva} arrastre={venta ? undefined : arrastre} />
+        <AsaArrastre reserva={reserva} arrastre={venta || staff ? undefined : arrastre} />
       </td>
       <td className="w-16">
         <div className="relative">
           <input
-            className="celda"
+            className={staff ? "celda celda-fija" : "celda"}
             value={local.hora ?? ""}
             {...soloLectura}
+            {...(staff ? { readOnly: true, tabIndex: -1, title: MOTIVO_SOLO_ADMIN } : {})}
             onFocus={() => (focusedField.current = "hora")}
             onChange={(e) => commit("hora", e.target.value)}
             onBlur={() => onBlurTexto("hora")}
             onKeyDown={alPresionarTecla}
             placeholder="hh:mm"
           />
-          {enTolerancia && (
+          {enTolerancia && !staff && (
             <button
               type="button"
               onClick={() => onCambiarMesas([])}
@@ -296,6 +318,7 @@ export default function ReservaRow({
           onCambiar={onCambiarMesas}
           etiqueta={sectorDelGrupo ? `${sectorDelGrupo.nombre} (${local.mesaIds.length})` : undefined}
           animarCandado={efecto?.tipo === "pidio"}
+          soloLectura={staff}
         />
       </td>
       <td className="w-14 text-center">
@@ -306,6 +329,7 @@ export default function ReservaRow({
           aria-label="Pidió mesa"
           className={`chk chk-pidio ${local.pidioMesa ? "on" : ""}`}
           title="Tildar si la mesa fue pedida puntualmente (por llamada o el huésped la solicitó): bloquea el selector de Mesa"
+          {...tildeStaff}
           onKeyDown={alPresionarTecla}
           onClick={() => {
             const nuevo = !local.pidioMesa;
@@ -319,10 +343,12 @@ export default function ReservaRow({
       </td>
       <td className="w-14">
         <input
-          className="celda text-center"
           type="number"
           min={0}
-          placeholder="Ej: 4"
+          {...(() => {
+            const c = permisoCampo("Ej: 4");
+            return { ...c, className: `${c.className} text-center` };
+          })()}
           value={local.pax ?? ""}
           {...soloLectura}
           onFocus={() => (focusedField.current = "pax")}
@@ -338,14 +364,13 @@ export default function ReservaRow({
       <td>
         <div className="flex items-center gap-1">
           <input
-            className="celda"
+            {...permisoCampo("Apellido / Nombre")}
             value={local.nombre ?? ""}
             {...soloLectura}
             onFocus={() => (focusedField.current = "nombre")}
             onChange={(e) => commit("nombre", e.target.value)}
             onBlur={() => onBlurTexto("nombre")}
             onKeyDown={alPresionarTecla}
-            placeholder="Apellido / Nombre"
           />
           {venta ? <EtiquetaVenta venta={venta} /> : <EtiquetaOrigen origen={reserva.origen} estado={reserva.estado} />}
           {sectorDelGrupo && (
@@ -366,6 +391,7 @@ export default function ReservaRow({
           nombre={local.nombre}
           pax={local.pax}
           detalle={[local.hora, local.mesaCodigos.length ? `Mesa ${local.mesaCodigos.join(" + ")}` : null].filter(Boolean).join(" · ")}
+          editable={!bloqueada}
           onGuardar={(dieta, otra) => {
             commit("dieta", dieta);
             commit("dietaOtra", otra);
@@ -375,28 +401,26 @@ export default function ReservaRow({
       </td>
       <td className="w-24">
         <input
-          className="celda"
-          value={local.habTel ?? ""}
           // En la fila de una venta sí se edita: a un huésped se le carga la
           // habitación cuando ingresa (va a la venta).
           title={venta ? (venta.huesped ? "Habitación del huésped" : "Teléfono de la venta") : undefined}
+          {...permisoCampo(venta?.huesped ? "Hab." : "Hab / Tel")}
+          value={local.habTel ?? ""}
           onFocus={() => (focusedField.current = "habTel")}
           onChange={(e) => commit("habTel", e.target.value)}
           onBlur={() => onBlurTexto("habTel")}
           onKeyDown={alPresionarTecla}
-          placeholder={venta?.huesped ? "Hab." : "Hab / Tel"}
         />
       </td>
       <td>
         <input
-          className="celda"
+          {...permisoCampo("Comentarios")}
           value={local.comentarios ?? ""}
           {...soloLectura}
           onFocus={() => (focusedField.current = "comentarios")}
           onChange={(e) => commit("comentarios", e.target.value)}
           onBlur={() => onBlurTexto("comentarios")}
           onKeyDown={alPresionarTecla}
-          placeholder="Comentarios"
         />
       </td>
       <td className="text-center">
@@ -406,6 +430,7 @@ export default function ReservaRow({
           aria-checked={local.asistio}
           aria-label="Asistió"
           className={`chk chk-asistio ${local.asistio ? "on" : ""} ${efecto?.tipo === "asistio" ? "pop" : ""}`}
+          {...tildeStaff}
           onKeyDown={alPresionarTecla}
           onClick={() => {
             const nuevo = !local.asistio;
@@ -441,6 +466,7 @@ export default function ReservaRow({
           title={
             'Tildar cuando la reserva ya vino, comió y se fue: libera su mesa para un walk-in u otra reserva, sin borrar en qué mesa estuvo sentada (independiente de "Asistió")'
           }
+          {...tildeStaff}
           onKeyDown={alPresionarTecla}
           onClick={() => {
             commit("retirada", !local.retirada);
@@ -453,13 +479,13 @@ export default function ReservaRow({
         </button>
       </td>
       <td className="w-32">
-        <CeldaRecibida reserva={reserva} numero={numeroLlegada} ahora={ahora} />
+        <CeldaRecibida reserva={reserva} numero={numeroLlegada} ahora={ahora} tuya={mia} />
       </td>
       <td className="w-14 text-right whitespace-nowrap">
         {/* Tachito: borra la reserva y deja la fila (con su horario) para
             cargar otra. La × de al lado quita la fila entera. */}
-        {!venta && <BorrarReserva reserva={reserva} />}
-        {!venta && (
+        {!venta && (!staff || mia) && <BorrarReserva reserva={reserva} />}
+        {!venta && !staff && (
         <button
           title="Quitar fila"
           className="ml-1 text-tinta-suave opacity-40 hover:text-ocupada hover:opacity-100"
@@ -477,7 +503,7 @@ export default function ReservaRow({
 }
 
 // Columna «Recibida»: número de llegada, cuándo entró y quién la cargó.
-function CeldaRecibida({ reserva, numero, ahora }: { reserva: Reserva; numero?: number; ahora: Date }) {
+function CeldaRecibida({ reserva, numero, ahora, tuya = false }: { reserva: Reserva; numero?: number; ahora: Date; tuya?: boolean }) {
   if (!tieneReserva(reserva)) return null;
   if (!reserva.recibidaEn) {
     return (
@@ -508,6 +534,11 @@ function CeldaRecibida({ reserva, numero, ahora }: { reserva: Reserva; numero?: 
         </span>
         {quien && <span className="text-[11px] text-tinta-suave">{quien}</span>}
       </span>
+      {tuya && (
+        <span className="chip-tuya" title="La cargaste vos: la podés cambiar o vaciar">
+          Tuya
+        </span>
+      )}
     </div>
   );
 }
@@ -528,6 +559,8 @@ interface MesaSelectorProps {
   onCambiar: (ids: number[]) => void;
   // Texto corto en lugar de la lista de mesas (ej. "Terraza (13)").
   etiqueta?: string;
+  // Staff: se ven las mesas, pero no se eligen (ver lib/permisos.ts).
+  soloLectura?: boolean;
 }
 
 // Selector de mesas de una reserva: antes era un <select> de una sola
@@ -546,6 +579,7 @@ function MesaSelector({
   onCambiar,
   etiqueta,
   animarCandado = false,
+  soloLectura = false,
 }: MesaSelectorProps) {
   const [abierto, setAbierto] = useState(false);
   const [estilo, setEstilo] = useState<React.CSSProperties | null>(null);
@@ -635,9 +669,9 @@ function MesaSelector({
       <button
         ref={botonRef}
         type="button"
-        disabled={retirada}
-        aria-disabled={bloqueada || retirada}
-        title={titulo}
+        disabled={retirada || soloLectura}
+        aria-disabled={bloqueada || retirada || soloLectura}
+        title={soloLectura ? `${codigos.length ? `${tituloBase} — ` : ""}${MOTIVO_SOLO_ADMIN}` : titulo}
         onClick={alTocarBoton}
         onKeyDown={alPresionarTecla}
         className={`selector-mesas celda flex w-full min-w-0 items-center justify-between gap-1 text-left disabled:cursor-not-allowed disabled:opacity-60 ${

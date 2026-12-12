@@ -79,7 +79,11 @@ public record VentaEventoDto(
     string? CreadaPor,
     List<PagoVentaDto> Pagos,
     bool Huesped,
-    string? Habitacion);
+    string? Habitacion,
+    List<DietaDto>? Dieta = null,
+    string? DietaOtra = null,
+    // Quién la cargó (Usuario.Id; null en las viejas): un Staff solo edita las suyas.
+    int? CreadaPorId = null);
 
 public record VentasEventoDto(EventoDto Evento, List<VentaEventoDto> Ventas, List<VendedorDto> Vendedores);
 
@@ -106,7 +110,11 @@ public record GuardarVentaRequest(
     PagoRequest? NuevoPago = null,
     List<int>? QuitarPagos = null,
     bool? Huesped = null,
-    string? Habitacion = null);
+    string? Habitacion = null,
+    // Restricciones dietarias: la lista completa ([] = ninguna; null = no
+    // tocar). Cantidad 0 = «?»; ninguna puede pasar de los comensales.
+    List<DietaDto>? Dieta = null,
+    string? DietaOtra = null);
 
 // En la planilla, la fila de una venta: el desglose y lo que le falta. A un
 // huésped no le faltan factura ni tarjeta: se le entregan al ingresar.

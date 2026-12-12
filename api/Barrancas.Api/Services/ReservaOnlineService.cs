@@ -746,6 +746,7 @@ public class ReservaOnlineService
         // solicitud aprobada después igual conserva su lugar).
         reserva.RecibidaEn = w.CreadaEn;
         reserva.RecibidaPor = null;
+        reserva.CargadaPorId = null;
         reserva.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 

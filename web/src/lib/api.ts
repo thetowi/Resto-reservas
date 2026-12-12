@@ -293,6 +293,8 @@ export function restaurarReserva(r: Reserva, reservaWebId: number | null) {
       // Restricciones dietarias que tenía.
       dieta: r.dieta ?? [],
       dietaOtra: r.dietaOtra ?? null,
+      // Vuelve a ser de quien la había cargado.
+      cargadaPorId: r.cargadaPorId ?? null,
     }),
   });
 }
@@ -785,6 +787,9 @@ export type CambiosVenta = Partial<{
   quitarPagos: number[];
   huesped: boolean;
   habitacion: string;
+  // La lista completa ([] = ninguna); cantidad 0 = «?».
+  dieta: Dieta[];
+  dietaOtra: string | null;
 }>;
 
 export function crearVenta(eventoId: number, venta: CambiosVenta) {

@@ -26,6 +26,9 @@ public class ReservaWebService
 
     // Nombre del usuario del panel que hizo la accion (claim Name del JWT,
     // ver TokenService).
+    public static int? UsuarioId(ClaimsPrincipal user) =>
+        int.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value, out var id) ? id : null;
+
     public static string? Usuario(ClaimsPrincipal user) =>
         user.FindFirst(ClaimTypes.Name)?.Value ?? user.Identity?.Name;
 
@@ -193,6 +196,7 @@ public class ReservaWebService
         reserva.Estado = EstadoReserva.Confirmada;
         reserva.RecibidaEn = null;
         reserva.RecibidaPor = null;
+        reserva.CargadaPorId = null;
         reserva.SectorId = null;
         reserva.UpdatedAt = DateTime.UtcNow;
         var mesas = await _db.ReservaMesas.Where(rm => rm.ReservaId == reserva.Id).ToListAsync();

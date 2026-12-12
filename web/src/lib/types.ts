@@ -162,6 +162,9 @@ export interface Reserva {
   // bot). Null en las filas vacías y en las cargadas antes de este dato.
   recibidaEn?: string | null;
   recibidaPor?: string | null;
+  // Usuario (Id) que la cargó en la fila vacía: un Staff solo cambia o vacía
+  // las suyas (ver lib/permisos.ts). Null en las del link, bot, eventos y viejas.
+  cargadaPorId?: number | null;
   // Grupo que ocupa un sector completo: el sector (ver SectorTurno).
   sectorId?: number | null;
   // Fila de una venta de un evento (ver VentaEvento): el desglose y lo que
@@ -265,6 +268,11 @@ export interface VentaEvento {
   // quedan como pendientes). La habitación se carga cuando se sabe.
   huesped: boolean;
   habitacion: string | null;
+  // Restricciones dietarias de la mesa (pasan a su fila de la planilla).
+  dieta?: Dieta[] | null;
+  dietaOtra?: string | null;
+  // Quién la cargó (Usuario.Id; null en las viejas): un Staff edita solo las suyas.
+  creadaPorId?: number | null;
 }
 
 export interface PagoVenta {

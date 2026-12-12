@@ -23,6 +23,8 @@ interface Props {
   turno: Turno;
   // Sectores del salón y su estado en este turno (ver SectoresTurno.tsx).
   sectores?: SectorTurno[];
+  // Staff: ve las mesas pero no las ocupa, divide ni renombra (lib/permisos.ts).
+  soloLectura?: boolean;
 }
 
 export default function MesasPanel({
@@ -34,6 +36,7 @@ export default function MesasPanel({
   fecha,
   turno,
   sectores = [],
+  soloLectura = false,
 }: Props) {
   const { confirmar } = useConfirm();
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +102,10 @@ export default function MesasPanel({
 
   function onTocarMesa(mesa: Mesa) {
     setError(null);
+    if (soloLectura) {
+      setError("Ocupar, liberar, dividir o renombrar mesas lo hace un administrador.");
+      return;
+    }
 
     if (ocupadas.has(mesa.id)) {
       // Ocupada por una reserva real: no se libera con un click, para

@@ -43,6 +43,21 @@ export function esAdmin(): boolean {
   return getRol() === "admin";
 }
 
+// El Id del usuario conectado, del token (claim «sub», ver
+// api/Services/TokenService.cs): para saber qué reservas cargó él.
+export function getUsuarioId(): number | null {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const parte = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const datos = JSON.parse(atob(parte.padEnd(parte.length + ((4 - (parte.length % 4)) % 4), "="))) as { sub?: string };
+    const id = Number(datos.sub);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 // Al entrar: sin «Recordarme» (llave null) se borra la llave que hubiera de antes.
 export function setSesion(token: string, nombre: string, rol: Rol, llave: string | null = null, sesionId: number | null = null) {
   window.localStorage.setItem(TOKEN_KEY, token);

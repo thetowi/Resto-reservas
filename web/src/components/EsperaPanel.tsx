@@ -11,6 +11,8 @@ interface Props {
   salonId: number;
   lista: Espera[];
   onListaActualizada: (lista: Espera[]) => void;
+  // Staff: la ve, pero no anota, sienta ni quita (lib/permisos.ts).
+  soloLectura?: boolean;
 }
 
 // Estilo liviano para los inputs de este panel: a diferencia de la clase
@@ -22,7 +24,7 @@ interface Props {
 const campoClase =
     "rounded-md border px-1 py-0.5 text-xs text-tinta focus:border-arena focus:bg-superficie focus:outline-none";
 
-export default function EsperaPanel({ fecha, turno, salonId, lista, onListaActualizada }: Props) {
+export default function EsperaPanel({ fecha, turno, salonId, lista, onListaActualizada, soloLectura = false }: Props) {
   const { confirmar } = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
@@ -171,9 +173,12 @@ export default function EsperaPanel({ fecha, turno, salonId, lista, onListaActua
                   <input
                     className={`${campoClase} min-w-0 flex-1 border-transparent ${entrada.ubicada ? "line-through" : ""}`}
                     defaultValue={entrada.nombre ?? ""}
+                    readOnly={soloLectura}
                     placeholder="Nombre"
                     onBlur={(e) => onEditar(entrada, "nombre", e.target.value)}
                   />
+                  {!soloLectura && (
+                  <>
                   <button
                     title={entrada.ubicada ? "Reponer en la lista de espera" : "Sentar (marcar como ubicada)"}
                     className={`shrink-0 rounded px-1 text-[10px] font-semibold ${
@@ -192,11 +197,14 @@ export default function EsperaPanel({ fecha, turno, salonId, lista, onListaActua
                   >
                     ×
                   </button>
+                  </>
+                  )}
                 </div>
                 <div className="mt-1 flex items-center gap-1 pl-6.5 text-[11px] text-tinta-suave">
                   <input
                     className={`${campoClase} w-16 border-transparent`}
                     defaultValue={entrada.habTel ?? ""}
+                    readOnly={soloLectura}
                     placeholder="Hab/Tel"
                     onBlur={(e) => onEditar(entrada, "habTel", e.target.value)}
                   />
@@ -205,6 +213,7 @@ export default function EsperaPanel({ fecha, turno, salonId, lista, onListaActua
                     type="number"
                     min={0}
                     defaultValue={entrada.pax ?? ""}
+                    readOnly={soloLectura}
                     placeholder="Pax"
                     onBlur={(e) => onEditarPax(entrada, e.target.value)}
                   />
@@ -216,6 +225,9 @@ export default function EsperaPanel({ fecha, turno, salonId, lista, onListaActua
         </ol>
       )}
 
+      {soloLectura ? (
+        <p className="border-t border-borde pt-3 text-xs text-tinta-suave">Anotar en la lista de espera lo hace un administrador.</p>
+      ) : (
       <div className="flex flex-col gap-1.5 border-t border-borde pt-3">
         <input
           className={`${campoClase} border-borde`}
@@ -247,6 +259,7 @@ export default function EsperaPanel({ fecha, turno, salonId, lista, onListaActua
           </button>
         </div>
       </div>
+      )}
     </div>
   );
 }

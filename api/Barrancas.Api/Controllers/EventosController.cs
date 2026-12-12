@@ -115,6 +115,13 @@ public class EventosController : ControllerBase
 
     // ---------------------------------------------------------------- ventas
 
+    // Un Staff ve todas las ventas y carga nuevas, pero solo edita o borra
+    // las que cargó él (VentaEvento.CreadaPorId).
+    private const string ErrorVentaAjena = "Esta venta la cargó otro usuario: solo un administrador la puede cambiar.";
+
+    private bool EsSuya(VentaEvento v) =>
+        User.IsInRole(nameof(Rol.Admin)) || (v.CreadaPorId is int id && id == ReservaWebService.UsuarioId(User));
+
     [HttpGet("{id:int}/ventas")]
     public async Task<ActionResult<VentasEventoDto>> Ventas(int id)
     {
@@ -128,7 +135,7 @@ public class EventosController : ControllerBase
     {
         var e = await _db.Eventos.FirstOrDefaultAsync(x => x.Id == id);
         if (e is null) return NotFound(new { error = "No existe ese evento." });
-        var v = new VentaEvento { EventoId = e.Id, CreadaPor = ReservaWebService.Usuario(User) };
+        var v = new VentaEvento { EventoId = e.Id, CreadaPor = ReservaWebService.Usuario(User), CreadaPorId = ReservaWebService.UsuarioId(User) };
         try
         {
             await _eventos.AplicarVentaAsync(v, e, req, nueva: true, ReservaWebService.Usuario(User));
@@ -149,6 +156,7 @@ public class EventosController : ControllerBase
     {
         var v = await _db.VentasEvento.Include(x => x.Pagos).FirstOrDefaultAsync(x => x.Id == ventaId);
         if (v is null) return NotFound(new { error = "No existe esa venta." });
+        if (!EsSuya(v)) return StatusCode(StatusCodes.Status403Forbidden, new { error = ErrorVentaAjena });
         var e = await _db.Eventos.FirstAsync(x => x.Id == v.EventoId);
         try
         {
@@ -169,6 +177,7 @@ public class EventosController : ControllerBase
     {
         var v = await _db.VentasEvento.FirstOrDefaultAsync(x => x.Id == ventaId);
         if (v is null) return NotFound(new { error = "No existe esa venta." });
+        if (!EsSuya(v)) return StatusCode(StatusCodes.Status403Forbidden, new { error = ErrorVentaAjena });
         var e = await _db.Eventos.FirstAsync(x => x.Id == v.EventoId);
         await _eventos.SacarDeLaPlanillaAsync(v);
         _db.VentasEvento.Remove(v);

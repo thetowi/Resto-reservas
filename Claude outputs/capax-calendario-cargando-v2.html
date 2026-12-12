@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendario cargando v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* /reservar es siempre claro: el mockup también. */
+:root{--fondo:#ecebe7;--sup:#fff;--t:#111;--s:#6b6a66;--b:#e2e1dc;--ap:#efeeeb;--acento:#111;--lugar:#2c9a6b;--aviso:#b7791f;
+--oro-a:#a87a4c;--oro-b:#d4a843;--libre:rgba(17,17,17,.18);--mesa:#111;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:760px}
+.btn{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.btn[aria-pressed="true"]{background:var(--t);color:#fff;border-color:var(--t)}
+button:focus-visible{outline:2px solid var(--oro-a);outline-offset:2px}
+.grilla{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px;align-items:start}
+.op h2{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:baseline}
+.op h2 b{color:#7a5630}
+.op p{margin:0 0 10px;color:var(--s);font-size:13px;min-height:57px}
+.op .rec{display:inline-block;margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#1f7a52;background:#e3f3ea;border-radius:999px;padding:2px 8px}
+
+.tel{max-width:360px;margin:0 auto;background:#f7f7f5;border:1px solid #d6d5d0;border-radius:26px;padding:14px;box-shadow:0 24px 50px -28px rgba(0,0,0,.4)}
+.card{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:14px;display:grid;gap:10px}
+.card-cab{display:flex;justify-content:space-between;align-items:center}
+.card-cab b{font-size:15px}
+.vercal{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;border:1px solid var(--b);background:var(--sup);font:inherit;font-size:13px;font-weight:600}
+.cal{border:1px solid var(--b);border-radius:16px;background:var(--sup);padding:10px 10px 12px;display:grid;gap:6px;position:relative;overflow:hidden}
+.cal-cab{display:flex;align-items:center;justify-content:space-between}
+.cal-cab b{font-size:15px}
+.cal-cab span{width:36px;height:36px;border-radius:10px;border:1px solid var(--b);display:grid;place-items:center;font-size:18px}
+.cal-cab span.off{opacity:.35}
+.sem,.dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.sem span{text-align:center;font-size:11px;font-weight:600;color:var(--s)}
+.dia{position:relative;height:42px;border-radius:10px;display:grid;place-items:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--t)}
+.dia i{position:absolute;bottom:5px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--lugar)}
+.dia.pocos i{background:var(--aviso)}
+.dia.lleno,.dia.fuera{color:var(--s)}
+.dia.fuera{opacity:.4}
+.dia.lleno i{background:transparent;border:1px solid var(--s)}
+.dia.sel{background:var(--acento);color:#fff}
+.dia.sel i{background:#fff}
+.estado{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 0 0;font-size:13px;color:var(--s);min-height:30px}
+.llega{animation:llega .35s ease both}
+@keyframes llega{from{opacity:0;transform:translateY(3px)}}
+
+/* sillas del logo (el loader que ya usa /reservar al confirmar) */
+.loader path{stroke:var(--libre);animation:cargar 1s linear infinite;animation-delay:calc(var(--i)*.125s)}
+.loader circle{fill:var(--mesa)}
+@keyframes cargar{0%,20%{stroke:var(--oro-b)}60%,100%{stroke:var(--libre)}}
+
+/* A: ola por los días */
+.A .dia.esq{color:var(--s);animation:ola 1.5s ease-in-out infinite;animation-delay:calc(var(--k)*70ms)}
+.A .dia.esq i{background:var(--libre);animation:olap 1.5s ease-in-out infinite;animation-delay:calc(var(--k)*70ms)}
+@keyframes ola{0%,60%,100%{background:transparent;opacity:.55}25%{background:var(--ap);opacity:1}}
+@keyframes olap{0%,60%,100%{background:var(--libre);transform:scale(1)}25%{background:var(--oro-b);transform:scale(1.4)}}
+
+
+/* Variantes de color de los puntos (todas sobre la ola A) */
+.A1 .dia.esq i{animation:olap3 4.5s ease-in-out infinite;animation-delay:calc(var(--k)*70ms)}
+@keyframes olap3{0%,20%,33.3%,53%,66.6%,86%,100%{background:var(--libre);transform:scale(1)}
+8.3%{background:var(--lugar);transform:scale(1.45)}41.6%{background:var(--aviso);transform:scale(1.45)}75%{background:var(--oro-b);transform:scale(1.45)}}
+.A2 .dia.esq i{animation:arco 2.4s linear infinite,late 1.5s ease-in-out infinite;animation-delay:calc(var(--k)*-240ms),calc(var(--k)*70ms)}
+@keyframes arco{0%,100%{background:var(--lugar)}33%{background:var(--oro-b)}66%{background:#7a5630}}
+@keyframes late{0%,60%,100%{transform:scale(1)}25%{transform:scale(1.45)}}
+.A3 .dia.esq i{animation:sorteo var(--dur) steps(1) infinite;animation-delay:var(--off)}
+@keyframes sorteo{0%{background:var(--lugar)}33%{background:var(--aviso)}66%{background:var(--libre)}}
+
+/* B: esqueleto con brillo */
+.B .dia.esq{background:var(--ap);color:transparent;overflow:hidden}
+.B .dia.esq::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.85) 50%,transparent 80%);
+transform:translateX(-100%);animation:brillo 1.3s ease-in-out infinite;animation-delay:calc(var(--c)*60ms)}
+@keyframes brillo{to{transform:translateX(100%)}}
+
+/* C: sillas grandes al centro */
+.C .dias.cargando{opacity:.28;filter:blur(1px)}
+.C .velo{position:absolute;inset:52px 0 0;display:grid;place-items:center;align-content:center;gap:8px;color:var(--t);font-size:13.5px;font-weight:600}
+.C .velo span{background:rgba(255,255,255,.92);padding:4px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+
+/* D: barra dorada */
+.D .barra{position:absolute;left:10px;right:10px;top:52px;height:3px;border-radius:2px;background:var(--ap);overflow:hidden}
+.D .barra::before{content:"";position:absolute;top:0;bottom:0;width:40%;border-radius:2px;background:linear-gradient(90deg,var(--oro-a),var(--oro-b));animation:barra 1.2s ease-in-out infinite}
+@keyframes barra{from{left:-40%}to{left:100%}}
+.D .dia.esq{color:var(--s);opacity:.5}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.notas{margin-top:26px;background:var(--sup);border:1px solid var(--b);border-radius:16px;padding:14px 16px;max-width:860px}
+.notas ul{margin:6px 0 0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.notas b{color:var(--t)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Calendario de /reservar mientras carga</h1>
+      <p class="bajada">Al tocar «Calendario», la página pide qué días tienen lugar y tarda un momento. Hoy solo dice «Buscando días con lugar…». Elegiste la ola (A). Tres formas de que los puntos cambien de color; cada una se repite sola: carga unos segundos y después aparece el mes.</p>
+    </div>
+    <button class="btn" id="pausa" type="button" aria-pressed="false">Quedarse en la carga</button>
+  </div>
+
+  <div class="grilla">
+    <div class="op"><h2><b>A1</b>Colores de disponibilidad <span class="rec">Recomendada</span></h2>
+      <p>En cada pasada de la ola los puntos se prenden de un color distinto: verde (hay lugar), ámbar (pocos lugares) y dorado. Anticipa lo que después marca cada día.</p>
+      <div class="tel"><div class="card"><div class="card-cab"><b>Diciembre</b><span class="vercal">Cerrar</span></div><div class="cal A A1" data-op="A"></div></div></div></div>
+    <div class="op"><h2><b>A2</b>Color que fluye</h2>
+      <p>Los puntos están siempre prendidos y el color corre en diagonal por el mes (verde, dorado, caramelo), con el pulso de la ola. La más llamativa.</p>
+      <div class="tel"><div class="card"><div class="card-cab"><b>Diciembre</b><span class="vercal">Cerrar</span></div><div class="cal A A2" data-op="A"></div></div></div></div>
+    <div class="op"><h2><b>A3</b>Sorteo</h2>
+      <p>Cada punto cambia de color por su cuenta, como si estuviera «probando» si hay lugar (verde, ámbar, gris), mientras la ola recorre los días.</p>
+      <div class="tel"><div class="card"><div class="card-cab"><b>Diciembre</b><span class="vercal">Cerrar</span></div><div class="cal A A3" data-op="A"></div></div></div></div>
+  </div>
+
+  <div class="notas">
+    <b>En las tres</b>
+    <ul>
+      <li>Si la respuesta llega muy rápido, la animación no parpadea: se muestra al menos un instante, como el resto de /reservar.</li>
+      <li>La tira de días de arriba, cuando carga (por ejemplo, al cambiar la cantidad de personas), usa la misma idea.</li>
+      <li>Con «reducir movimiento» activado en el teléfono, se queda quieta.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const ARCOS = Array.from({length:8},(_,i)=>{const r=18.5,pt=a=>{const t=a*Math.PI/180;return `${(24+r*Math.sin(t)).toFixed(2)} ${(24-r*Math.cos(t)).toFixed(2)}`};return `M${pt(i*45-12)}A${r} ${r} 0 0 1 ${pt(i*45+12)}`});
+const loader = s => `<svg class="loader" viewBox="0 0 48 48" width="${s}" height="${s}" aria-hidden="true"><g fill="none" stroke-width="5.2" stroke-linecap="round">${ARCOS.map((d,i)=>`<path d="${d}" style="--i:${i}"/>`).join("")}</g><circle cx="24" cy="24" r="9.5"/></svg>`;
+const HUECO = 1, DIAS = 31, HOY = 10, SEL = 12;
+const estadoDe = d => d < HOY ? "fuera" : [14,21,28].includes(d) ? "lleno" : [15,20,25,27].includes(d) ? "pocos" : "ok";
+const cab = `<div class="cal-cab"><span class="off">‹</span><b>Diciembre 2026</b><span>›</span></div><div class="sem">${["L","M","M","J","V","S","D"].map(d=>`<span>${d}</span>`).join("")}</div>`;
+const huecos = Array.from({length:HUECO},()=>"<span></span>").join("");
+
+function cargando(op){
+  const celdas = Array.from({length:DIAS},(_,i)=>{const k=HUECO+i;const dur=(0.9+((k*37)%7)/10).toFixed(2)+"s", off=(-((k*53)%11)/10).toFixed(2)+"s";
+    return `<span class="dia esq" style="--k:${k%7+Math.floor(k/7)};--c:${k%7};--dur:${dur};--off:${off}">${i+1}${op==="A"?"<i></i>":""}</span>`}).join("");
+  let extra = "";
+  if (op==="A") extra = `<div class="estado" role="status">${loader(22)}Buscando días con lugar…</div>`;
+  if (op==="B") extra = `<div class="estado" role="status">Buscando días con lugar…</div>`;
+  if (op==="C") extra = `<div class="velo" role="status">${loader(48)}<span>Buscando días con lugar…</span></div><div class="estado"></div>`;
+  if (op==="D") extra = `<div class="barra"></div><div class="estado" role="status">Buscando días con lugar…</div>`;
+  return cab + `<div class="dias cargando">${huecos}${celdas}</div>` + extra;
+}
+function cargado(){
+  const celdas = Array.from({length:DIAS},(_,i)=>{const d=i+1,e=estadoDe(d);return `<span class="dia ${e}${d===SEL?" sel":""}">${d}${e!=="fuera"?"<i></i>":""}</span>`}).join("");
+  return cab + `<div class="dias llega">${huecos}${celdas}</div><div class="estado"></div>`;
+}
+
+let pausa = false, timers = [];
+function ciclo(){
+  timers.forEach(clearTimeout); timers = [];
+  document.querySelectorAll(".cal").forEach(c=>c.innerHTML = cargando(c.dataset.op));
+  if (pausa) return;
+  timers.push(setTimeout(()=>{document.querySelectorAll(".cal").forEach(c=>c.innerHTML = cargado()); timers.push(setTimeout(ciclo, 2400));}, 3200));
+}
+document.getElementById("pausa").addEventListener("click", e=>{pausa=!pausa; e.currentTarget.setAttribute("aria-pressed", pausa); e.currentTarget.textContent = pausa ? "Seguir el ciclo" : "Quedarse en la carga"; ciclo();});
+ciclo();
+</script>
+</body>
+</html>

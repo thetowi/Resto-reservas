@@ -73,6 +73,7 @@ public class ReservasWebController : ControllerBase
     // viejas (de antes de este cambio) que ya tenian fila "a confirmar", se
     // confirman ahi mismo.
     [HttpPost("{id:int}/confirmar")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ReservaWebDto>> Confirmar(
         int id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] AprobarSolicitudRequest? req)
     {
@@ -148,6 +149,7 @@ public class ReservasWebController : ControllerBase
     // No ocupa nada en la grilla; si era una de las viejas con fila "a
     // confirmar", esa fila queda vacia.
     [HttpPost("{id:int}/rechazar")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ReservaWebDto>> Rechazar(
         int id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RechazarSolicitudRequest? req)
     {

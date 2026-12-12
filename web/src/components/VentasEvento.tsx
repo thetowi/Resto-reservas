@@ -9,6 +9,9 @@ import { GRUPOS_VENDEDOR, type EventoTurno, type PagoVenta, type Turno, type Ven
 import { estaPagada as estaPagadaVenta, paxDe, porGrupo, porMedio, porcentaje, type Grupo } from "@/lib/ventasResumen";
 import { useConfirm } from "./ConfirmProvider";
 import ReporteVentasEvento from "./ReporteVentasEvento";
+import { CirculoDieta, GrillaDieta } from "./Dieta";
+import { DIETAS, MAX_POR_DIETA, textoDieta, type Dieta, type TipoDieta } from "@/lib/dieta";
+import { usePermisos } from "@/lib/permisos";
 
 // Eventos con menú especial (ver Models/Evento.cs en la API): la franja del
 // evento con las pestañas «Reservas / Ventas» y todo lo de la pestaña Ventas
@@ -162,17 +165,30 @@ export function PanelVentas({
   datos,
   onDatos,
   error,
+  abrirNueva = false,
+  onNuevaAbierta,
 }: {
   datos: VentasEvento | null;
   onDatos: (d: VentasEvento) => void;
   error: string | null;
+  // «+ Cargar venta» desde la página Eventos: abre la hoja de una venta nueva.
+  abrirNueva?: boolean;
+  onNuevaAbierta?: () => void;
 }) {
   const { confirmar } = useConfirm();
+  // Staff: carga ventas nuevas y cambia solo las suyas (ver lib/permisos.ts).
+  const permisos = usePermisos();
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [hoja, setHoja] = useState<VentaEvento | "nueva" | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; mal?: boolean } | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
   const terminarImpresion = useCallback(() => setImprimiendo(false), []);
+  useEffect(() => {
+    if (!abrirNueva || !datos) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHoja("nueva");
+    onNuevaAbierta?.();
+  }, [abrirNueva, datos, onNuevaAbierta]);
 
   const avisar = useCallback((texto: string, mal = false) => {
     setAviso({ texto, mal });
@@ -319,6 +335,8 @@ export function PanelVentas({
                 <FilaVenta
                   key={v.id}
                   venta={v}
+                  editable={permisos.admin || (v.creadaPorId != null && v.creadaPorId === permisos.usuarioId)}
+                  tuya={!permisos.admin && v.creadaPorId != null && v.creadaPorId === permisos.usuarioId}
                   metodos={evento.metodosPago}
                   vendedores={vendedores}
                   onCambiar={(c) => cambiar(v, c)}
@@ -407,6 +425,7 @@ function Interruptor({
   onClick,
   etiqueta,
   tono = "ok",
+  disabled = false,
 }: {
   on: boolean;
   si: string;
@@ -414,6 +433,7 @@ function Interruptor({
   onClick: () => void;
   etiqueta: string;
   tono?: "ok" | "huesped";
+  disabled?: boolean;
 }) {
   const prendido = tono === "huesped" ? "border-huesped/45 bg-huesped-suave text-huesped" : "border-asistio/50 bg-asistio-suave text-asistio-oscuro";
   const circulo = tono === "huesped" ? "border-huesped bg-huesped" : "border-asistio bg-asistio";
@@ -423,7 +443,8 @@ function Interruptor({
       aria-pressed={on}
       aria-label={etiqueta}
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1 text-xs font-semibold whitespace-nowrap ${
+      disabled={disabled}
+      className={`inline-flex items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1 text-xs font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60 ${
         on ? prendido : "border-borde bg-superficie text-tinta-suave"
       }`}
     >
@@ -466,6 +487,8 @@ function FilaVenta({
   onSinPago,
   onEditar,
   onBorrar,
+  editable = true,
+  tuya = false,
 }: {
   venta: VentaEvento;
   metodos: string[];
@@ -474,6 +497,9 @@ function FilaVenta({
   onSinPago: () => Promise<boolean>;
   onEditar: () => void;
   onBorrar: () => void;
+  // Staff: las ventas que cargó otro usuario se ven, pero no se cambian.
+  editable?: boolean;
+  tuya?: boolean;
 }) {
   const formato = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
   const [monto, setMonto] = useState(formato(v.pagado));
@@ -500,14 +526,23 @@ function FilaVenta({
   return (
     <tr className={`border-b border-borde/50 align-middle ${falta.length === 0 ? "bg-asistio-suave/40" : ""} hover:bg-fila-zebra-hover`}>
       <td className="max-w-[220px] px-2.5 py-2">
-        <button type="button" onClick={onEditar} className="block max-w-full text-left">
+        <button
+          type="button"
+          onClick={onEditar}
+          disabled={!editable}
+          title={editable ? undefined : "La cargó otro usuario: solo un administrador la puede cambiar."}
+          className="block max-w-full text-left disabled:cursor-default"
+        >
           <b className="block truncate text-[13.5px] hover:underline">
             {v.nombre}
             {v.huesped && <EtiquetaHuesped />}
           </b>
-          <small className="block truncate text-xs text-tinta-suave">
-            {[v.habitacion ? `Hab. ${v.habitacion}` : null, v.telefono, v.comentarios].filter(Boolean).join(" · ") || "—"}
-          </small>
+          <span className="flex min-w-0 items-center gap-1.5">
+            {v.dieta && v.dieta.length > 0 && <IconosDieta dieta={v.dieta} otra={v.dietaOtra} />}
+            <small className="block min-w-0 truncate text-xs text-tinta-suave">
+              {[v.habitacion ? `Hab. ${v.habitacion}` : null, v.telefono, v.comentarios].filter(Boolean).join(" · ") || "—"}
+            </small>
+          </span>
         </button>
       </td>
       <td className="px-2 py-2">
@@ -518,6 +553,7 @@ function FilaVenta({
         <div className="flex items-center gap-1.5">
           <select
             aria-label={`Método de pago de ${v.nombre}`}
+            disabled={!editable}
             value={v.metodoPago ?? ""}
             onChange={(e) => {
               const m = e.target.value;
@@ -525,7 +561,7 @@ function FilaVenta({
               // Al elegir el método, se toma como pagado el total (se cambia a seña escribiendo el monto).
               else onCambiar(v.pagado > 0 ? { metodoPago: m } : { metodoPago: m, pagado: v.total });
             }}
-            className={`max-w-[150px] rounded-lg border px-1.5 py-1 text-[12.5px] ${pagada || v.metodoPago ? "border-borde bg-superficie" : "border-aviso/40 bg-aviso-suave text-aviso"}`}
+            className={`max-w-[150px] rounded-lg border px-1.5 py-1 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-60 ${pagada || v.metodoPago ? "border-borde bg-superficie" : "border-aviso/40 bg-aviso-suave text-aviso"}`}
           >
             <option value="">Sin pagar</option>
             {opciones.map((m) => (
@@ -537,12 +573,13 @@ function FilaVenta({
           {v.metodoPago && (
             <input
               aria-label={`Monto pagado por ${v.nombre}`}
+              disabled={!editable}
               inputMode="decimal"
               value={monto}
               onChange={(e) => setMonto(e.target.value)}
               onBlur={guardarMonto}
               onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-              className="w-[92px] rounded-lg border border-borde bg-superficie px-1.5 py-1 text-right text-[12.5px] tabular-nums"
+              className="w-[92px] rounded-lg border border-borde bg-superficie px-1.5 py-1 text-right text-[12.5px] tabular-nums disabled:cursor-not-allowed disabled:opacity-60"
             />
           )}
         </div>
@@ -557,22 +594,23 @@ function FilaVenta({
         {v.huesped ? (
           <AlIngresar />
         ) : (
-          <Interruptor on={v.facturaEnviada} si="Enviada" no="No enviada" etiqueta={`Factura de ${v.nombre}`} onClick={() => onCambiar({ facturaEnviada: !v.facturaEnviada })} />
+          <Interruptor on={v.facturaEnviada} si="Enviada" no="No enviada" etiqueta={`Factura de ${v.nombre}`} disabled={!editable} onClick={() => onCambiar({ facturaEnviada: !v.facturaEnviada })} />
         )}
       </td>
       <td className="px-2 py-2">
         {v.huesped ? (
           <AlIngresar />
         ) : (
-          <Interruptor on={v.tarjetaEntregada} si="Entregada" no="Pendiente" etiqueta={`Tarjeta de ${v.nombre}`} onClick={() => onCambiar({ tarjetaEntregada: !v.tarjetaEntregada })} />
+          <Interruptor on={v.tarjetaEntregada} si="Entregada" no="Pendiente" etiqueta={`Tarjeta de ${v.nombre}`} disabled={!editable} onClick={() => onCambiar({ tarjetaEntregada: !v.tarjetaEntregada })} />
         )}
       </td>
       <td className="px-2 py-2">
         <select
           aria-label={`Responsable de ${v.nombre}`}
+          disabled={!editable}
           value={v.vendedorId ?? 0}
           onChange={(e) => onCambiar({ vendedorId: Number(e.target.value) })}
-          className="max-w-[130px] rounded-lg border border-borde bg-superficie px-1.5 py-1 text-[12.5px]"
+          className="max-w-[130px] rounded-lg border border-borde bg-superficie px-1.5 py-1 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <option value={0}>Sin asignar</option>
           <OpcionesResponsables responsables={responsables} />
@@ -590,6 +628,9 @@ function FilaVenta({
         )}
       </td>
       <td className="px-2 py-2 text-right whitespace-nowrap">
+        {tuya && <span className="chip-tuya mr-1 align-middle">Tuya</span>}
+        {editable && (
+        <>
         <button
           type="button"
           onClick={onEditar}
@@ -610,12 +651,28 @@ function FilaVenta({
             <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
           </svg>
         </button>
+        </>
+        )}
       </td>
     </tr>
   );
 }
 
 // ---------------------------------------------------------------- hoja de venta
+
+// Las restricciones de una venta al lado del nombre (hasta 3; si hay más, 2 y «+N»).
+function IconosDieta({ dieta, otra }: { dieta: Dieta[]; otra?: string | null }) {
+  const visibles = dieta.length > 3 ? dieta.slice(0, 2) : dieta;
+  const texto = textoDieta(dieta, otra);
+  return (
+    <span className="inline-flex flex-none items-center gap-2.5 py-0.5 pr-1" title={texto} role="img" aria-label={`Restricciones: ${texto}`}>
+      {visibles.map((d) => (
+        <CirculoDieta key={d.tipo} tipo={d.tipo} cantidad={d.cantidad} size={18} />
+      ))}
+      {dieta.length > visibles.length && <span className="text-[11px] font-bold text-tinta-suave">+{dieta.length - visibles.length}</span>}
+    </span>
+  );
+}
 
 function HojaVenta({
   datos,
@@ -645,6 +702,9 @@ function HojaVenta({
   const [tarjeta, setTarjeta] = useState(venta?.tarjetaEntregada ?? false);
   const [vendedorId, setVendedorId] = useState<number>(venta?.vendedorId ?? 0);
   const [comentarios, setComentarios] = useState(venta?.comentarios ?? "");
+  // Restricciones dietarias (tipo → personas; 0 = «?»), como en la planilla.
+  const [dieta, setDieta] = useState<Partial<Record<TipoDieta, number>>>(() => Object.fromEntries((venta?.dieta ?? []).map((d) => [d.tipo, d.cantidad])));
+  const [dietaOtra, setDietaOtra] = useState(venta?.dietaOtra ?? "");
   // Al editar, los pagos van uno por uno (cada uno con su medio): se pueden
   // quitar y registrar uno nuevo (el saldo, otra parte de la seña…).
   const pagosAntes = venta?.pagos ?? [];
@@ -658,7 +718,7 @@ function HojaVenta({
   // Datos sin guardar: se compara con lo que había al abrir la hoja. Con
   // algo cargado, tocar fuera de la hoja ya no la cierra (sacude el panel y
   // avisa), y Esc o «Cancelar» preguntan antes de descartar.
-  const actual = JSON.stringify([nombre, telefono, cant, metodo, tipoPago, sena, factura, tarjeta, huesped, vendedorId, comentarios, quitar, nuevoMetodo, nuevoMonto]);
+  const actual = JSON.stringify([nombre, telefono, cant, metodo, tipoPago, sena, factura, tarjeta, huesped, vendedorId, comentarios, quitar, nuevoMetodo, nuevoMonto, dieta, dietaOtra]);
   const [inicial] = useState(actual);
   const sucio = actual !== inicial;
   const [avisoSinGuardar, setAvisoSinGuardar] = useState(false);
@@ -683,6 +743,20 @@ function HojaVenta({
         ? total
         : senaNum ?? 0;
   const responsables = vendedores.filter((x) => x.activo || x.id === venta?.vendedorId);
+  const comensales = cant.adultos + cant.menores + cant.sinCargo;
+  const topeDieta = Math.min(MAX_POR_DIETA, Math.max(1, comensales));
+  // En el orden de la lista y sin pasar de los comensales.
+  const listaDieta: Dieta[] = DIETAS.filter((d) => dieta[d.tipo] !== undefined).map((d) => ({ tipo: d.tipo, cantidad: Math.min(dieta[d.tipo]!, topeDieta) }));
+  const otraDieta = dieta.otra !== undefined ? dietaOtra.trim() || null : null;
+
+  function cambiarDieta(tipo: TipoDieta, valor: number | null) {
+    setDieta((d) => {
+      const n = { ...d };
+      if (valor === null) delete n[tipo];
+      else n[tipo] = Math.max(0, Math.min(topeDieta, valor));
+      return n;
+    });
+  }
 
   const intentarCerrar = useCallback(async () => {
     if (!sucio) {
@@ -758,6 +832,8 @@ function HojaVenta({
       huesped,
       vendedorId,
       comentarios: comentarios.trim(),
+      dieta: listaDieta,
+      dietaOtra: otraDieta,
     };
     setGuardando(true);
     try {
@@ -954,9 +1030,22 @@ function HojaVenta({
             </select>
             {responsables.length === 0 && <small className="font-normal">Armá la lista en Configuración → Eventos → Responsables de venta.</small>}
           </label>
+          <div className="grid gap-2 rounded-xl border border-borde/70 p-2.5" role="group" aria-labelledby="venta-dieta-t">
+            <div className="flex items-baseline justify-between gap-2 text-xs font-semibold text-tinta-suave">
+              <span id="venta-dieta-t">Restricciones dietarias</span>
+              <span className="font-normal">{listaDieta.length === 0 ? "Ninguna" : listaDieta.length === 1 ? "1 marcada" : `${listaDieta.length} marcadas`}</span>
+            </div>
+            <GrillaDieta marcadas={dieta} tope={topeDieta} onCambiar={cambiarDieta} />
+            {dieta.otra !== undefined && (
+              <label className="grid gap-1 text-xs font-semibold text-tinta-suave">
+                ¿Cuál?
+                <input id="venta-dieta-otra" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta" placeholder="Ej. sin ajo" value={dietaOtra} maxLength={40} onChange={(e) => setDietaOtra(e.target.value)} />
+              </label>
+            )}
+          </div>
           <label className="grid gap-1 text-xs font-semibold text-tinta-suave">
             Comentarios
-            <input id="venta-comentarios" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta" placeholder="Celíacos, alergias, ubicación…" value={comentarios} maxLength={300} onChange={(e) => setComentarios(e.target.value)} />
+            <input id="venta-comentarios" className="rounded-lg border border-borde bg-superficie px-3 py-2 text-sm text-tinta" placeholder="Ubicación, festejo, pedidos…" value={comentarios} maxLength={300} onChange={(e) => setComentarios(e.target.value)} />
           </label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">

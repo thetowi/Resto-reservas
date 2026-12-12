@@ -206,6 +206,7 @@ public class ReservaBotService
         reserva.Estado = puedeAutoConfirmar ? EstadoReserva.Confirmada : EstadoReserva.PendienteBot;
         reserva.RecibidaEn = DateTime.UtcNow;
         reserva.RecibidaPor = null;
+        reserva.CargadaPorId = null;
         reserva.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync();

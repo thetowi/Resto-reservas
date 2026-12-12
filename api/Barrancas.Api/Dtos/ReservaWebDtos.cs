@@ -91,7 +91,10 @@ public record RestaurarReservaRequest(
     int? SectorId = null,
     // Restricciones dietarias que tenía (ver Models/DietaReserva.cs).
     List<DietaDto>? Dieta = null,
-    string? DietaOtra = null
+    string? DietaOtra = null,
+    // Quién la había cargado (ver Reserva.CargadaPorId). Un Staff solo
+    // deshace las suyas: vuelve a quedar a su nombre.
+    int? CargadaPorId = null
 );
 
 // Arrastrar una reserva a otra fila (vacia) del mismo turno.

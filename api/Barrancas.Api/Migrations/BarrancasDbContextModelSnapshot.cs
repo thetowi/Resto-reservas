@@ -636,6 +636,9 @@ namespace Barrancas.Api.Migrations
                     b.Property<bool>("Asistio")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("CargadaPorId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Comentarios")
                         .HasColumnType("text");
 
@@ -1136,6 +1139,17 @@ namespace Barrancas.Api.Migrations
 
                     b.Property<string>("CreadaPor")
                         .HasColumnType("text");
+
+                    b.Property<int?>("CreadaPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Dieta")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("DietaOtra")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<int>("EventoId")
                         .HasColumnType("integer");

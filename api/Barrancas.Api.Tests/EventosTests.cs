@@ -309,4 +309,44 @@ public class EventosTests : IClassFixture<BarrancasWebApplicationFactory>
         Assert.Equal("214", ventas!.Ventas.Single().Habitacion);
         Assert.Equal("11 5555-1234", ventas.Ventas.Single().Telefono);
     }
+    [Fact]
+    public async Task La_dieta_de_la_venta_pasa_a_su_fila_y_vuelve()
+    {
+        var admin = await ClienteAsync();
+        var salonId = await RestaurantAsync(admin);
+        var fecha = EnDias(27);
+        var ev = await CrearEventoAsync(admin, Evento(fecha, salonId));
+
+        // Más personas con una restricción que comensales: 400.
+        var mal = await admin.PostAsJsonAsync($"/api/eventos/{ev.Id}/ventas",
+            Venta("Sosa, Dieta", 2, 1) with { Dieta = [new DietaDto("celiaco", 4)] }, Json);
+        Assert.Equal(HttpStatusCode.BadRequest, mal.StatusCode);
+
+        // Se guarda aunque no haya pagado («?» = 0; «otra» con su texto).
+        var ventas = await VenderAsync(admin, ev.Id,
+            Venta("Sosa, Dieta", 2, 1) with { Dieta = [new DietaDto("vegano", 0), new DietaDto("celiaco", 2), new DietaDto("otra", 1)], DietaOtra = " Sin ajo " });
+        var venta = Assert.Single(ventas.Ventas, v => v.Nombre == "Sosa, Dieta");
+        Assert.Equal(new[] { "celiaco", "vegano", "otra" }, venta.Dieta!.Select(d => d.Tipo).ToArray());
+        Assert.Equal("Sin ajo", venta.DietaOtra);
+
+        // Al pagar, la fila la trae.
+        (await admin.PatchAsJsonAsync($"/api/eventos/ventas/{venta.Id}",
+            new GuardarVentaRequest(null, null, null, null, null, "Efectivo", 10000, null, null, null, null), Json)).EnsureSuccessStatusCode();
+        var fila = Assert.Single((await CenaAsync(admin, fecha, salonId)).Reservas, r => r.Nombre == "Sosa, Dieta");
+        Assert.Equal(2, fila.Dieta!.Single(d => d.Tipo == "celiaco").Cantidad);
+        Assert.Equal("Sin ajo", fila.DietaOtra);
+
+        // Cambiada en la planilla, vuelve a la venta.
+        (await admin.PatchAsJsonAsync($"/api/reservas/{fila.Id}", new { dieta = new[] { new DietaDto("lactosa", 1) } }, Json)).EnsureSuccessStatusCode();
+        var lista = await admin.GetFromJsonAsync<VentasEventoDto>($"/api/eventos/{ev.Id}/ventas", Json);
+        var actual = Assert.Single(lista!.Ventas, v => v.Id == venta.Id);
+        Assert.Equal("lactosa", Assert.Single(actual.Dieta!).Tipo);
+        Assert.Null(actual.DietaOtra);
+
+        // Editar la venta sin mandar dieta no la toca.
+        (await admin.PatchAsJsonAsync($"/api/eventos/ventas/{venta.Id}",
+            new GuardarVentaRequest(null, null, null, null, null, null, null, true, null, null, null), Json)).EnsureSuccessStatusCode();
+        fila = Assert.Single((await CenaAsync(admin, fecha, salonId)).Reservas, r => r.Nombre == "Sosa, Dieta");
+        Assert.Equal("lactosa", Assert.Single(fila.Dieta!).Tipo);
+    }
 }

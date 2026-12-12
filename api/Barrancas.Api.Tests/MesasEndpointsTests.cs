@@ -215,26 +215,17 @@ public class MesasEndpointsTests : IClassFixture<BarrancasWebApplicationFactory>
     }
 
     [Fact]
-    public async Task DividirEnDos_como_staff_funciona()
+    public async Task DividirEnDos_como_staff_no_se_puede()
     {
-        // A diferencia del resto de este controller, dividir-en-dos es la
-        // unica accion que un Staff puede usar (ver el comentario de rol en
-        // MesasController): se llama desde "Mesas disponibles" en la
-        // pantalla de reservas, sin pasar por /admin/mesas.
+        // Desde el 12/12/2026 el Staff no divide mesas (solo carga datos en
+        // la planilla, ver PermisosStaffTests): lo hace un Admin.
         var client = await ClienteStaffAsync();
         var meta = await client.GetFromJsonAsync<MetaDto>("/api/meta");
         var mesa21 = meta!.Mesas.Single(m => m.Codigo == "21" && m.MesaPadreId is null);
 
         var res = await client.PostAsync($"/api/mesas/{mesa21.Id}/dividir-en-dos", null);
-        res.EnsureSuccessStatusCode();
-        var mesas = await res.Content.ReadFromJsonAsync<List<MesaDto>>();
 
-        var mitadA = Assert.Single(mesas!, m => m.Codigo == "21a");
-        var mitadB = Assert.Single(mesas!, m => m.Codigo == "21b");
-        Assert.Equal(mesa21.Id, mitadA.MesaPadreId);
-        Assert.Equal(mesa21.Id, mitadB.MesaPadreId);
-        Assert.Equal(0, mesas!.Single(m => m.Id == mesa21.Id).Capacidad);
-        Assert.Equal(mesa21.Capacidad, mitadA.Capacidad + mitadB.Capacidad);
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
     }
 
     [Fact]

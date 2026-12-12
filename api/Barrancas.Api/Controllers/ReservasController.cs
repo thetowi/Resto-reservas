@@ -30,9 +30,25 @@ public class ReservasController : ControllerBase
         _eventos = eventos;
     }
 
+    // Permisos del rol Staff (mockup «Claude outputs/capax-permisos-staff.html»):
+    // carga reservas en filas vacías (pax, nombre, hab / tel, dieta,
+    // comentarios) y cambia o vacía solo las que cargó él (Reserva.CargadaPorId).
+    // Una reserva con datos de otro usuario queda bloqueada entera, aunque
+    // tenga campos vacíos (pedido del 12/12). Mesas, hora, tildes y filas los
+    // maneja un Admin.
+    private bool EsAdmin => User.IsInRole(nameof(Rol.Admin));
+    private int? UsuarioId => ReservaWebService.UsuarioId(User);
+
+    private const string ErrorSoloAdmin = "Eso lo hace un administrador: tu usuario solo completa datos vacíos y edita sus propias reservas.";
+    private const string ErrorDatoAjeno = "Esta reserva la cargó otro usuario: solo un administrador la puede cambiar.";
+    private const string ErrorVaciarAjena = "Solo podés vaciar las reservas que cargaste vos.";
+
+    private ObjectResult Prohibido(string error) => StatusCode(StatusCodes.Status403Forbidden, new { error });
+
     [HttpPost]
     public async Task<ActionResult<TurnoDataDto>> Crear(CrearReservaRequest req)
     {
+        if (!EsAdmin) return Prohibido(ErrorSoloAdmin);
         if (!await _db.Salones.AnyAsync(s => s.Id == req.SalonId))
         {
             return BadRequest(new { error = "el salón indicado no existe" });
@@ -81,6 +97,19 @@ public class ReservasController : ControllerBase
         var teniaMesas = await _db.ReservaMesas.AnyAsync(rm => rm.ReservaId == reserva.Id);
         var teniaReserva = TieneDatos(reserva) || teniaMesas;
 
+        if (!EsAdmin)
+        {
+            if (req.Hora is not null || req.MesaIds is not null || req.Asistio.HasValue || req.PidioMesa.HasValue || req.Retirada.HasValue)
+            {
+                return Prohibido(ErrorSoloAdmin);
+            }
+            // Una reserva de otro usuario no se toca (ni sus campos vacíos):
+            // solo una fila vacía o una reserva suya.
+            var suya = !teniaReserva || (reserva.CargadaPorId is int duenio && duenio == UsuarioId);
+            var tocaDatos = req.Pax.IsSet || req.Nombre is not null || req.HabTel is not null || req.Comentarios is not null || req.Dieta is not null;
+            if (!suya && tocaDatos) return Prohibido(ErrorDatoAjeno);
+        }
+
         // La fila de una venta de un evento: sus datos (hora, nombre, pax,
         // comentarios) se editan en la pestaña Ventas; acá solo mesas,
         // tildes y la columna Hab / Tel, que va a la venta: a un huésped se
@@ -113,12 +142,19 @@ public class ReservasController : ControllerBase
         }
         if (req.Asistio.HasValue) reserva.Asistio = req.Asistio.Value;
 
-        // Restricciones dietarias: también en la fila de una venta (es para
-        // la cocina, no cambia la venta).
+        // Restricciones dietarias: también en la fila de una venta, y ahí
+        // vuelven a la venta (se ven en la pestaña Ventas).
         if (req.Dieta is not null)
         {
             var error = AplicarDieta(reserva, req.Dieta, req.DietaOtra);
             if (error is not null) return BadRequest(new { error });
+            if (esVenta)
+            {
+                ventaTocada ??= await _db.VentasEvento.FirstAsync(v => v.ReservaId == reserva.Id);
+                ventaTocada.Dieta = reserva.Dieta;
+                ventaTocada.DietaOtra = reserva.DietaOtra;
+                ventaTocada.UpdatedAt = DateTime.UtcNow;
+            }
         }
 
         if (req.MesaIds is not null)
@@ -173,17 +209,19 @@ public class ReservasController : ControllerBase
         {
             reserva.RecibidaEn = null;
             reserva.RecibidaPor = null;
+            reserva.CargadaPorId = null;
         }
         else if (!teniaReserva)
         {
             reserva.RecibidaEn = DateTime.UtcNow;
             reserva.RecibidaPor = reserva.Origen == OrigenReserva.Staff ? ReservaWebService.Usuario(User) : null;
+            reserva.CargadaPorId = reserva.Origen == OrigenReserva.Staff ? UsuarioId : null;
         }
 
         reserva.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        // La pestaña Ventas también se entera de la habitación nueva.
+        // La pestaña Ventas también se entera de la habitación o la dieta nueva.
         if (ventaTocada is not null)
         {
             var evento = await _db.Eventos.FirstAsync(e => e.Id == ventaTocada.EventoId);
@@ -201,6 +239,7 @@ public class ReservasController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<ActionResult<TurnoDataDto>> Borrar(int id)
     {
+        if (!EsAdmin) return Prohibido(ErrorSoloAdmin);
         var reserva = await _db.Reservas.FirstOrDefaultAsync(r => r.Id == id);
         if (reserva is null) return NotFound(new { error = "no encontrada" });
         if (await EsVentaAsync(id)) return Conflict(new { error = ErrorVenta });
@@ -227,6 +266,7 @@ public class ReservasController : ControllerBase
         var reserva = await _db.Reservas.FirstOrDefaultAsync(r => r.Id == id);
         if (reserva is null) return NotFound(new { error = "no encontrada" });
         if (await EsVentaAsync(id)) return Conflict(new { error = ErrorVenta });
+        if (!EsAdmin && (reserva.CargadaPorId is null || reserva.CargadaPorId != UsuarioId)) return Prohibido(ErrorVaciarAjena);
         if (await TurnoCerradoAsync(reserva))
         {
             return BadRequest(new { error = "este turno está cerrado: no se pueden editar sus reservas" });
@@ -247,6 +287,7 @@ public class ReservasController : ControllerBase
         reserva.Estado = EstadoReserva.Confirmada;
         reserva.RecibidaEn = null;
         reserva.RecibidaPor = null;
+        reserva.CargadaPorId = null;
         var eraGrupo = await SoltarSectorAsync(reserva);
         reserva.SectorId = null;
         reserva.UpdatedAt = DateTime.UtcNow;
@@ -278,6 +319,18 @@ public class ReservasController : ControllerBase
             return Conflict(new { error = "esa fila ya se volvió a usar: no se puede deshacer" });
         }
 
+        // Un Staff solo deshace lo suyo, y vuelve sin mesas, tildes ni hora
+        // nueva (eso lo maneja un administrador).
+        if (!EsAdmin)
+        {
+            if (req.CargadaPorId is null || req.CargadaPorId != UsuarioId) return Prohibido(ErrorVaciarAjena);
+            req = req with
+            {
+                Hora = null, MesaIds = null, Asistio = false, PidioMesa = false, Retirada = false,
+                Origen = OrigenReserva.Staff, Estado = EstadoReserva.Confirmada, ReservaWebId = null, SectorId = null,
+            };
+        }
+
         var idsMesas = (req.MesaIds ?? new List<int>()).Distinct().ToList();
         if (idsMesas.Count > 0 && await _db.Mesas.CountAsync(m => idsMesas.Contains(m.Id)) != idsMesas.Count)
         {
@@ -304,6 +357,7 @@ public class ReservasController : ControllerBase
         reserva.RecibidaPor = !conDatos ? null
             : req.RecibidaEn is not null ? req.RecibidaPor
             : req.Origen == OrigenReserva.Staff ? ReservaWebService.Usuario(User) : null;
+        reserva.CargadaPorId = !conDatos ? null : req.CargadaPorId;
         reserva.UpdatedAt = DateTime.UtcNow;
         _db.ReservaMesas.AddRange(idsMesas.Select(mesaId => new ReservaMesa { ReservaId = reserva.Id, MesaId = mesaId }));
 
@@ -355,6 +409,7 @@ public class ReservasController : ControllerBase
     [HttpPost("{id:int}/mover")]
     public async Task<ActionResult<TurnoDataDto>> Mover(int id, MoverReservaRequest req)
     {
+        if (!EsAdmin) return Prohibido(ErrorSoloAdmin);
         if (req.DestinoId == id) return BadRequest(new { error = "elegí otra fila" });
         var origen = await _db.Reservas.FirstOrDefaultAsync(r => r.Id == id);
         var destino = await _db.Reservas.FirstOrDefaultAsync(r => r.Id == req.DestinoId);
@@ -392,6 +447,7 @@ public class ReservasController : ControllerBase
         // Es la misma reserva: conserva su lugar en el orden de llegada.
         destino.RecibidaEn = origen.RecibidaEn;
         destino.RecibidaPor = origen.RecibidaPor;
+        destino.CargadaPorId = origen.CargadaPorId;
         destino.SectorId = origen.SectorId;
         destino.UpdatedAt = DateTime.UtcNow;
         _db.ReservaMesas.RemoveRange(mesasOrigen);
@@ -410,6 +466,7 @@ public class ReservasController : ControllerBase
         origen.Estado = EstadoReserva.Confirmada;
         origen.RecibidaEn = null;
         origen.RecibidaPor = null;
+        origen.CargadaPorId = null;
         origen.SectorId = null;
         var gruposSector = await _db.SectoresTurno.Where(x => x.ReservaId == origen.Id).ToListAsync();
         foreach (var g in gruposSector) g.ReservaId = destino.Id;

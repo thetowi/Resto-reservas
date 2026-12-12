@@ -57,6 +57,7 @@ public class EsperaController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<List<EsperaDto>>> Crear(CrearEsperaRequest req)
     {
         if (!await _db.Salones.AnyAsync(s => s.Id == req.SalonId))
@@ -86,6 +87,7 @@ public class EsperaController : ControllerBase
     }
 
     [HttpPatch("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<List<EsperaDto>>> Actualizar(int id, ActualizarEsperaRequest req)
     {
         var entrada = await _db.Esperas.FirstOrDefaultAsync(e => e.Id == id);
@@ -103,6 +105,7 @@ public class EsperaController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<List<EsperaDto>>> Borrar(int id)
     {
         var entrada = await _db.Esperas.FirstOrDefaultAsync(e => e.Id == id);

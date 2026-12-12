@@ -13,6 +13,7 @@ import { linkWhatsApp, numeroWhatsApp } from "@/lib/whatsapp";
 import { EVENTO_VISTA, EVENTO_VISTA_ACTUAL } from "./BarraLateral";
 import { useConfirm } from "./ConfirmProvider";
 import SolicitudesTurno from "./SolicitudesTurno";
+import { MOTIVO_SOLO_ADMIN, esMia, puedeEditarCampo, puedeEditarFila, usePermisos, type Permisos } from "@/lib/permisos";
 
 // Panel de reservas en el celular (opción A del mockup capax-panel-celular,
 // con los salones en pestañas y el turno en su fila — capax-salon-turno-
@@ -83,11 +84,20 @@ const IcTel = () => ic(<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2
 const IcCom = () => ic(<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />, 13);
 const IcReloj = () => ic(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>, 13);
 const IcOk = () => ic(<path d="M5 12.5l4.5 4.5L19 7.5" />, 18, 3);
+const IcCandado = () => (
+  <span className="pc-lock" role="img" aria-label="Bloqueada: la cargó otro usuario">
+    {ic(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>, 14, 2.4)}
+  </span>
+);
 const IcMas = () => ic(<path d="M12 5v14M5 12h14" />, 24, 2.6);
 const ICONO_TURNO: Record<Turno, () => React.ReactNode> = { almuerzo: IcSol, merienda: IcTaza, cena: IcLuna };
 
 export default function PanelCelular(props: Props) {
   const { fecha, onFecha, turno, onTurno, salones, salonId, onSalon, dia, espera, onEspera, onTurnoData, conteos, salonesConAviso, turnosConAviso } = props;
+  // Staff (ver lib/permisos.ts): completa lo vacío y cambia o borra lo suyo;
+  // mesas, walk-ins, tildes, espera y filas nuevas son de un Admin.
+  const permisos = usePermisos();
+  const staff = !permisos.admin;
   const { confirmar } = useConfirm();
   const [vista, setVista] = useState<Vista>("res");
   const [hoja, setHoja] = useState<Hoja>(null);
@@ -188,6 +198,10 @@ export default function PanelCelular(props: Props) {
     try {
       let actual: TurnoData = data;
       let fila = actual.reservas.find((r) => r.hora === hora && !tieneDatos(r));
+      if (!fila && staff) {
+        fallo(null, `No quedan filas libres a las ${hora}: pedile a un administrador que agregue una.`);
+        return;
+      }
       if (!fila) {
         actual = await crearReserva(fecha, turno, salonId, hora);
         fila = actual.reservas.filter((r) => r.hora === hora && !tieneDatos(r)).at(-1);
@@ -227,6 +241,13 @@ export default function PanelCelular(props: Props) {
 
   async function tocarMesa(mesa: Mesa) {
     const libre = !ocupadas.has(mesa.id);
+    if (staff) {
+      // Solo mira: abre la reserva de esa mesa, si hay.
+      const r = reservas.find((x) => !x.retirada && x.mesaIds.includes(mesa.id));
+      if (r) setHoja({ tipo: "detalle", id: r.id });
+      else aviso(MOTIVO_SOLO_ADMIN);
+      return;
+    }
     if (modo) {
       if (!libre) return;
       const m = modo;
@@ -360,11 +381,14 @@ export default function PanelCelular(props: Props) {
         prev = r.hora;
       }
       const esTarde = excedioTolerancia(r, ahora, tolerancia);
-      const clase = r.retirada ? "fue" : r.asistio ? "llego" : esTarde ? "tarde" : "";
+      // Staff: la reserva de otro usuario va en gris con candadito (como en la planilla).
+      const bloq = staff && !puedeEditarFila(r, permisos);
+      const clase = bloq ? `bloq${r.retirada ? " fue" : ""}` : r.retirada ? "fue" : r.asistio ? "llego" : esTarde ? "tarde" : "";
       out.push(
         <article key={r.id} className={`pc-tj ${clase}`} onClick={() => setHoja({ tipo: "detalle", id: r.id })}>
           <div className="pc-tj-c">
             <div className="pc-tj-t">
+              {bloq && <IcCandado />}
               <b>{r.nombre?.trim() || r.habTel?.trim() || "Sin nombre"}</b>
               {r.origen === "web" && <span className="pc-tag">web</span>}
               {r.venta && <span className="pc-tag pc-tag-evento">evento</span>}
@@ -378,6 +402,9 @@ export default function PanelCelular(props: Props) {
             </div>
             <div className="pc-tj-d">
               <span className="pc-pax">{r.pax ?? "—"} pax</span>
+              {staff ? (
+                <span className={`pc-mesa ${r.mesaIds.length ? "" : "vacia"}`}>{r.mesaIds.length ? `Mesa ${r.mesaCodigos.join(" + ")}` : "Sin mesa"}</span>
+              ) : (
               <button
                 type="button"
                 className={`pc-mesa ${r.mesaIds.length ? "" : "vacia"}`}
@@ -388,6 +415,8 @@ export default function PanelCelular(props: Props) {
               >
                 {r.mesaIds.length ? `Mesa ${r.mesaCodigos.join(" + ")}` : "+ Mesa"}
               </button>
+              )}
+              {staff && esMia(r, permisos) && <span className="chip-tuya">Tuya</span>}
               {esTarde && (
                 <span className="pc-tag am">
                   <IcReloj /> tarde
@@ -415,6 +444,7 @@ export default function PanelCelular(props: Props) {
             )}
             <Recibida r={r} numero={numeros.get(r.id)} ahora={ahora} />
           </div>
+          {!staff && (
           <button
             type="button"
             className={`pc-chk ${r.asistio ? "on" : ""}`}
@@ -427,6 +457,7 @@ export default function PanelCelular(props: Props) {
           >
             <IcOk />
           </button>
+          )}
         </article>,
       );
     }
@@ -484,12 +515,14 @@ export default function PanelCelular(props: Props) {
                 <span>
                   {r.hora} · {r.nombre ?? r.habTel} · {r.pax} pax
                 </span>
+                {!staff && (
                 <button type="button" className="pc-bv" onClick={() => setModo({ tipo: "reserva", id: r.id, nombre: r.nombre ?? r.habTel ?? "la reserva" })}>
                   Asignar
                 </button>
+                )}
               </div>
             ))}
-            <small>Tocá «Asignar» y después una mesa libre.</small>
+            <small>{staff ? "Las mesas las asigna un administrador." : "Tocá «Asignar» y después una mesa libre."}</small>
           </div>
         )}
         <div className="pc-sub">
@@ -504,9 +537,11 @@ export default function PanelCelular(props: Props) {
               <span>
                 {e.nombre || e.habTel || "Sin nombre"} · {e.pax ?? "?"} pax
               </span>
+              {!staff && (
               <button type="button" className="pc-bv" onClick={() => setModo({ tipo: "espera", id: e.id, nombre: e.nombre || e.habTel || "la espera" })}>
                 Sentar
               </button>
+              )}
             </div>
           ))
         )}
@@ -560,6 +595,7 @@ export default function PanelCelular(props: Props) {
                 horas={horas}
                 salon={salon?.nombre ?? ""}
                 fecha={fecha}
+                permisos={permisos}
                 onPatch={(payload) => patch(enHoja, payload)}
                 onMesa={() => setHoja({ tipo: "mesa", id: enHoja.id, volver: true })}
                 onBorrar={() => borrar(enHoja)}
@@ -646,11 +682,13 @@ function Detalle({
   onMesa,
   onBorrar,
   onListo,
+  permisos,
 }: {
   r: Reserva;
   horas: string[];
   salon: string;
   fecha: string;
+  permisos: Permisos;
   onPatch: (p: Parameters<typeof patchReserva>[1]) => void;
   onMesa: () => void;
   onBorrar: () => void;
@@ -664,8 +702,13 @@ function Detalle({
   const venta = !!r.venta;
   // Hab / Tel sí se edita en una venta: a un huésped se le carga la
   // habitación cuando ingresa.
+  // Staff: completa lo vacío y cambia o borra lo suyo (ver lib/permisos.ts).
+  const staff = !permisos.admin;
+  // Una reserva de otro usuario se bloquea entera (ver lib/permisos.ts).
+  const editable = puedeEditarCampo(r, permisos);
+  const bloqueo = editable ? {} : { readOnly: true, title: "Esta reserva la cargó otro usuario: solo un administrador la puede cambiar." };
   const guardar = (campo: "nombre" | "habTel" | "comentarios", valor: string, antes: string | null) => {
-    if ((!venta || campo === "habTel") && valor.trim() !== (antes ?? "").trim()) onPatch({ [campo]: valor.trim() });
+    if ((!venta || campo === "habTel") && editable && valor.trim() !== (antes ?? "").trim()) onPatch({ [campo]: valor.trim() });
   };
   return (
     <>
@@ -682,25 +725,25 @@ function Detalle({
         <div className="pc-campo">
           <small>Pax</small>
           <div className="pc-cont">
-            <button type="button" disabled={venta} onClick={() => onPatch({ pax: Math.max(1, (r.pax ?? 1) - 1) })} aria-label="Una persona menos">
+            <button type="button" disabled={venta || !editable} onClick={() => onPatch({ pax: Math.max(1, (r.pax ?? 1) - 1) })} aria-label="Una persona menos">
               −
             </button>
             <b>{r.pax ?? "—"}</b>
-            <button type="button" disabled={venta} onClick={() => onPatch({ pax: Math.min(99, (r.pax ?? 0) + 1) })} aria-label="Una persona más">
+            <button type="button" disabled={venta || !editable} onClick={() => onPatch({ pax: Math.min(99, (r.pax ?? 0) + 1) })} aria-label="Una persona más">
               +
             </button>
           </div>
         </div>
         <div className="pc-campo">
           <small>Mesa</small>
-          <button type="button" className={`pc-sel ${r.mesaIds.length ? "" : "vacia"}`} onClick={onMesa}>
+          <button type="button" className={`pc-sel ${r.mesaIds.length ? "" : "vacia"}`} onClick={onMesa} disabled={staff} title={staff ? MOTIVO_SOLO_ADMIN : undefined}>
             {r.mesaIds.length ? r.mesaCodigos.join(" + ") : "Elegir mesa"}
           </button>
         </div>
       </div>
       <label className="pc-campo">
         <small>Hora</small>
-        <select className="pc-inp" disabled={venta} value={r.hora ?? ""} onChange={(e) => onPatch({ hora: e.target.value })}>
+        <select className="pc-inp" disabled={venta || staff} value={r.hora ?? ""} onChange={(e) => onPatch({ hora: e.target.value })}>
           {(r.hora && !horas.includes(r.hora) ? [r.hora, ...horas] : horas).map((h) => (
             <option key={h} value={h}>
               {h}
@@ -710,15 +753,15 @@ function Detalle({
       </label>
       <label className="pc-campo">
         <small>Apellido / nombre</small>
-        <input className="pc-inp" readOnly={venta} value={nombre} onChange={(e) => setNombre(e.target.value)} onBlur={() => guardar("nombre", nombre, r.nombre)} />
+        <input className="pc-inp" readOnly={venta} {...bloqueo} value={nombre} onChange={(e) => setNombre(e.target.value)} onBlur={() => guardar("nombre", nombre, r.nombre)} />
       </label>
       <label className="pc-campo">
         <small>{r.venta?.huesped ? "Habitación (huésped)" : "Hab / Tel"}</small>
-        <input className="pc-inp" value={habTel} onChange={(e) => setHabTel(e.target.value)} onBlur={() => guardar("habTel", habTel, r.habTel)} inputMode="tel" />
+        <input className="pc-inp" {...bloqueo} value={habTel} onChange={(e) => setHabTel(e.target.value)} onBlur={() => guardar("habTel", habTel, r.habTel)} inputMode="tel" />
       </label>
       <label className="pc-campo">
         <small>Comentarios</small>
-        <input className="pc-inp" readOnly={venta} value={com} onChange={(e) => setCom(e.target.value)} onBlur={() => guardar("comentarios", com, r.comentarios)} placeholder="—" />
+        <input className="pc-inp" readOnly={venta} {...bloqueo} value={com} onChange={(e) => setCom(e.target.value)} onBlur={() => guardar("comentarios", com, r.comentarios)} placeholder="—" />
       </label>
       <div className="pc-campo">
         <small>Dieta</small>
@@ -729,18 +772,24 @@ function Detalle({
           pax={r.pax}
           detalle={r.hora ?? undefined}
           compacta
+          editable={editable}
           onGuardar={(dieta, otra) => onPatch({ dieta, dietaOtra: otra })}
         />
       </div>
       {venta && <p className="pc-nota-evento">Venta del evento: sus datos se cambian desde la pestaña Ventas.</p>}
+      {staff && (
+        <p className="pc-nota-evento">
+          {editable ? "Mesas, horario y tildes los cambia un administrador." : "Esta reserva la cargó otro usuario: se ve, pero no se cambia. Pedíselo a un administrador."}
+        </p>
+      )}
       <div className="pc-tog">
-        <button type="button" className={r.asistio ? "on" : ""} onClick={() => onPatch({ asistio: !r.asistio })}>
+        <button type="button" disabled={staff} className={r.asistio ? "on" : ""} onClick={() => onPatch({ asistio: !r.asistio })}>
           ✓ Asistió
         </button>
-        <button type="button" className={r.retirada ? "on" : ""} onClick={() => onPatch({ retirada: !r.retirada })}>
+        <button type="button" disabled={staff} className={r.retirada ? "on" : ""} onClick={() => onPatch({ retirada: !r.retirada })}>
           Se fue
         </button>
-        <button type="button" className={r.pidioMesa ? "on" : ""} onClick={() => onPatch({ pidioMesa: !r.pidioMesa })}>
+        <button type="button" disabled={staff} className={r.pidioMesa ? "on" : ""} onClick={() => onPatch({ pidioMesa: !r.pidioMesa })}>
           Pidió mesa
         </button>
       </div>
@@ -750,7 +799,7 @@ function Detalle({
             WhatsApp
           </a>
         )}
-        {!venta && (
+        {!venta && (!staff || esMia(r, permisos)) && (
           <button type="button" className="del" onClick={onBorrar}>
             Borrar
           </button>

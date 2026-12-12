@@ -72,6 +72,10 @@
   --color-fila-zebra: #f6f6f4;
   --color-fila-zebra-hover: #eeede9;
   --color-fila-asistio: #dff3e7;
+  /* Reserva de otro usuario, vista por un Staff (tr.fila-bloqueada). */
+  --color-bloqueada: #e6e5e0;
+  --color-bloqueada-tinta: #5f5e5a;
+  --color-bloqueada-franja: #9d9b95;
 
   /* Cartel de referencia del plano (Ventana, Cocina, Bodega, etc. — ver
      PlanoSalon.tsx): antes usaba --color-arena-suave, que en modo oscuro es
@@ -510,6 +514,36 @@ textarea::placeholder {
   opacity: 0.75;
 }
 
+/* Permisos del Staff en la planilla (lib/permisos.ts; mockups
+   capax-permisos-staff y capax-staff-filas-bloqueadas, opción C). Fila
+   bloqueada: la reserva la cargó otro usuario, toda la fila en gris con una
+   franja a la izquierda y un candadito junto a la hora (le gana al verde de
+   Asistió y al color de sector). Las filas vacías y las suyas se ven como
+   siempre. Fija: la hora (no se cambia, pero se lee normal). */
+tr.fila-bloqueada { background: var(--color-bloqueada) !important; }
+tr.fila-bloqueada > td:first-child { box-shadow: inset 4px 0 0 var(--color-bloqueada-franja); }
+tr.fila-bloqueada .celda { color: var(--color-bloqueada-tinta); }
+tr.fila-bloqueada td { cursor: not-allowed; }
+tr.fila-bloqueada .celda.celda-fija { padding-left: 21px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239d9b95' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") no-repeat left 5px center / 12px; }
+.celda.celda-bloqueada { cursor: not-allowed; }
+.celda.celda-bloqueada:focus { border-color: transparent; background-color: transparent; }
+.celda.celda-fija { cursor: default; }
+.celda.celda-fija:focus { border-color: transparent; background-color: transparent; }
+/* Sus reservas: franja caramelo y la etiqueta «Tuya» en Recibida. */
+tr.fila-tuya > td:first-child { box-shadow: inset 3px 0 0 var(--color-arena); }
+tr.fila-tuya:not(.bg-fila-asistio):not(.bg-aviso-suave) { background: color-mix(in srgb, var(--color-arena) 9%, transparent); }
+.chip-tuya { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--color-arena); color: #fff; font-size: 11px;
+  font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
+:root[data-theme="dark"] .chip-tuya { color: #140e08; }
+.chk:disabled { cursor: not-allowed; opacity: 0.45; }
+.chk:disabled:hover { border-color: var(--color-borde); }
+.chk-pidio:disabled:hover svg { opacity: 0; }
+.chk-pidio.on:disabled { opacity: 0.6; }
+.chk-pidio.on:disabled svg { opacity: 1; }
+.aviso-staff { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 12px; background: var(--color-arena-suave); font-size: 13px; color: var(--color-tinta); }
+.aviso-staff svg { flex: none; color: var(--color-arena); }
+
 input[type="date"].celda,
 select.celda {
   cursor: pointer;
@@ -603,6 +637,9 @@ select option {
   --color-fila-zebra: #181818;
   --color-fila-zebra-hover: #202020;
   --color-fila-asistio: #12301f;
+  --color-bloqueada: #252523;
+  --color-bloqueada-tinta: #8f8e88;
+  --color-bloqueada-franja: #5c5b57;
 
   /* Mismo criterio que en claro: un khaki propio, dorado para que se note
      contra el fondo negro, distinto de --color-libre en oscuro. */
@@ -1251,6 +1288,19 @@ select option {
 :root[data-theme="dark"] .rv-dia.rv-wa[aria-pressed="true"] { color: #1a1305; }
 :root[data-theme="dark"] .rv-dia.rv-wa[aria-pressed="true"] .rv-mini-wa { color: #1a1305; }
 .rv-cal-dia.rv-wa { background: var(--color-aviso-suave); color: var(--color-aviso); }
+/* Calendario cargando (opción A2 de capax-calendario-cargando-v2): los días
+   del mes con una ola en diagonal (--k = columna + fila) que los ilumina, y
+   sus puntos siempre prendidos con un color (verde, dorado, caramelo) que
+   corre por el mes, latiendo al paso de la ola. */
+.rv-cal-dia.esq { display: grid; place-items: center; color: var(--color-tinta-suave); cursor: progress;
+  animation: rv-ola-dia 1.5s ease-in-out infinite; animation-delay: calc(var(--k) * 70ms); }
+.rv-cal-dia.esq i { animation: rv-ola-color 2.4s linear infinite, rv-ola-late 1.5s ease-in-out infinite;
+  animation-delay: calc(var(--k) * -240ms), calc(var(--k) * 70ms); }
+@keyframes rv-ola-dia { 0%, 60%, 100% { background: transparent; opacity: 0.55; } 25% { background: var(--rv-apagado); opacity: 1; } }
+@keyframes rv-ola-color { 0%, 100% { background: var(--rv-lugar); } 33% { background: var(--rv-oro-b); } 66% { background: var(--rv-oro-tx); } }
+@keyframes rv-ola-late { 0%, 60%, 100% { transform: scale(1); } 25% { transform: scale(1.45); } }
+.rv-buscando { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 0 2px; font-size: 13px; color: var(--color-tinta-suave); }
+.rv-buscando .rv-loader { flex: none; }
 .rv-cal-dia.rv-wa i { display: none; }
 .rv-ley i.w { background: var(--color-aviso-suave); border: 1px solid var(--color-aviso); }
 .rv-chip-wa { display: inline-block; margin-left: 5px; vertical-align: -1px; color: #1fa855; }
@@ -1371,7 +1421,8 @@ tr.fila-destino-fuerte > td:first-child { box-shadow: inset 3px 0 0 var(--color-
 @keyframes rv-hoja { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes rv-hoja-fondo { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .rv-cloche .rv-tapa, .rv-cloche .rv-vapor path, .rv-vivo, .rv-dia.servicio .rv-est, .rv-cal-dia.servicio i, .rv-hoja, .rv-hoja-fondo { animation: none; }
+  .rv-cloche .rv-tapa, .rv-cloche .rv-vapor path, .rv-vivo, .rv-dia.servicio .rv-est, .rv-cal-dia.servicio i, .rv-hoja, .rv-hoja-fondo,
+  .rv-cal-dia.esq, .rv-cal-dia.esq i { animation: none; }
   .rv-cloche .rv-vapor path { opacity: 0.6; }
 }
 
@@ -1609,6 +1660,10 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .pc-tj.llego { background: var(--color-asistio-suave); border-color: color-mix(in srgb, var(--color-asistio) 45%, transparent); }
 .pc-tj.tarde { border-color: var(--color-aviso); }
 .pc-tj.fue { opacity: 0.55; }
+/* Staff: reserva de otro usuario (igual que tr.fila-bloqueada). */
+.pc-tj.bloq { background: var(--color-bloqueada); border-color: var(--color-borde); box-shadow: inset 4px 0 0 var(--color-bloqueada-franja); color: var(--color-bloqueada-tinta); }
+.pc-tj.bloq .pc-tj-t b { color: var(--color-bloqueada-tinta); }
+.pc-lock { flex: none; display: inline-flex; color: var(--color-bloqueada-franja); }
 .pc-tj-c { flex: 1; min-width: 0; display: grid; gap: 5px; }
 .pc-tj-t { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .pc-tj-t b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1677,6 +1732,10 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .pc-tog button.on { background: var(--color-asistio); border-color: var(--color-asistio); color: #04221c !important; }
 .pc-tog button:nth-child(2).on { background: var(--color-aviso-suave); border-color: var(--color-aviso); color: var(--color-aviso) !important; }
 .pc-tog button:nth-child(3).on { background: color-mix(in srgb, var(--color-pedida) 18%, transparent); border-color: var(--color-pedida); color: var(--color-pedida) !important; }
+/* Staff (lib/permisos.ts): lo que no puede cambiar se ve atenuado. */
+.pc-cont button:disabled, .pc-tog button:disabled, .pc-sel:disabled, select.pc-inp:disabled { opacity: 0.45; cursor: not-allowed; }
+.pc-inp[readonly] { color: var(--color-tinta-suave); cursor: not-allowed; padding-right: 30px;
+  background: var(--color-fondo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f8d88' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") no-repeat right 12px center / 13px; }
 .pc-acc { display: flex; gap: 8px; }
 .pc-acc > * { flex: 1; min-height: 48px; display: grid; place-items: center; border-radius: 13px; border: 1px solid var(--color-borde); background: none; font-weight: 700;
   font-size: 14.5px !important; text-decoration: none; }
@@ -2236,6 +2295,8 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .dieta-agregar { display: inline-flex; align-items: center; gap: 3px; color: var(--color-tinta-suave); font-size: 12px; opacity: 0; transition: opacity .15s; }
 tr:hover .dieta-agregar, .dieta-celda:focus-visible .dieta-agregar, .dieta-celda.compacta .dieta-agregar { opacity: 1; }
 @media (hover: none) { .dieta-agregar { opacity: .7; } }
+.dieta-celda.bloqueada { cursor: not-allowed; }
+.dieta-celda.bloqueada .dieta-agregar { display: none; }
 .dieta-mas { font-size: 11px; font-weight: 700; color: var(--color-tinta-suave); }
 
 .dieta-ver { position: fixed; z-index: 70; width: 220px; display: grid; gap: 10px; padding: 12px; border-radius: 16px; border: 1px solid var(--color-borde);

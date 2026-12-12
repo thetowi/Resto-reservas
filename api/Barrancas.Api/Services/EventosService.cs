@@ -55,7 +55,7 @@ public class EventosService
             v.MetodoPago, v.Pagado, Math.Max(0, total - v.Pagado), v.FacturaEnviada, v.TarjetaEntregada,
             v.VendedorId, v.Vendedor?.Nombre, v.Comentarios, v.ReservaId, v.CreadaEn, v.CreadaPor,
             OrdenDePago(v.Pagos).Select(p => new PagoVentaDto(p.Id, p.Monto, p.MetodoPago, p.Fecha, p.CreadoPor)).ToList(),
-            v.Huesped, v.Habitacion);
+            v.Huesped, v.Habitacion, DietaReserva.Leer(v.Dieta), v.DietaOtra, v.CreadaPorId);
     }
 
     public async Task<EventoDto> ADtoAsync(Evento e)
@@ -183,6 +183,19 @@ public class EventosService
             throw new ErrorEventos("Revisá la cantidad de comensales.");
         }
         if (v.Adultos + v.Menores == 0) throw new ErrorEventos("La venta tiene que tener al menos un adulto o un menú infantil.");
+
+        if (req.Dieta is not null)
+        {
+            var (guardado, error) = DietaReserva.Armar(req.Dieta);
+            if (error is not null) throw new ErrorEventos(error);
+            if (req.Dieta.Any(d => d.Cantidad > v.Pax))
+            {
+                throw new ErrorEventos("Revisá las restricciones: ninguna puede tener más personas que los comensales de la venta.");
+            }
+            var otra = req.DietaOtra is null ? null : Recortar(req.DietaOtra, 40);
+            v.Dieta = guardado;
+            v.DietaOtra = req.Dieta.Any(d => d.Tipo == DietaReserva.Otra) ? otra : null;
+        }
 
         if (e.Cupo is int cupo && (req.Adultos is not null || req.Menores is not null || req.SinCargo is not null || nueva))
         {
@@ -378,6 +391,8 @@ public class EventosService
         fila.Nombre = v.Nombre;
         fila.HabTel = HabTelDeFila(v);
         fila.Comentarios = ComentarioDeFila(v, e);
+        fila.Dieta = v.Dieta;
+        fila.DietaOtra = v.DietaOtra;
         fila.RecibidaPor = v.VendedorId is int vid
             ? await _db.Vendedores.Where(x => x.Id == vid).Select(x => x.Nombre).FirstOrDefaultAsync()
             : v.CreadaPor;

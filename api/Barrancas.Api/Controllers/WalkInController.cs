@@ -35,6 +35,7 @@ public class WalkInController : ControllerBase
     }
 
     [HttpPost("toggle")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<TurnoDataDto>> Toggle(ToggleWalkInRequest req)
     {
         var existente = await _db.WalkIns.FirstOrDefaultAsync(w =>

@@ -97,7 +97,7 @@ public class DiaService
                 r.ReservaMesas.OrderBy(rm => rm.Mesa.Orden).Select(rm => rm.Mesa.Codigo).ToList(),
                 r.Pax, r.Nombre, r.HabTel, r.Comentarios, r.Asistio, r.PidioMesa, r.Retirada,
                 r.UpdatedAt, r.Origen, r.Estado, r.RecibidaEn, r.RecibidaPor, r.SectorId, null,
-                DietaReserva.Leer(r.Dieta), r.DietaOtra))
+                DietaReserva.Leer(r.Dieta), r.DietaOtra, r.CargadaPorId))
             .ToListAsync();
 
         // Evento con menú especial (ver Models/Evento.cs): las filas de sus

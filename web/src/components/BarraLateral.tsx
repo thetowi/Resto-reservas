@@ -362,6 +362,9 @@ export default function BarraLateral() {
       },
     },
   ];
+  // Staff: Eventos para llegar rápido a las ventas (app/eventos; el admin los
+  // arma desde Configuración → Eventos).
+  if (!admin) hoy.push({ icono: "eventos", texto: "Eventos", href: "/eventos", activo: pathname.startsWith("/eventos") });
   const informes: Item[] = [];
   if (admin) informes.push({ icono: "reportes", texto: "Reportes", href: "/reportes", activo: pathname.startsWith("/reportes") });
   // Imprimir el dia es del panel (usa la fecha y el salon elegidos).
@@ -392,7 +395,9 @@ export default function BarraLateral() {
     if (enPanel) window.dispatchEvent(new CustomEvent(EVENTO_VISTA, { detail: v }));
     else router.push(v === "mesas" ? "/?vista=mesas" : "/");
   }
-  const enMas = [...informes, ...configuracion].some((it) => it.activo) || pathname.startsWith("/cambiar-password") || pathname.startsWith("/dispositivos");
+  // En el celular, Eventos del Staff va en «Más» (la barra de abajo no tiene lugar).
+  const eventosStaff = hoy.filter((it) => it.icono === "eventos");
+  const enMas = [...eventosStaff, ...informes, ...configuracion].some((it) => it.activo) || pathname.startsWith("/cambiar-password") || pathname.startsWith("/dispositivos");
 
   return (
     <>
@@ -449,7 +454,7 @@ export default function BarraLateral() {
             <Ico n="campana" size={20} />
             Mis dispositivos
           </Link>
-          {[...informes.filter((it) => it.icono !== "imprimir"), ...configuracion].map((it) => (
+          {[...eventosStaff, ...informes.filter((it) => it.icono !== "imprimir"), ...configuracion].map((it) => (
             <Link key={it.texto} href={it.href!} className={it.activo ? "activo" : ""}>
               <Ico n={it.icono} size={20} />
               {it.texto}
