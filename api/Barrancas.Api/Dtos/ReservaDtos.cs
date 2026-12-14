@@ -48,7 +48,11 @@ public record ReservaDto(
     string? DietaOtra = null,
     // Usuario (Id) que la cargó en la fila vacía (ver Reserva.CargadaPorId):
     // el panel de un Staff marca las suyas y bloquea lo de los demás.
-    int? CargadaPorId = null
+    int? CargadaPorId = null,
+    // De los Pax, cuántos son infantiles y cuántos bebés con silla alta
+    // (ver Reserva.Infantiles); el resto son adultos.
+    int Infantiles = 0,
+    int Bebes = 0
 );
 
 // Una restricción dietaria de una reserva: Tipo (ver DietaReserva.Tipos) y
@@ -133,5 +137,9 @@ public record ActualizarReservaRequest(
     // Restricciones dietarias: la lista completa (vacía = sin ninguna); null
     // = no tocar. DietaOtra solo cuenta si viene «otra».
     List<DietaDto>? Dieta = null,
-    string? DietaOtra = null
+    string? DietaOtra = null,
+    // De los Pax, cuántos infantiles y bebés (null = no tocar). Tienen que
+    // entrar en los Pax; si bajan los Pax se ajustan solos.
+    int? Infantiles = null,
+    int? Bebes = null
 );

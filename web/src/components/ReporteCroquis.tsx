@@ -3,6 +3,7 @@ import { partesFecha } from "@/lib/date";
 import { cantidadTotal, nombreDieta, totalesDieta, type Dieta } from "@/lib/dieta";
 import { compararCodigos, grillaCroquis, habitacionDe, type CeldaCroquis } from "@/lib/croquis";
 import { IconoDieta } from "./IconoDieta";
+import { totalesDesglose } from "@/lib/desglose";
 
 // Croquis de ubicación para imprimir (opción B del mockup
 // "Claude outputs/capax-croquis-mesas.html"): una hoja A4 apaisada por turno
@@ -130,6 +131,8 @@ export default function ReporteCroquis({ fecha, salonNombre, turno, data }: Prop
     return compararCodigos(ca, cb);
   });
   const pax = reservas.reduce((s, r) => s + (r.pax ?? 0), 0);
+  // Infantiles y sillas altas para preparar (lib/desglose.ts).
+  const chicos = totalesDesglose(reservas);
   const cocina = totalesDieta(reservas);
   // Celdas más chicas si el salón tiene muchas columnas o filas.
   const anchoPlano = Math.min(470, Math.max(300, grilla.columnas * 56));
@@ -151,6 +154,18 @@ export default function ReporteCroquis({ fecha, salonNombre, turno, data }: Prop
           <span>
             <b>{pax}</b>pax
           </span>
+          {chicos.infantiles > 0 && (
+            <span>
+              <b>{chicos.infantiles}</b>
+              {chicos.infantiles === 1 ? "infantil" : "infantiles"}
+            </span>
+          )}
+          {chicos.bebes > 0 && (
+            <span className="cq-silla">
+              <b>{chicos.bebes}</b>
+              {chicos.bebes === 1 ? "silla alta" : "sillas altas"}
+            </span>
+          )}
           <span>
             <b>{libres.length}</b>libres
           </span>
@@ -234,7 +249,15 @@ export default function ReporteCroquis({ fecha, salonNombre, turno, data }: Prop
                         {r.mesaCodigos.length > 0 ? [...r.mesaCodigos].sort(compararCodigos).join(" + ") : "sin mesa"}
                       </span>
                     </td>
-                    <td className="cq-c cq-pax">{r.pax}</td>
+                    <td className="cq-c cq-pax">
+                      {r.pax}
+                      {((r.infantiles ?? 0) > 0 || (r.bebes ?? 0) > 0) && (
+                        <span className="cq-desg">
+                          {(r.infantiles ?? 0) > 0 && <span>{r.infantiles} inf</span>}
+                          {(r.bebes ?? 0) > 0 && <span className="cq-silla">{r.bebes} silla{r.bebes === 1 ? "" : "s"} alta{r.bebes === 1 ? "" : "s"}</span>}
+                        </span>
+                      )}
+                    </td>
                     <td className="cq-nom">
                       {hab && <span className="cq-hab">HAB {hab}</span>}
                       {r.nombre}

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pax con desglose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#62615d;--b:#dcdbd6;--z:#f6f6f4;--ars:#efeeeb;--artx:#7a5630;--ar:#a87a4c;--sombra:0 24px 50px -30px rgba(0,0,0,.4);
+--inf:#2f5f8f;--infs:#e7f0fb;--beb:#6a43a0;--bebs:#f1e9fb;--ok:#2c9a6b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--inf:#8ab8e6;--infs:#13243a;--beb:#c3a5f0;--bebs:#24183a;--ok:#6fd39a}}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--inf:#8ab8e6;--infs:#13243a;--beb:#c3a5f0;--bebs:#24183a;--ok:#6fd39a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:860px}
+.btn{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+.opciones{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 6px}
+.opciones button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:var(--artx);margin-right:6px}
+.opciones button[aria-pressed="true"] b{color:#d4a843}
+.desc{color:var(--s);font-size:13px;margin:0 0 14px;max-width:900px;min-height:38px}
+.desc b{color:var(--t)}
+
+.panel{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:14px 14px 10px;box-shadow:var(--sombra)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:900px}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--s);text-align:left;padding:6px;border-bottom:2px solid var(--b);white-space:nowrap}
+th.c{text-align:center}
+td{padding:5px 6px;border-bottom:1px solid var(--b);vertical-align:middle;height:46px}
+tbody tr:nth-child(even) td{background:var(--z)}
+.in{width:100%;min-width:0;border:1px solid transparent;border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;background:transparent;color:var(--t)}
+.in:hover{border-color:var(--b)}
+.in:focus{border-color:var(--ar);background:var(--sup);outline:none}
+.mesa{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:30px;border:1px solid var(--b);border-radius:8px;font-weight:700}
+.mesa.vacia{color:var(--s);font-weight:500;border-style:dashed}
+.ck{display:inline-block;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--b)}
+.ck.on{background:var(--ok);border-color:var(--ok)}
+.tot td{border-bottom:0;height:auto;padding-top:12px;font-size:13px;color:var(--s)}
+.tot b{color:var(--t)}
+.tot .sep{margin:0 8px;color:var(--s)}
+
+/* chips de desglose */
+.chip{display:inline-flex;align-items:center;gap:3px;border-radius:99px;padding:0 6px;height:18px;font-size:11px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip svg{flex:none}
+.chip.inf{background:var(--infs);color:var(--inf)}
+.chip.beb{background:var(--bebs);color:var(--beb)}
+
+/* A: desglose al tocar */
+.paxA{position:relative}
+.paxA button.celda{display:flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:8px;background:none;color:inherit;font:inherit;padding:4px 6px;cursor:pointer;min-height:34px;width:100%;text-align:left}
+.paxA button.celda:hover{border-color:var(--b)}
+.paxA .num{font-weight:700;font-size:14px;min-width:16px;text-align:center;font-variant-numeric:tabular-nums}
+.paxA .chips{display:flex;flex-direction:column;gap:2px}
+.pop{position:absolute;z-index:5;top:calc(100% - 2px);left:0;width:250px;background:var(--sup);border:1px solid var(--b);border-radius:14px;box-shadow:0 18px 40px -18px rgba(0,0,0,.45);padding:10px;display:grid;gap:6px}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;border:1px solid var(--b)}
+.st b{display:block;font-size:13px}.st small{color:var(--s);font-size:11.5px}
+.st .ctl{display:flex;align-items:center;gap:6px}
+.st .ctl button{width:28px;height:28px;border-radius:8px;border:1px solid var(--b);background:var(--sup);color:var(--t);font:inherit;font-weight:700;cursor:pointer}
+.st .ctl button:disabled{opacity:.35;cursor:default}
+.st .ctl output{min-width:18px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.st.inf b{color:var(--inf)}.st.beb b{color:var(--beb)}
+.pop-tot{display:flex;justify-content:space-between;font-size:12.5px;color:var(--s);padding:2px 4px 0}
+.pop-tot b{color:var(--t)}
+
+/* B: tres columnas */
+.nB{width:44px;text-align:center;border:1px solid var(--b);border-radius:8px;padding:6px 2px;font:inherit;font-size:13px;background:var(--sup);color:var(--t);font-variant-numeric:tabular-nums}
+.nB.inf{color:var(--inf);border-color:color-mix(in srgb,var(--inf) 35%,var(--b))}
+.nB.beb{color:var(--beb);border-color:color-mix(in srgb,var(--beb) 35%,var(--b))}
+.nB:placeholder-shown{border-style:dashed}
+.totB{font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+th.inf{color:var(--inf)}th.beb{color:var(--beb)}
+
+/* C: escritura rápida */
+.paxC{display:flex;align-items:center;gap:6px}
+.paxC input{width:74px;border:1px solid var(--b);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;background:var(--sup);color:var(--t);font-variant-numeric:tabular-nums}
+.paxC .chips{display:flex;flex-direction:column;gap:2px}
+.ayudaC{font-size:12px;color:var(--s);margin:10px 2px 0}
+.ayudaC code{background:var(--ars);border-radius:5px;padding:1px 5px;font-size:12px;color:var(--t)}
+
+/* resto de capax */
+h2.sec{margin:30px 0 4px;font-size:15px}
+.sec-b{margin:0 0 12px;color:var(--s);font-size:13px}
+.lugares{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}
+.lugar{background:var(--sup);border:1px solid var(--b);border-radius:16px;padding:14px;display:grid;gap:10px;align-content:start}
+.lugar h3{margin:0;font-size:13px}
+.lugar p{margin:0;font-size:12.5px;color:var(--s)}
+.demo{border:1px solid var(--b);border-radius:12px;padding:10px;background:var(--fondo)}
+.rv-st{display:grid;gap:6px}
+.rv-st .st{background:var(--sup)}
+.croq{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:start;font-size:12.5px;padding:6px 0;border-top:1px dashed var(--b);background:#fff;color:#111}
+.croq:first-child{border-top:0}
+.croq b.m{border:1.5px solid #111;border-radius:7px;text-align:center;padding:4px 0;font-size:14px}
+.croq small{display:block;color:#555}
+.croq .silla{font-weight:700;color:#4a2f80}
+.demo.papel{background:#fff;color:#111}
+.res-tot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.res-tot b{font-size:15px}
+.cel{display:grid;gap:6px}
+.cel .st{background:var(--sup)}
+
+.notas{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.nota h2{margin:0 0 6px;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Pax con desglose: adultos, infantiles y bebés</h1>
+      <p class="bajada">Pax sigue siendo el total de personas, así que mesas, cupos, el link y los reportes cuentan igual que hoy. Se suma de cuántos son infantiles y cuántos bebés con silla alta; el resto son adultos. Si no se aclara nada, son todos adultos. Probá cambiar los números: datos de ejemplo.</p>
+    </div>
+    <button class="btn" id="tema" type="button">Modo oscuro</button>
+  </div>
+
+  <div class="opciones" role="group" aria-label="Opción">
+    <button type="button" data-op="A" aria-pressed="true"><b>A</b>Desglose al tocar</button>
+    <button type="button" data-op="B" aria-pressed="false"><b>B</b>Tres columnas</button>
+    <button type="button" data-op="C" aria-pressed="false"><b>C</b>Escritura rápida</button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <div class="panel">
+    <div class="scroll"><table>
+      <thead id="cab"></thead>
+      <tbody id="filas"></tbody>
+      <tfoot><tr class="tot"><td colspan="12" id="totales"></td></tr></tfoot>
+    </table></div>
+    <p class="ayudaC" id="ayudaC" hidden>Se escribe el total o la suma <code>adultos+infantiles+bebés</code>: <code>4</code> son 4 adultos; <code>2+1+1</code> son 4 pax con 1 infantil y 1 bebé; <code>3+2</code> son 5 pax con 2 infantiles.</p>
+  </div>
+
+  <h2 class="sec">En el resto de capax</h2>
+  <p class="sec-b">Igual para las tres opciones.</p>
+  <div class="lugares">
+    <div class="lugar"><h3>Link de reservas</h3><p>El cliente elige cuántos son y, si van chicos, aclara cuántos.</p>
+      <div class="demo rv-st">
+        <div class="st"><div><b>Adultos</b><small>13 años o más</small></div><div class="ctl"><button type="button" disabled>−</button><output>2</output><button type="button">+</button></div></div>
+        <div class="st inf"><div><b>Infantiles</b><small>De 3 a 12 años</small></div><div class="ctl"><button type="button">−</button><output>1</output><button type="button">+</button></div></div>
+        <div class="st beb"><div><b>Bebés</b><small>Con silla alta</small></div><div class="ctl"><button type="button">−</button><output>1</output><button type="button">+</button></div></div>
+      </div></div>
+    <div class="lugar"><h3>Croquis de ubicación</h3><p>Al lado de los pax, para que el salón tenga lista la silla alta.</p>
+      <div class="demo papel">
+        <div class="croq"><b class="m">12</b><div><b>García, Ana</b> · 4 pax<small>1 infantil · <span class="silla">1 silla alta</span></small></div></div>
+        <div class="croq"><b class="m">21</b><div><b>Hab 214</b> · 2 pax</div></div>
+      </div></div>
+    <div class="lugar"><h3>Totales del turno y resumen del día</h3><p>Abajo de la planilla y en el resumen impreso: cuántas sillas altas preparar.</p>
+      <div class="demo res-tot"><span>Total pax: <b>48</b></span><span class="chip inf">6 infantiles</span><span class="chip beb">3 sillas altas</span></div></div>
+    <div class="lugar"><h3>Celular</h3><p>En el detalle, los pax pasan a ser tres contadores.</p>
+      <div class="demo cel">
+        <div class="st"><div><b>Adultos</b></div><div class="ctl"><button type="button">−</button><output>3</output><button type="button">+</button></div></div>
+        <div class="st inf"><div><b>Infantiles</b></div><div class="ctl"><button type="button" disabled>−</button><output>0</output><button type="button">+</button></div></div>
+        <div class="st beb"><div><b>Bebés</b><small>Silla alta</small></div><div class="ctl"><button type="button">−</button><output>1</output><button type="button">+</button></div></div>
+      </div></div>
+  </div>
+
+  <div class="notas">
+    <div class="nota"><h2>Cómo se guarda</h2><ul>
+      <li>Pax queda como está (el total). Se suman dos números: <b>infantiles</b> y <b>bebés</b>. Adultos = pax − infantiles − bebés.</li>
+      <li>Las reservas que ya existen quedan como «todos adultos», sin tocarlas.</li>
+      <li>Las ventas de eventos ya separan adultos, menú infantil y menores sin cargo: pasan a la planilla con el desglose.</li>
+      <li>El bot de WhatsApp puede preguntar si van chicos; si no se sabe, quedan todos adultos.</li>
+    </ul></div>
+    <div class="nota"><h2>A confirmar</h2><ul>
+      <li>¿El bebé con silla alta <b>cuenta en pax</b>? Propongo que sí: ocupa lugar en la mesa.</li>
+      <li>Edades: ¿infantil de 3 a 12 y bebé hasta 2? Se podrían configurar por salón.</li>
+      <li>¿Contamos las sillas altas que tiene el restaurante, para avisar si un turno pide más de las que hay?</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+const IC_INF='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M8 21v-6l-2-3 3-2h6l3 2-2 3v6"/></svg>';
+const IC_BEB='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18M17 3v18M7 10h10M7 14h10M5 21h4M15 21h4"/></svg>';
+const FILAS=[
+ {hora:"21:00",mesa:"12",pax:4,inf:1,beb:1,nom:"García, Ana",tel:"11 5555-0142",com:"",as:true},
+ {hora:"21:00",mesa:"13",pax:2,inf:0,beb:0,nom:"Pérez, Juan",tel:"Hab 214",com:"Aniversario",as:false},
+ {hora:"21:00",mesa:"21",pax:5,inf:2,beb:0,nom:"Sosa, Laura",tel:"Hab 118",com:"Cumpleaños",as:false},
+ {hora:"21:30",mesa:"",pax:3,inf:0,beb:1,nom:"Ruiz, Martín",tel:"11 4444-2231",com:"",as:false},
+ {hora:"21:30",mesa:"",pax:null,inf:0,beb:0,nom:"",tel:"",com:"",as:false},
+];
+const DESC={
+ A:'<b>A · Desglose al tocar.</b> La columna Pax queda igual de angosta. Al tocarla se abre un cuadrito con adultos, infantiles y bebés. En la celda se ve el total y, debajo, un chip azul para infantiles y uno violeta para bebés, solo si hay. Es la que menos cambia la planilla.',
+ B:'<b>B · Tres columnas.</b> Pax se abre en Adultos, Infantiles y Bebés, más el total. Se carga con el teclado de corrido (Tab, Tab, Tab). Es la más directa, pero la planilla queda más ancha.',
+ C:'<b>C · Escritura rápida.</b> Una sola celda: se escribe el total o la suma adultos+infantiles+bebés, por ejemplo 2+1+1. Al salir se ve el total con los chips. Es la más rápida para quien la aprende.'
+};
+let op="A", abierta=null;
+const adultos=f=>f.pax==null?0:Math.max(0,f.pax-f.inf-f.beb);
+const chips=f=>`${f.inf?`<span class="chip inf" title="${f.inf} infantil${f.inf>1?"es":""}">${IC_INF}${f.inf}</span>`:""}${f.beb?`<span class="chip beb" title="${f.beb} bebé${f.beb>1?"s":""} con silla alta">${IC_BEB}${f.beb}</span>`:""}`;
+function stepper(i,clave,tit,sub,val,min){return `<div class="st ${clave==="ad"?"":clave}"><div><b>${tit}</b>${sub?`<small>${sub}</small>`:""}</div><div class="ctl"><button type="button" data-paso="${i}|${clave}|-1" ${val<=min?"disabled":""} aria-label="Uno menos: ${tit}">−</button><output>${val}</output><button type="button" data-paso="${i}|${clave}|1" aria-label="Uno más: ${tit}">+</button></div></div>`;}
+function celdaPax(f,i){
+  if(op==="A"){
+    const pop=abierta===i?`<div class="pop" role="dialog" aria-label="Pax de ${f.nom||"la reserva"}">${stepper(i,"ad","Adultos","",adultos(f),0)}${stepper(i,"inf","Infantiles","De 3 a 12 años",f.inf,0)}${stepper(i,"beb","Bebés","Con silla alta",f.beb,0)}<div class="pop-tot"><span>Total</span><b>${f.pax??0} pax</b></div></div>`:"";
+    return `<td class="paxA"><button type="button" class="celda" data-abrir="${i}" aria-expanded="${abierta===i}"><span class="num">${f.pax??""}</span><span class="chips">${chips(f)}</span></button>${pop}</td>`;
+  }
+  if(op==="B"){
+    const v=(n,cl,k)=>`<td><input class="nB ${cl}" inputmode="numeric" value="${f.pax==null?"":n||(k==="ad"?n:"")}" placeholder="${k==="ad"?"":"0"}" data-b="${i}|${k}" aria-label="${k}"></td>`;
+    return v(adultos(f),"","ad")+v(f.inf,"inf","inf")+v(f.beb,"beb","beb")+`<td class="totB">${f.pax??""}</td>`;
+  }
+  const txt=f.pax==null?"":(f.inf||f.beb)?`${adultos(f)}+${f.inf}${f.beb?"+"+f.beb:""}`:String(f.pax);
+  return `<td><div class="paxC"><input value="${txt}" data-c="${i}" aria-label="Pax" placeholder="Ej: 2+1+1"><span class="chips">${f.pax!=null&&(f.inf||f.beb)?`<b style="font-variant-numeric:tabular-nums">= ${f.pax}</b>`:""}</span><span class="chips">${chips(f)}</span></div></td>`;
+}
+function pintar(){
+  document.querySelectorAll(".opciones button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.op===op));
+  document.getElementById("desc").innerHTML=DESC[op];
+  document.getElementById("ayudaC").hidden=op!=="C";
+  const paxCab=op==="B"?'<th class="c">Adultos</th><th class="c inf">Infantiles</th><th class="c beb">Bebés</th><th class="c">Pax</th>':`<th${op==="A"?' style="width:70px"':""}>Pax</th>`;
+  document.getElementById("cab").innerHTML=`<tr><th>Hora</th><th>Mesa</th>${paxCab}<th>Apellido / Nombre</th><th>Hab / Tel</th><th>Comentarios</th><th class="c">Asistió</th></tr>`;
+  document.getElementById("filas").innerHTML=FILAS.map((f,i)=>`<tr>
+    <td>${f.hora}</td><td><span class="mesa ${f.mesa?"":"vacia"}">${f.mesa||"—"}</span></td>
+    ${celdaPax(f,i)}
+    <td><input class="in" value="${f.nom}" placeholder="Apellido / Nombre"></td>
+    <td><input class="in" value="${f.tel}" placeholder="Hab / Tel"></td>
+    <td><input class="in" value="${f.com}" placeholder="Comentarios"></td>
+    <td style="text-align:center"><span class="ck ${f.as?"on":""}"></span></td></tr>`).join("");
+  const T=FILAS.reduce((a,f)=>({pax:a.pax+(f.pax||0),inf:a.inf+f.inf,beb:a.beb+f.beb}),{pax:0,inf:0,beb:0});
+  document.getElementById("totales").innerHTML=`Total pax: <b>${T.pax}</b><span class="sep">·</span>${T.pax-T.inf-T.beb} adultos<span class="sep">·</span><span class="chip inf">${IC_INF}${T.inf} infantiles</span> <span class="chip beb">${IC_BEB}${T.beb} sillas altas</span><span class="sep">·</span>Asistió: <b>${FILAS.filter(f=>f.as).reduce((a,f)=>a+(f.pax||0),0)}</b>`;
+}
+document.querySelector(".opciones").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;op=b.dataset.op;abierta=null;pintar();});
+const tbody=document.getElementById("filas");
+tbody.addEventListener("click",e=>{
+  const a=e.target.closest("[data-abrir]");if(a){const i=+a.dataset.abrir;abierta=abierta===i?null:i;pintar();return;}
+  const p=e.target.closest("[data-paso]");if(p){const [i,k,d]=p.dataset.paso.split("|");const f=FILAS[+i];const dd=+d;
+    if(f.pax==null){f.pax=0;f.nom=f.nom||"";}
+    if(k==="ad"){f.pax=Math.max(f.inf+f.beb,f.pax+dd);} else {const nv=Math.max(0,f[k]+dd);f.pax+=nv-f[k];f[k]=nv;}
+    if(f.pax===0)f.pax=null;pintar();document.querySelector(`[data-paso="${p.dataset.paso}"]`)?.focus();}
+});
+document.addEventListener("click",e=>{if(abierta!==null&&!e.target.closest(".paxA")){abierta=null;pintar();}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&abierta!==null){abierta=null;pintar();}});
+tbody.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.b){const [i,k]=t.dataset.b.split("|");const f=FILAS[+i];const n=Math.max(0,parseInt(t.value)||0);const ad=k==="ad"?n:adultos(f);const inf=k==="inf"?n:f.inf;const beb=k==="beb"?n:f.beb;f.inf=inf;f.beb=beb;f.pax=ad+inf+beb||null;pintar();}
+  if(t.dataset.c){const f=FILAS[+t.dataset.c];const ps=t.value.split("+").map(x=>parseInt(x)).filter(x=>!isNaN(x));
+    if(!ps.length){f.pax=null;f.inf=0;f.beb=0;}else if(ps.length===1){f.pax=ps[0];f.inf=0;f.beb=0;}else{f.inf=ps[1]||0;f.beb=ps[2]||0;f.pax=ps[0]+f.inf+f.beb;}pintar();}
+});
+const tb=document.getElementById("tema");
+const oscuro=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+tb.textContent=oscuro()?"Modo claro":"Modo oscuro";
+tb.addEventListener("click",()=>{const d=oscuro();document.documentElement.dataset.theme=d?"light":"dark";tb.textContent=d?"Modo oscuro":"Modo claro";});
+pintar();
+</script>
+</body>
+</html>

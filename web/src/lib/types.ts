@@ -138,6 +138,10 @@ export interface Reserva {
   mesaIds: number[];
   mesaCodigos: string[];
   pax: number | null;
+  // De esos pax, cuántos son infantiles (3 a 12) y bebés con silla alta
+  // (0 a 2); el resto, adultos (ver lib/desglose.ts). 0 = todos adultos.
+  infantiles?: number;
+  bebes?: number;
   nombre: string | null;
   habTel: string | null;
   comentarios: string | null;
@@ -468,6 +472,9 @@ export interface ReservaWeb {
   salonId: number;
   salon: string;
   pax: number;
+  // De esos pax, cuántos infantiles y bebés marcó el cliente (lib/desglose.ts).
+  infantiles?: number;
+  bebes?: number;
   nombre: string;
   telefono: string;
   habitacion: string | null;

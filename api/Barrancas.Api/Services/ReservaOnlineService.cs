@@ -576,6 +576,14 @@ public class ReservaOnlineService
         var ocasion = Recortar(req.Ocasion, 40);
         var comentarios = Recortar(req.Comentarios, 500);
         var (dieta, dietaOtra) = DietaDelPedido(req);
+        if (req.Infantiles < 0 || req.Bebes < 0 || req.Infantiles + req.Bebes > req.Pax)
+        {
+            throw new ReservaOnlineException("Revisá cuántos son chicos: no pueden ser más que las personas de la reserva.");
+        }
+        if (req.Infantiles + req.Bebes >= req.Pax)
+        {
+            throw new ReservaOnlineException("La reserva necesita al menos un adulto.");
+        }
 
         var salon = await _db.Salones.FirstOrDefaultAsync(s => s.Id == req.SalonId && s.Activo && s.MostrarEnLink);
         if (salon is null)
@@ -665,6 +673,8 @@ public class ReservaOnlineService
             SalonId = salon.Id,
             Hora = hora,
             Pax = req.Pax,
+            Infantiles = req.Infantiles,
+            Bebes = req.Bebes,
             Nombre = nombre,
             Telefono = telefono,
             Habitacion = habitacion,
@@ -732,6 +742,9 @@ public class ReservaOnlineService
         var partesComentario = new[] { w.Ocasion, w.Comentarios }.Where(p => !string.IsNullOrWhiteSpace(p));
         reserva.Hora = w.Hora;
         reserva.Pax = w.Pax;
+        reserva.Infantiles = w.Infantiles;
+        reserva.Bebes = w.Bebes;
+        reserva.AjustarDesglose();
         reserva.Nombre = w.Nombre;
         reserva.HabTel = w.Habitacion is not null ? $"Hab {w.Habitacion} · {w.Telefono}" : w.Telefono;
         reserva.Comentarios = partesComentario.Any() ? string.Join(" · ", partesComentario) : null;

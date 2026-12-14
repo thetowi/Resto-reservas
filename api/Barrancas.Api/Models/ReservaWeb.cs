@@ -30,6 +30,11 @@ public class ReservaWeb
     public Salon? Salon { get; set; }
     public string Hora { get; set; } = string.Empty;
     public int Pax { get; set; }
+
+    // De esos Pax, cuántos infantiles (3 a 12) y bebés con silla alta (0 a
+    // 2) marcó el cliente (ver Reserva.Infantiles). Se copian a la fila.
+    public int Infantiles { get; set; }
+    public int Bebes { get; set; }
     public string Nombre { get; set; } = string.Empty;
     public string Telefono { get; set; } = string.Empty;
     public string? Habitacion { get; set; }

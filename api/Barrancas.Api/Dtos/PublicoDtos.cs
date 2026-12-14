@@ -82,7 +82,11 @@ public record PublicoReservaRequest(
     bool AceptaPrivacidad,
     string? Sitio,
     List<DietaDto>? Dieta = null,
-    string? DietaOtra = null);
+    string? DietaOtra = null,
+    // De los Pax, cuántos son infantiles (3 a 12 años) y bebés con silla
+    // alta (0 a 2). El resto, adultos.
+    int Infantiles = 0,
+    int Bebes = 0);
 
 // Estado: "confirmada" | "pendiente" (solicitud que confirma el equipo).
 public record PublicoReservaResultado(

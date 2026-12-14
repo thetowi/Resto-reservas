@@ -7,6 +7,7 @@ import { MOTIVOS_RECHAZO, fechaCorta, linkWhatsApp, linkWhatsAppTexto, mensajeAp
 import { IconoWhatsApp } from "@/components/BorrarReserva";
 import { CirculoDieta } from "@/components/IconoDieta";
 import { textoDieta, type Dieta } from "@/lib/dieta";
+import { TextoDesglose } from "./CeldaPax";
 
 /** Las restricciones que marcó el cliente, como en la planilla (con «?» si no sabía cuántos). */
 export function DietaWeb({ dieta, otra }: { dieta: Dieta[]; otra?: string | null }) {
@@ -118,6 +119,7 @@ export function TarjetaSolicitud({
       <div className="grid justify-items-center rounded-xl bg-aviso-suave py-2 text-aviso">
         <b className="text-[26px] leading-none">{r.pax}</b>
         <small className="text-[11px] font-bold tracking-[0.06em] uppercase">pax</small>
+        <TextoDesglose infantiles={r.infantiles ?? 0} bebes={r.bebes ?? 0} />
       </div>
       <div className="grid min-w-0 gap-1.5">
         <div className="flex flex-wrap items-baseline gap-x-2.5">
@@ -210,6 +212,8 @@ const datosMensaje = (r: ReservaWeb) => ({
   codigo: r.codigo,
   dieta: r.dieta,
   dietaOtra: r.dietaOtra,
+  infantiles: r.infantiles,
+  bebes: r.bebes,
 });
 
 // Abre la pestaña de WhatsApp en el mismo click (si se abre después de la

@@ -70,7 +70,17 @@ interface DatosSolicitud {
   // quedaron anotadas.
   dieta?: Dieta[] | null;
   dietaOtra?: string | null;
+  // De los pax, cuántos chicos (lib/desglose.ts): «4 personas (1 infantil y 1 bebé)».
+  infantiles?: number;
+  bebes?: number;
 }
+
+const personas = (s: DatosSolicitud) => {
+  const inf = s.infantiles ?? 0;
+  const beb = s.bebes ?? 0;
+  const chicos = [inf ? `${inf} ${inf === 1 ? "infantil" : "infantiles"}` : "", beb ? `${beb} ${beb === 1 ? "bebé" : "bebés"}` : ""].filter(Boolean).join(" y ");
+  return `${s.pax} personas${chicos ? ` (${chicos})` : ""}`;
+};
 
 // "¡Hola Lucía!"; si es "Familia Ortiz" o "Grupo ...", el nombre entero.
 const saludo = (nombre: string) => {
@@ -87,7 +97,7 @@ const anotamos = (s: DatosSolicitud) => {
 };
 
 export function mensajeAprobada(s: DatosSolicitud): string {
-  return `${saludo(s.nombre)} Te confirmamos la reserva en ${NOMBRE_PUBLICO} para ${s.pax} personas el ${fechaMensaje(s.fecha)} a las ${s.hora} (${s.salon}). Tu código es ${s.codigo}.${anotamos(s)} Si necesitás cambiar algo, respondé este mensaje. ¡Te esperamos!`;
+  return `${saludo(s.nombre)} Te confirmamos la reserva en ${NOMBRE_PUBLICO} para ${personas(s)} el ${fechaMensaje(s.fecha)} a las ${s.hora} (${s.salon}). Tu código es ${s.codigo}.${anotamos(s)}${(s.bebes ?? 0) > 0 ? " La silla alta queda reservada." : ""} Si necesitás cambiar algo, respondé este mensaje. ¡Te esperamos!`;
 }
 
 // Motivos que se ofrecen al rechazar (el elegido se guarda en el registro).

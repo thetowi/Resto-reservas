@@ -232,6 +232,9 @@ export type ActualizarReservaPayload = Partial<{
   // Reemplaza el conjunto completo de mesas de la reserva. [] = "sin mesas".
   mesaIds: number[];
   pax: number | null;
+  // Van dentro de los pax (ver lib/desglose.ts).
+  infantiles: number;
+  bebes: number;
   nombre: string;
   habTel: string;
   comentarios: string;
@@ -295,6 +298,8 @@ export function restaurarReserva(r: Reserva, reservaWebId: number | null) {
       dietaOtra: r.dietaOtra ?? null,
       // Vuelve a ser de quien la había cargado.
       cargadaPorId: r.cargadaPorId ?? null,
+      infantiles: r.infantiles ?? 0,
+      bebes: r.bebes ?? 0,
     }),
   });
 }

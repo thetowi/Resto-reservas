@@ -55,6 +55,11 @@ const fechaTxt = (iso: string) => {
   return `${SEM[d.getDay()]} ${d.getDate()} de ${MES[d.getMonth()]}`;
 };
 const personasTxt = (n: number) => `${n} ${n === 1 ? "persona" : "personas"}`;
+// «1 infantil y 1 bebé» (vacío si son todos adultos).
+const chicosTxt = (infantiles: number, bebes: number) =>
+  [infantiles ? `${infantiles} ${infantiles === 1 ? "infantil" : "infantiles"}` : "", bebes ? `${bebes} ${bebes === 1 ? "bebé" : "bebés"}` : ""]
+    .filter(Boolean)
+    .join(" y ");
 // Un salon se puede elegir si tiene horarios libres o si tiene un turno que
 // hay que mostrar igual: en servicio (por orden de llegada) o cerrado para la
 // web (se reserva por WhatsApp). Antes solo contaba hayLugar y, con el turno
@@ -82,6 +87,10 @@ export default function ReservarPage() {
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
   const [pax, setPax] = useState(2);
+  // De esos pax, cuántos son chicos (lib/desglose.ts); el resto, adultos.
+  const [infantiles, setInfantiles] = useState(0);
+  const [bebes, setBebes] = useState(0);
+  const adultos = pax - infantiles - bebes;
   const [dias, setDias] = useState<DiaPublico[] | null>(null);
   // Calendario de "Otra fecha": todos los dias hasta config.diasAdelante
   // (se piden recien al abrirlo) y el mes que se esta mirando ("2026-11").
@@ -267,6 +276,8 @@ export default function ReservarPage() {
         turno,
         hora,
         pax,
+        infantiles,
+        bebes,
         nombre: nombre.trim(),
         telefono: telefono.trim(),
         habitacion: huesped ? habitacion.trim() || null : null,
@@ -303,6 +314,17 @@ export default function ReservarPage() {
     setAcepta(false);
     setDir(-1);
     setPaso(0);
+  }
+
+  // Contadores de adultos, infantiles y bebés: todos suman a los pax.
+  function sumar(que: "adultos" | "infantiles" | "bebes", delta: 1 | -1) {
+    if (delta === 1 && pax >= (config?.paxMaximo ?? 99)) return;
+    if (que === "infantiles") setInfantiles((n) => Math.max(0, n + delta));
+    if (que === "bebes") {
+      setBebes((n) => Math.max(0, n + delta));
+      if (delta === 1) setOcasion((o) => (o === "Silla para bebé" ? null : o));
+    }
+    cambiarPax(pax + delta);
   }
 
   function cargarCalendario(paxCal: number) {
@@ -418,7 +440,8 @@ export default function ReservarPage() {
   // avisa nada especial por la cantidad.
   const grupo = salones.some((s) => confirmaAlInstante(s, 1, config.limitePaxConfirmaSola)) && !salones.some((s) => confirmaAlInstante(s, pax, config.limitePaxConfirmaSola));
   // Lo elegido hasta ahora, abajo junto a Continuar.
-  const resumen = [personasTxt(pax), fecha ? fechaTxt(fecha) : null, hora && paso > pasos.indexOf("horario") ? hora : null].filter(Boolean).join(" · ");
+  const chicos = chicosTxt(infantiles, bebes);
+  const resumen = [chicos ? `${personasTxt(pax)} (${chicos})` : personasTxt(pax), fecha ? fechaTxt(fecha) : null, hora && paso > pasos.indexOf("horario") ? hora : null].filter(Boolean).join(" · ");
   const confirmaPorWhatsApp = grupo || (!!salon && !confirmaAlInstante(salon, pax, config.limitePaxConfirmaSola));
 
   return (
@@ -485,21 +508,51 @@ export default function ReservarPage() {
               <div className="rv-card-et">
                 <IconoPersonas />
                 <div>
-                  <b>Personas</b>
-                  <small>{grupo ? "Con confirmación" : `Hasta ${config.paxMaximo} por reserva`}</small>
+                  <b>Adultos</b>
+                  <small>13 años o más</small>
                 </div>
               </div>
               <div className="rv-contador">
-                <button type="button" onClick={() => cambiarPax(Math.max(1, pax - 1))} aria-label="Una persona menos" disabled={pax <= 1}>
+                <button type="button" onClick={() => sumar("adultos", -1)} aria-label="Un adulto menos" disabled={adultos <= 1}>
                   −
                 </button>
-                <output className="rv-v" aria-live="polite" aria-label={personasTxt(pax)}>
-                  {pax}
+                <output className="rv-v" aria-live="polite" aria-label={`${adultos} ${adultos === 1 ? "adulto" : "adultos"}`}>
+                  {adultos}
                 </output>
-                <button type="button" onClick={() => cambiarPax(Math.min(config.paxMaximo, pax + 1))} aria-label="Una persona más" disabled={pax >= config.paxMaximo}>
+                <button type="button" onClick={() => sumar("adultos", 1)} aria-label="Un adulto más" disabled={pax >= config.paxMaximo}>
                   +
                 </button>
               </div>
+              {/* Chicos (mockup capax-pax-desglose): van dentro de los pax. */}
+              {(
+                [
+                  ["infantiles", "Infantiles", "De 3 a 12 años", infantiles],
+                  ["bebes", "Bebés", "0 a 2 años, con silla alta", bebes],
+                ] as const
+              ).map(([que, titulo, ayuda, n]) => (
+                <div key={que} className="rv-chicos">
+                  <div className="rv-card-et">
+                    <div>
+                      <b>{titulo}</b>
+                      <small>{ayuda}</small>
+                    </div>
+                  </div>
+                  <div className="rv-contador chico">
+                    <button type="button" onClick={() => sumar(que, -1)} aria-label={`Uno menos: ${titulo}`} disabled={n <= 0}>
+                      −
+                    </button>
+                    <output className="rv-v" aria-live="polite" aria-label={`${n} ${titulo.toLowerCase()}`}>
+                      {n}
+                    </output>
+                    <button type="button" onClick={() => sumar(que, 1)} aria-label={`Uno más: ${titulo}`} disabled={pax >= config.paxMaximo}>
+                      +
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <p className="rv-total-pax">
+                <b>{personasTxt(pax)}</b> en total · {grupo ? "con confirmación" : `hasta ${config.paxMaximo} por reserva`}
+              </p>
               {grupo && (
                 <div className="rv-grupo" role="note">
                   <span className="rv-grupo-ic">
@@ -822,7 +875,8 @@ export default function ReservarPage() {
         {pasoActual === "detalles" && fecha && hora && (
           <>
             <div className="rv-chips">
-              {OCASIONES.map((o) => (
+              {/* Con bebés en los contadores, la silla ya está pedida. */}
+              {OCASIONES.filter((o) => !(o === "Silla para bebé" && bebes > 0)).map((o) => (
                 <button key={o} type="button" className="rv-chip" aria-pressed={o === ocasion} onClick={() => setOcasion((x) => (x === o ? null : o))}>
                   {o}
                 </button>
@@ -862,7 +916,10 @@ export default function ReservarPage() {
               </div>
               <div>
                 <span>Personas</span>
-                <b>{pax}</b>
+                <b>
+                  {pax}
+                  {chicos && <small className="rv-chicos-txt"> · {chicos}</small>}
+                </b>
               </div>
               {salones.length > 1 && salon && (
                 <div>

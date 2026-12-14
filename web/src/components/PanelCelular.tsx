@@ -14,6 +14,8 @@ import { EVENTO_VISTA, EVENTO_VISTA_ACTUAL } from "./BarraLateral";
 import { useConfirm } from "./ConfirmProvider";
 import SolicitudesTurno from "./SolicitudesTurno";
 import { MOTIVO_SOLO_ADMIN, esMia, puedeEditarCampo, puedeEditarFila, usePermisos, type Permisos } from "@/lib/permisos";
+import { ContadoresPax, TextoDesglose } from "./CeldaPax";
+import { desgloseDe, type Desglose } from "@/lib/desglose";
 
 // Panel de reservas en el celular (opción A del mockup capax-panel-celular,
 // con los salones en pestañas y el turno en su fila — capax-salon-turno-
@@ -193,7 +195,7 @@ export default function PanelCelular(props: Props) {
     await patch(r, { mesaIds: mesa ? [mesa.id] : [] }, mesa ? `Mesa ${mesa.codigo} para ${r.nombre ?? r.habTel ?? "la reserva"}` : "Sin mesa");
   }
 
-  async function nueva(hora: string, pax: number, nombre: string, habTel: string) {
+  async function nueva(hora: string, pax: Desglose, nombre: string, habTel: string) {
     if (!data) return;
     try {
       let actual: TurnoData = data;
@@ -207,7 +209,9 @@ export default function PanelCelular(props: Props) {
         fila = actual.reservas.filter((r) => r.hora === hora && !tieneDatos(r)).at(-1);
       }
       if (!fila) throw new Error();
-      onTurnoData(await patchReserva(fila.id, { pax, nombre, ...(habTel ? { habTel } : {}) }));
+      onTurnoData(
+        await patchReserva(fila.id, { pax: pax.pax, infantiles: pax.infantiles, bebes: pax.bebes, nombre, ...(habTel ? { habTel } : {}) }),
+      );
       setHoja(null);
       aviso(`Reserva de ${nombre} a las ${hora}`);
     } catch (e) {
@@ -221,7 +225,7 @@ export default function PanelCelular(props: Props) {
       await vaciarReserva(r.id);
       // El panel recibe el turno actualizado por SignalR; mientras tanto se
       // saca de la vista.
-      if (data) onTurnoData({ ...data, reservas: data.reservas.map((x) => (x.id === r.id ? { ...x, pax: null, nombre: null, habTel: null, comentarios: null, mesaIds: [], mesaCodigos: [], asistio: false, retirada: false } : x)) });
+      if (data) onTurnoData({ ...data, reservas: data.reservas.map((x) => (x.id === r.id ? { ...x, pax: null, infantiles: 0, bebes: 0, nombre: null, habTel: null, comentarios: null, mesaIds: [], mesaCodigos: [], asistio: false, retirada: false } : x)) });
       setHoja(null);
       aviso("Reserva borrada");
     } catch (e) {
@@ -402,6 +406,7 @@ export default function PanelCelular(props: Props) {
             </div>
             <div className="pc-tj-d">
               <span className="pc-pax">{r.pax ?? "—"} pax</span>
+              <TextoDesglose infantiles={r.infantiles ?? 0} bebes={r.bebes ?? 0} />
               {staff ? (
                 <span className={`pc-mesa ${r.mesaIds.length ? "" : "vacia"}`}>{r.mesaIds.length ? `Mesa ${r.mesaCodigos.join(" + ")}` : "Sin mesa"}</span>
               ) : (
@@ -721,25 +726,20 @@ function Detalle({
           {r.hora ?? "Sin hora"} · {salon}
         </span>
       </div>
-      <div className="pc-campos">
-        <div className="pc-campo">
-          <small>Pax</small>
-          <div className="pc-cont">
-            <button type="button" disabled={venta || !editable} onClick={() => onPatch({ pax: Math.max(1, (r.pax ?? 1) - 1) })} aria-label="Una persona menos">
-              −
-            </button>
-            <b>{r.pax ?? "—"}</b>
-            <button type="button" disabled={venta || !editable} onClick={() => onPatch({ pax: Math.min(99, (r.pax ?? 0) + 1) })} aria-label="Una persona más">
-              +
-            </button>
-          </div>
-        </div>
-        <div className="pc-campo">
-          <small>Mesa</small>
-          <button type="button" className={`pc-sel ${r.mesaIds.length ? "" : "vacia"}`} onClick={onMesa} disabled={staff} title={staff ? MOTIVO_SOLO_ADMIN : undefined}>
-            {r.mesaIds.length ? r.mesaCodigos.join(" + ") : "Elegir mesa"}
-          </button>
-        </div>
+      <div className="pc-campo">
+        <small>Pax · {r.pax ?? 0} en total</small>
+        {/* Adultos, infantiles y bebés (lib/desglose.ts); no baja de 1 en total. */}
+        <ContadoresPax
+          valor={desgloseDe(r)}
+          disabled={venta || !editable}
+          onCambiar={(d) => d.pax != null && onPatch({ pax: d.pax, infantiles: d.infantiles, bebes: d.bebes })}
+        />
+      </div>
+      <div className="pc-campo">
+        <small>Mesa</small>
+        <button type="button" className={`pc-sel ${r.mesaIds.length ? "" : "vacia"}`} onClick={onMesa} disabled={staff} title={staff ? MOTIVO_SOLO_ADMIN : undefined}>
+          {r.mesaIds.length ? r.mesaCodigos.join(" + ") : "Elegir mesa"}
+        </button>
       </div>
       <label className="pc-campo">
         <small>Hora</small>
@@ -873,11 +873,11 @@ function Nueva({
   turno: Turno;
   fecha: string;
   salon: string;
-  onGuardar: (hora: string, pax: number, nombre: string, habTel: string) => Promise<void>;
+  onGuardar: (hora: string, pax: Desglose, nombre: string, habTel: string) => Promise<void>;
   onCancelar: () => void;
 }) {
   const [hora, setHora] = useState(horas[0] ?? "");
-  const [pax, setPax] = useState(2);
+  const [pax, setPax] = useState<Desglose>({ pax: 2, infantiles: 0, bebes: 0 });
   const [nombre, setNombre] = useState("");
   const [habTel, setHabTel] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -899,24 +899,14 @@ function Nueva({
           ))}
         </div>
       </div>
-      <div className="pc-campos">
-        <div className="pc-campo">
-          <small>Pax</small>
-          <div className="pc-cont">
-            <button type="button" onClick={() => setPax((x) => Math.max(1, x - 1))} aria-label="Una persona menos">
-              −
-            </button>
-            <b>{pax}</b>
-            <button type="button" onClick={() => setPax((x) => Math.min(99, x + 1))} aria-label="Una persona más">
-              +
-            </button>
-          </div>
-        </div>
-        <label className="pc-campo">
-          <small>Nombre</small>
-          <input className="pc-inp" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Apellido" />
-        </label>
+      <div className="pc-campo">
+        <small>Pax · {pax.pax ?? 0} en total</small>
+        <ContadoresPax valor={pax} onCambiar={(d) => d.pax != null && setPax(d)} />
       </div>
+      <label className="pc-campo">
+        <small>Nombre</small>
+        <input className="pc-inp" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Apellido" />
+      </label>
       <label className="pc-campo">
         <small>Hab / Tel (opcional)</small>
         <input className="pc-inp" value={habTel} onChange={(e) => setHabTel(e.target.value)} inputMode="tel" />

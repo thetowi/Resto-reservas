@@ -28,6 +28,12 @@ public class Reserva
     public List<ReservaMesa> ReservaMesas { get; set; } = new();
 
     public int? Pax { get; set; }
+
+    // De esos Pax, cuántos son infantiles (3 a 12 años) y cuántos bebés con
+    // silla alta (0 a 2): los dos cuentan dentro de Pax y el resto son
+    // adultos. 0 = no se aclaró (todos adultos), como las de antes de esto.
+    public int Infantiles { get; set; }
+    public int Bebes { get; set; }
     public string? Nombre { get; set; }
     public string? HabTel { get; set; }
     public string? Comentarios { get; set; }
@@ -86,4 +92,14 @@ public class Reserva
     // Reserva de un grupo que ocupa un sector completo en este turno (ver
     // Models/SectorTurno.cs): el sector. Null en las reservas comunes.
     public int? SectorId { get; set; }
+
+    // Deja infantiles y bebés dentro de los Pax: sin pax, ninguno; si bajan
+    // los pax, primero se quedan los bebés (la silla alta) y después los
+    // infantiles.
+    public void AjustarDesglose()
+    {
+        var pax = Math.Max(0, Pax ?? 0);
+        Bebes = Math.Clamp(Bebes, 0, pax);
+        Infantiles = Math.Clamp(Infantiles, 0, pax - Bebes);
+    }
 }

@@ -157,7 +157,9 @@ public class ReservaWebService
             w.RechazadaPor,
             w.MotivoRechazo,
             DietaReserva.Leer(dieta),
-            dietaOtra);
+            dietaOtra,
+            fila?.Infantiles ?? w.Infantiles,
+            fila?.Bebes ?? w.Bebes);
     }
 
     /// <summary>
@@ -184,6 +186,8 @@ public class ReservaWebService
     public async Task VaciarFilaAsync(Reserva reserva)
     {
         reserva.Pax = null;
+        reserva.Infantiles = 0;
+        reserva.Bebes = 0;
         reserva.Nombre = null;
         reserva.HabTel = null;
         reserva.Comentarios = null;

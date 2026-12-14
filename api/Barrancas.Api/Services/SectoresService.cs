@@ -182,6 +182,7 @@ public class SectoresService
             fila.Hora = g.Hora.Trim();
             fila.Nombre = g.Nombre.Trim();
             fila.Pax = g.Pax;
+            fila.AjustarDesglose();
             fila.HabTel = string.IsNullOrWhiteSpace(g.HabTel) ? null : g.HabTel.Trim();
             fila.Comentarios = string.IsNullOrWhiteSpace(g.Comentarios) ? null : g.Comentarios.Trim();
             fila.PidioMesa = true; // las mesas del grupo no se reasignan por error

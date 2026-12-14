@@ -1,6 +1,5 @@
 "use client";
 
-import { claveTurnoVentas, tomarPedidoVentas } from "@/lib/irAVentas";
 import { useEffect, useRef, useState } from "react";
 import { ResumenDieta } from "./Dieta";
 import TurnoCerrado, { Persiana } from "./TurnoCerrado";
@@ -17,6 +16,8 @@ import { numerosDeLlegada } from "@/lib/llegada";
 import SectoresTurnoModal from "./SectoresTurno";
 import { CabeceraEvento, PanelVentas, SinPagarEnReservas, useVentasEvento, type PestanaEvento } from "./VentasEvento";
 import { todayISO } from "@/lib/date";
+import { claveTurnoVentas, tomarPedidoVentas } from "@/lib/irAVentas";
+import { totalesDesglose } from "@/lib/desglose";
 
 interface Props {
   titulo: string;
@@ -50,6 +51,8 @@ export default function ShiftSection({
 }: Props) {
   const { confirmar, preguntar } = useConfirm();
   const { reservas, totalPax, totalAsistio, mesasOcupadas } = data;
+  // Infantiles y sillas altas del turno (ver lib/desglose.ts).
+  const desgloseTurno = totalesDesglose(reservas);
 
   // Al reabrir el turno, la persiana sube sobre la planilla (TurnoCerrado).
   const [subiendo, setSubiendo] = useState(false);
@@ -454,10 +457,20 @@ export default function ShiftSection({
                 <span />
               )
             )}
-            <div className="flex gap-4.5 text-sm text-tinta-suave">
+            <div className="flex flex-wrap gap-x-4.5 gap-y-1 text-sm text-tinta-suave">
               <span>
                 Total pax: <strong className="text-tinta">{totalPax}</strong>
               </span>
+              {desgloseTurno.infantiles > 0 && (
+                <span>
+                  <strong className="pax-inf">{desgloseTurno.infantiles}</strong> {desgloseTurno.infantiles === 1 ? "infantil" : "infantiles"}
+                </span>
+              )}
+              {desgloseTurno.bebes > 0 && (
+                <span title="Bebés con silla alta">
+                  <strong className="pax-beb">{desgloseTurno.bebes}</strong> {desgloseTurno.bebes === 1 ? "silla alta" : "sillas altas"}
+                </span>
+              )}
               <span>
                 Asistió: <strong className="text-tinta">{totalAsistio}</strong>
               </span>

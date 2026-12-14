@@ -388,6 +388,9 @@ public class EventosService
 
         fila.Hora = e.HoraInicio;
         fila.Pax = v.Pax;
+        // Menú infantil → infantiles; menores sin cargo → bebés (silla alta).
+        fila.Infantiles = v.Menores;
+        fila.Bebes = v.SinCargo;
         fila.Nombre = v.Nombre;
         fila.HabTel = HabTelDeFila(v);
         fila.Comentarios = ComentarioDeFila(v, e);

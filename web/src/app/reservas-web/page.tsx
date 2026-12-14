@@ -12,6 +12,7 @@ import { IconoWhatsApp } from "@/components/BorrarReserva";
 import { esNuevaWeb, guardarVistoWeb, leerVistoWeb } from "@/lib/avisosWeb";
 import { DialogoAprobar, DialogoRechazar, DietaWeb, TarjetaSolicitud } from "@/components/Solicitudes";
 import { usePermisos } from "@/lib/permisos";
+import { TextoDesglose } from "@/components/CeldaPax";
 
 // Reservas por el link: todas las que hicieron los clientes desde /reservar,
 // de cualquier dia y salon, incluidas las canceladas (el registro queda
@@ -289,7 +290,14 @@ export default function ReservasWebPage() {
                       </small>
                     </td>
                     <td className="px-4 py-2.5">{r.salon}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{r.pax}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      {r.pax}
+                      {((r.infantiles ?? 0) > 0 || (r.bebes ?? 0) > 0) && (
+                        <span className="block">
+                          <TextoDesglose infantiles={r.infantiles ?? 0} bebes={r.bebes ?? 0} />
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-2.5">
                       <b className="font-semibold whitespace-nowrap">{r.nombre}</b>
                       {r.habitacion && <small className="block text-[11.5px] text-tinta-suave">Hab {r.habitacion}</small>}

@@ -106,7 +106,7 @@ public class ReservasController : ControllerBase
             // Una reserva de otro usuario no se toca (ni sus campos vacíos):
             // solo una fila vacía o una reserva suya.
             var suya = !teniaReserva || (reserva.CargadaPorId is int duenio && duenio == UsuarioId);
-            var tocaDatos = req.Pax.IsSet || req.Nombre is not null || req.HabTel is not null || req.Comentarios is not null || req.Dieta is not null;
+            var tocaDatos = req.Pax.IsSet || req.Infantiles.HasValue || req.Bebes.HasValue || req.Nombre is not null || req.HabTel is not null || req.Comentarios is not null || req.Dieta is not null;
             if (!suya && tocaDatos) return Prohibido(ErrorDatoAjeno);
         }
 
@@ -139,6 +139,17 @@ public class ReservasController : ControllerBase
             if (req.HabTel is not null) reserva.HabTel = req.HabTel;
             if (req.Comentarios is not null) reserva.Comentarios = req.Comentarios;
             if (req.Pax.IsSet) reserva.Pax = req.Pax.Value;
+            // Infantiles y bebés: van dentro de los pax.
+            if (req.Infantiles.HasValue || req.Bebes.HasValue)
+            {
+                var inf = req.Infantiles ?? reserva.Infantiles;
+                var beb = req.Bebes ?? reserva.Bebes;
+                if (inf < 0 || beb < 0) return BadRequest(new { error = ErrorDesglose });
+                if (inf + beb > (reserva.Pax ?? 0)) return BadRequest(new { error = ErrorDesglose });
+                reserva.Infantiles = inf;
+                reserva.Bebes = beb;
+            }
+            reserva.AjustarDesglose();
         }
         if (req.Asistio.HasValue) reserva.Asistio = req.Asistio.Value;
 
@@ -234,6 +245,8 @@ public class ReservasController : ControllerBase
 
     private Task<bool> EsVentaAsync(int reservaId) => _db.VentasEvento.AnyAsync(v => v.ReservaId == reservaId);
 
+    private const string ErrorDesglose = "los infantiles y bebés no pueden ser más que los pax";
+
     private const string ErrorVenta = "es una venta del evento: se cambia o se borra desde la pestaña Ventas";
 
     [HttpDelete("{id:int}")]
@@ -275,6 +288,8 @@ public class ReservasController : ControllerBase
         var registro = await _reservasWeb.CancelarDeFilaAsync(reserva.Id, ReservaWebService.Usuario(User));
 
         reserva.Pax = null;
+        reserva.Infantiles = 0;
+        reserva.Bebes = 0;
         reserva.Nombre = null;
         reserva.HabTel = null;
         reserva.Comentarios = null;
@@ -339,6 +354,9 @@ public class ReservasController : ControllerBase
 
         if (req.Hora is not null) reserva.Hora = req.Hora;
         reserva.Pax = req.Pax;
+        reserva.Infantiles = req.Infantiles;
+        reserva.Bebes = req.Bebes;
+        reserva.AjustarDesglose();
         reserva.Nombre = req.Nombre;
         reserva.HabTel = req.HabTel;
         reserva.Comentarios = req.Comentarios;
@@ -434,6 +452,8 @@ public class ReservasController : ControllerBase
         }
 
         destino.Pax = origen.Pax;
+        destino.Infantiles = origen.Infantiles;
+        destino.Bebes = origen.Bebes;
         destino.Nombre = origen.Nombre;
         destino.HabTel = origen.HabTel;
         destino.Comentarios = origen.Comentarios;
@@ -454,6 +474,8 @@ public class ReservasController : ControllerBase
         _db.ReservaMesas.AddRange(mesasOrigen.Select(rm => new ReservaMesa { ReservaId = destino.Id, MesaId = rm.MesaId }));
 
         origen.Pax = null;
+        origen.Infantiles = 0;
+        origen.Bebes = 0;
         origen.Nombre = null;
         origen.HabTel = null;
         origen.Comentarios = null;

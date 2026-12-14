@@ -636,6 +636,9 @@ namespace Barrancas.Api.Migrations
                     b.Property<bool>("Asistio")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("Bebes")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("CargadaPorId")
                         .HasColumnType("integer");
 
@@ -661,6 +664,9 @@ namespace Barrancas.Api.Migrations
 
                     b.Property<string>("Hora")
                         .HasColumnType("text");
+
+                    b.Property<int>("Infantiles")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Nombre")
                         .HasColumnType("text");
@@ -730,6 +736,9 @@ namespace Barrancas.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("Bebes")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("CanceladaEn")
                         .HasColumnType("timestamp with time zone");
 
@@ -768,6 +777,9 @@ namespace Barrancas.Api.Migrations
                     b.Property<string>("Hora")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int>("Infantiles")
+                        .HasColumnType("integer");
 
                     b.Property<string>("MotivoRechazo")
                         .HasColumnType("text");

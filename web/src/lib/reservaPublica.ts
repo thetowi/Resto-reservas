@@ -101,6 +101,9 @@ export interface PedidoReserva {
   turno: TurnoPublico;
   hora: string;
   pax: number;
+  // De esos pax, cuántos infantiles (3 a 12) y bebés con silla alta (0 a 2).
+  infantiles: number;
+  bebes: number;
   nombre: string;
   telefono: string;
   habitacion: string | null;

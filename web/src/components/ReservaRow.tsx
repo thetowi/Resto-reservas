@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CeldaDieta } from "./Dieta";
+import CeldaPax from "./CeldaPax";
+import { ajustar as ajustarDesglose, desgloseDe } from "@/lib/desglose";
 import { patchReserva, borrarReserva } from "@/lib/api";
 import type { Mesa, Reserva, SectorTurno } from "@/lib/types";
 import { TOLERANCIA_MINUTOS, excedioTolerancia } from "@/lib/tolerancia";
@@ -341,23 +343,31 @@ export default function ReservaRow({
           <IconoCandado />
         </button>
       </td>
-      <td className="w-14">
-        <input
-          type="number"
-          min={0}
-          {...(() => {
-            const c = permisoCampo("Ej: 4");
-            return { ...c, className: `${c.className} text-center` };
-          })()}
-          value={local.pax ?? ""}
-          {...soloLectura}
-          onFocus={() => (focusedField.current = "pax")}
-          onChange={(e) => commit("pax", e.target.value === "" ? null : Number(e.target.value))}
-          onKeyDown={alPresionarTecla}
-          onBlur={() => {
+      <td className="w-28">
+        <CeldaPax
+          valor={desgloseDe(local)}
+          editable={!venta && !bloqueada}
+          inputProps={{
+            ...(() => {
+              const c = permisoCampo("Ej: 4");
+              return { ...c, className: `${c.className} text-center` };
+            })(),
+            ...soloLectura,
+            onFocus: () => (focusedField.current = "pax"),
+            onKeyDown: alPresionarTecla,
+          }}
+          onEscribir={(pax) => commit("pax", pax)}
+          onSalir={() => {
             focusedField.current = null;
             if (local.pax === reserva.pax) return;
+            // Si bajaron los pax, el desglose se acomoda (igual que en la API).
+            const d = ajustarDesglose(desgloseDe(local));
+            setLocal((prev) => ({ ...prev, infantiles: d.infantiles, bebes: d.bebes }));
             enviar({ pax: local.pax });
+          }}
+          onDesglose={(d) => {
+            setLocal((prev) => ({ ...prev, pax: d.pax, infantiles: d.infantiles, bebes: d.bebes }));
+            enviar({ pax: d.pax, infantiles: d.infantiles, bebes: d.bebes });
           }}
         />
       </td>

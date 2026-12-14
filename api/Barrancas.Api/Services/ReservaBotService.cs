@@ -198,6 +198,7 @@ public class ReservaBotService
 
         reserva.Hora = filaLibre?.Hora ?? horaPedida;
         reserva.Pax = pax;
+        reserva.AjustarDesglose();
         reserva.Nombre = nombre;
         reserva.HabTel = telefono;
         reserva.Comentarios = comentarios;

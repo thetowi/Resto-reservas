@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pax con desglose v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#62615d;--b:#dcdbd6;--z:#f6f6f4;--ars:#efeeeb;--artx:#7a5630;--ar:#a87a4c;--sombra:0 24px 50px -30px rgba(0,0,0,.4);
+--ad:#8d8b85;--inf:#2f5f8f;--infs:#e7f0fb;--beb:#6a43a0;--bebs:#f1e9fb;--ok:#2c9a6b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--ad:#6f6e69;--inf:#8ab8e6;--infs:#13243a;--beb:#c3a5f0;--bebs:#24183a;--ok:#6fd39a}}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--ad:#6f6e69;--inf:#8ab8e6;--infs:#13243a;--beb:#c3a5f0;--bebs:#24183a;--ok:#6fd39a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:860px}
+.btn{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+.opciones{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 6px}
+.opciones button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:var(--artx);margin-right:6px}
+.opciones button[aria-pressed="true"] b{color:#d4a843}
+.desc{color:var(--s);font-size:13px;margin:0 0 14px;max-width:900px;min-height:38px}
+.desc b{color:var(--t)}
+
+.panel{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:14px 14px 10px;box-shadow:var(--sombra)}
+.scroll{overflow-x:auto;padding-bottom:4px}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:900px}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--s);text-align:left;padding:6px;border-bottom:2px solid var(--b);white-space:nowrap}
+td{padding:5px 6px;border-bottom:1px solid var(--b);vertical-align:middle;height:46px}
+tbody tr:nth-child(even) td{background:var(--z)}
+.in{width:100%;min-width:0;border:1px solid transparent;border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;background:transparent;color:var(--t)}
+.mesa{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:30px;border:1px solid var(--b);border-radius:8px;font-weight:700}
+.mesa.vacia{color:var(--s);font-weight:500;border-style:dashed}
+.ck{display:inline-block;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--b)}
+.ck.on{background:var(--ok);border-color:var(--ok)}
+.tot td{border-bottom:0;height:auto;padding-top:12px;font-size:13px;color:var(--s)}
+.tot b{color:var(--t)}
+.tot .sep{margin:0 8px;color:var(--s)}
+
+/* celda pax común */
+td.pax{position:relative;width:150px}
+.celda{display:flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:8px;background:none;color:inherit;font:inherit;padding:4px 6px;cursor:pointer;min-height:34px;width:100%;text-align:left}
+.celda:hover{border-color:var(--b)}
+.celda[aria-expanded="true"]{border-color:var(--ar);background:var(--sup)}
+.num{font-weight:700;font-size:14px;min-width:16px;text-align:center;font-variant-numeric:tabular-nums}
+.vacio{color:var(--s);font-size:12px;font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:3px;border-radius:99px;padding:0 6px;height:18px;font-size:11px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip.inf{background:var(--infs);color:var(--inf)}
+.chip.beb{background:var(--bebs);color:var(--beb)}
+.pila{display:flex;flex-direction:column;gap:2px}
+.linea{display:flex;gap:4px;align-items:center}
+
+/* variantes sin íconos (todas en una línea) */
+.lin{display:flex;align-items:baseline;gap:7px;white-space:nowrap}
+.t-inf,.tot b.t-inf{color:var(--inf)}.t-beb,.tot b.t-beb{color:var(--beb)}
+/* B1 texto corto */
+.corto{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+/* B2 letra en circulito */
+.let{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.let i{font-style:normal;display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;font-size:9.5px;font-weight:800;color:var(--sup)}
+.let.inf{color:var(--inf)}.let.inf i{background:var(--inf)}
+.let.beb{color:var(--beb)}.let.beb i{background:var(--beb)}
+/* B3 puntos */
+.pto{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.pto::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pto.inf{color:var(--inf)}.pto.beb{color:var(--beb)}
+.ley{display:inline-flex;gap:8px;margin-left:8px;text-transform:none;letter-spacing:0;font-weight:600}
+/* B4 suma */
+.suma{font-size:12px;color:var(--s);font-variant-numeric:tabular-nums}
+.suma b{font-weight:700}
+/* B5 palabras */
+.pal{font-size:12px;color:var(--s)}
+.pal b{font-weight:700}
+/* popover con contadores */
+.pop{position:absolute;z-index:5;top:calc(100% - 2px);left:0;width:262px;background:var(--sup);border:1px solid var(--b);border-radius:14px;box-shadow:0 18px 40px -18px rgba(0,0,0,.45);padding:10px;display:grid;gap:6px}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;border:1px solid var(--b)}
+.st b{display:block;font-size:13px}.st small{color:var(--s);font-size:11.5px}
+.ctl{display:flex;align-items:center;gap:6px}
+.ctl button{width:28px;height:28px;border-radius:8px;border:1px solid var(--b);background:var(--sup);color:var(--t);font:inherit;font-weight:700;cursor:pointer}
+.ctl button:disabled{opacity:.35;cursor:default}
+.ctl output{min-width:18px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.st.inf b{color:var(--inf)}.st.beb b{color:var(--beb)}
+.pop-tot{display:flex;justify-content:space-between;font-size:12.5px;color:var(--s);padding:2px 4px 0}
+.pop-tot b{color:var(--t)}
+/* popover con números rápidos (A5) */
+.rap{display:grid;gap:4px}
+.rap > b{font-size:12px}
+.rap.inf > b{color:var(--inf)}.rap.beb > b{color:var(--beb)}
+.nums{display:flex;gap:4px;flex-wrap:wrap}
+.nums button{min-width:30px;height:30px;border-radius:8px;border:1px solid var(--b);background:var(--sup);color:var(--t);font:inherit;font-size:13px;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
+.nums button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.rap.inf .nums button[aria-pressed="true"]{background:var(--inf);border-color:var(--inf);color:var(--sup)}
+.rap.beb .nums button[aria-pressed="true"]{background:var(--beb);border-color:var(--beb);color:var(--sup)}
+.pop-nota{font-size:11.5px;color:var(--s);margin:0 2px}
+
+.notas{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.nota h2{margin:0 0 6px;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Pax con desglose · en línea, sin íconos</h1>
+      <p class="bajada">Como la A2, todo en una línea al lado del total, pero sin íconos: infantiles en azul y bebés en violeta. Abajo podés elegir también cómo es el cuadrito para cargarlo. Tocá cualquier Pax para probar. Datos de ejemplo.</p>
+    </div>
+    <button class="btn" id="tema" type="button">Modo oscuro</button>
+  </div>
+
+  <div class="opciones" role="group" aria-label="Variante">
+    <button type="button" data-op="B1" aria-pressed="true"><b>B1</b>Texto corto</button>
+    <button type="button" data-op="B2" aria-pressed="false"><b>B2</b>Letra en círculo</button>
+    <button type="button" data-op="B3" aria-pressed="false"><b>B3</b>Puntos de color</button>
+    <button type="button" data-op="B4" aria-pressed="false"><b>B4</b>Suma</button>
+    <button type="button" data-op="B5" aria-pressed="false"><b>B5</b>Palabras</button>
+  </div>
+  <p class="desc" id="desc"></p>
+  <div class="opciones cuad" role="group" aria-label="Cuadrito" style="margin-top:0">
+    <span style="font-size:12px;color:var(--s);align-self:center;margin-right:4px">Cuadrito para cargar:</span>
+    <button type="button" data-cuad="cont" aria-pressed="true">Con − y +</button>
+    <button type="button" data-cuad="rap" aria-pressed="false">Números rápidos</button>
+  </div>
+
+  <div class="panel">
+    <div class="scroll"><table>
+      <thead><tr><th>Hora</th><th>Mesa</th><th id="th-pax">Pax</th><th>Apellido / Nombre</th><th>Hab / Tel</th><th>Comentarios</th><th style="text-align:center">Asistió</th></tr></thead>
+      <tbody id="filas"></tbody>
+      <tfoot><tr class="tot"><td colspan="7" id="totales"></td></tr></tfoot>
+    </table></div>
+  </div>
+
+  <div class="notas">
+    <div class="nota"><h2>En todas</h2><ul>
+      <li>Pax sigue siendo el total; infantiles y bebés son parte de ese total.</li>
+      <li>Si no hay chicos, la celda se ve como hoy: solo el número.</li>
+      <li>Con teclado: al llegar a la celda se puede escribir el total directo; Enter abre el cuadrito y Esc lo cierra.</li>
+    </ul></div>
+    <div class="nota"><h2>Para comparar</h2><ul>
+      <li><b>B1 y B2</b> son las más cortas: entran en la columna de hoy.</li>
+      <li><b>B3</b> necesita la leyenda en el título de la columna.</li>
+      <li><b>B4 y B5</b> se leen sin aprender nada, pero ocupan más ancho.</li>
+    </ul></div>
+    <div class="nota"><h2>Sigue a confirmar</h2><ul>
+      <li>¿El bebé cuenta en pax? (Propuesta: sí.)</li>
+      <li>Edades de infantil y bebé.</li>
+      <li>¿Avisar si se piden más sillas altas de las que hay?</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+const FILAS=[
+ {hora:"21:00",mesa:"12",pax:4,inf:1,beb:1,nom:"García, Ana",tel:"11 5555-0142",com:"",as:true},
+ {hora:"21:00",mesa:"13",pax:2,inf:0,beb:0,nom:"Pérez, Juan",tel:"Hab 214",com:"Aniversario",as:false},
+ {hora:"21:00",mesa:"21",pax:5,inf:2,beb:0,nom:"Sosa, Laura",tel:"Hab 118",com:"Cumpleaños",as:false},
+ {hora:"21:30",mesa:"",pax:6,inf:2,beb:1,nom:"Ruiz, Martín",tel:"11 4444-2231",com:"Familia",as:false},
+ {hora:"21:30",mesa:"",pax:null,inf:0,beb:0,nom:"",tel:"",com:"",as:false},
+];
+const DESC={
+ B1:'<b>B1 · Texto corto.</b> «4  1 inf  1 beb», con infantiles en azul y bebés en violeta. Se lee como texto y no necesita leyenda.',
+ B2:'<b>B2 · Letra en círculo.</b> Un circulito de color con la inicial (I de infantil, B de bebé) y la cantidad al lado. Es la más compacta.',
+ B3:'<b>B3 · Puntos de color.</b> Un punto azul o violeta con la cantidad. Muy limpia, pero se apoya en la leyenda del título de la columna.',
+ B4:'<b>B4 · Suma.</b> El total y, al lado, cómo se compone: «4 = 2+1+1», con el infantil en azul y el bebé en violeta.',
+ B5:'<b>B5 · Palabras.</b> «4 · 1 niño · 1 bebé» en gris, con el número en color. La más clara para quien recién empieza.'
+};
+let op="B1", cuad="cont", abierta=null;
+const adultos=f=>f.pax==null?0:Math.max(0,f.pax-f.inf-f.beb);
+const hayChicos=f=>f.inf||f.beb;
+function vista(f){
+  if(f.pax==null) return `<span class="vacio">—</span>`;
+  const a=adultos(f), n=`<span class="num">${f.pax}</span>`;
+  if(!hayChicos(f)) return n;
+  const pl=(k,uno,varios)=>k===1?uno:varios;
+  switch(op){
+   case "B1": return `<span class="lin">${n}${f.inf?`<span class="corto t-inf">${f.inf} inf</span>`:""}${f.beb?`<span class="corto t-beb">${f.beb} beb</span>`:""}</span>`;
+   case "B2": return `<span class="lin" style="align-items:center">${n}${f.inf?`<span class="let inf" title="${f.inf} infantiles"><i>I</i>${f.inf}</span>`:""}${f.beb?`<span class="let beb" title="${f.beb} bebés con silla alta"><i>B</i>${f.beb}</span>`:""}</span>`;
+   case "B3": return `<span class="lin" style="align-items:center">${n}${f.inf?`<span class="pto inf" title="${f.inf} infantiles">${f.inf}</span>`:""}${f.beb?`<span class="pto beb" title="${f.beb} bebés con silla alta">${f.beb}</span>`:""}</span>`;
+   case "B4": return `<span class="lin">${n}<span class="suma">= ${a}${f.inf?`+<b class="t-inf">${f.inf}</b>`:""}${f.beb?`${f.inf?"":"+<b class=t-inf>0</b>"}+<b class="t-beb">${f.beb}</b>`:""}</span></span>`;
+   case "B5": return `<span class="lin">${n}<span class="pal">${f.inf?`· <b class="t-inf">${f.inf}</b> ${pl(f.inf,"niño","niños")} `:""}${f.beb?`· <b class="t-beb">${f.beb}</b> ${pl(f.beb,"bebé","bebés")}`:""}</span></span>`;
+  }
+}
+function stepper(i,k,tit,sub,val){return `<div class="st ${k==="ad"?"":k}"><div><b>${tit}</b>${sub?`<small>${sub}</small>`:""}</div><div class="ctl"><button type="button" data-paso="${i}|${k}|-1" ${val<=0?"disabled":""} aria-label="Uno menos: ${tit}">−</button><output>${val}</output><button type="button" data-paso="${i}|${k}|1" aria-label="Uno más: ${tit}">+</button></div></div>`;}
+function rap(i,k,tit,desde,hasta,val){let h="";for(let n=desde;n<=hasta;n++)h+=`<button type="button" data-set="${i}|${k}|${n}" aria-pressed="${val===n}">${n}</button>`;return `<div class="rap ${k==="pax"?"":k}"><b>${tit}</b><div class="nums">${h}</div></div>`;}
+function pop(f,i){
+  if(cuad==="rap") return `<div class="pop" style="width:304px" role="dialog" aria-label="Pax">${rap(i,"pax","Pax en total",1,8,f.pax)}${rap(i,"inf","De esos, infantiles",0,4,f.inf)}${rap(i,"beb","Bebés con silla alta",0,3,f.beb)}<p class="pop-nota">Para más de 8, escribí el número en la celda.</p></div>`;
+  return `<div class="pop" role="dialog" aria-label="Pax">${stepper(i,"ad","Adultos","",adultos(f))}${stepper(i,"inf","Infantiles","De 3 a 12 años",f.inf)}${stepper(i,"beb","Bebés","Con silla alta",f.beb)}<div class="pop-tot"><span>Total</span><b>${f.pax??0} pax</b></div></div>`;
+}
+function pintar(){
+  document.querySelectorAll(".opciones button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.op===op));
+  document.getElementById("desc").innerHTML=DESC[op];
+  document.querySelectorAll("[data-cuad]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.cuad===cuad));
+  document.getElementById("th-pax").innerHTML=op==="B3"?'Pax<span class="ley"><span class="pto inf">inf</span><span class="pto beb">beb</span></span>':"Pax";
+  document.getElementById("filas").innerHTML=FILAS.map((f,i)=>`<tr>
+    <td>${f.hora}</td><td><span class="mesa ${f.mesa?"":"vacia"}">${f.mesa||"—"}</span></td>
+    <td class="pax"><button type="button" class="celda" data-abrir="${i}" aria-expanded="${abierta===i}" aria-label="Pax: ${f.pax??0}${f.inf?`, ${f.inf} infantiles`:""}${f.beb?`, ${f.beb} bebés`:""}">${vista(f)}</button>${abierta===i?pop(f,i):""}</td>
+    <td><input class="in" value="${f.nom}" placeholder="Apellido / Nombre"></td>
+    <td><input class="in" value="${f.tel}" placeholder="Hab / Tel"></td>
+    <td><input class="in" value="${f.com}" placeholder="Comentarios"></td>
+    <td style="text-align:center"><span class="ck ${f.as?"on":""}"></span></td></tr>`).join("");
+  const T=FILAS.reduce((a,f)=>({pax:a.pax+(f.pax||0),inf:a.inf+f.inf,beb:a.beb+f.beb}),{pax:0,inf:0,beb:0});
+  document.getElementById("totales").innerHTML=`Total pax: <b>${T.pax}</b><span class="sep">·</span>${T.pax-T.inf-T.beb} adultos<span class="sep">·</span><b class="t-inf">${T.inf}</b> infantiles<span class="sep">·</span><b class="t-beb">${T.beb}</b> bebés (sillas altas)`;
+}
+document.querySelector(".opciones").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;op=b.dataset.op;abierta=null;pintar();});
+document.querySelector(".cuad").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cuad=b.dataset.cuad;pintar();});
+const tbody=document.getElementById("filas");
+tbody.addEventListener("click",e=>{
+  const a=e.target.closest("[data-abrir]");if(a){const i=+a.dataset.abrir;abierta=abierta===i?null:i;pintar();return;}
+  const p=e.target.closest("[data-paso]");
+  if(p){const [i,k,d]=p.dataset.paso.split("|");const f=FILAS[+i];const dd=+d;if(f.pax==null)f.pax=0;
+    if(k==="ad")f.pax=Math.max(f.inf+f.beb,f.pax+dd);else{const nv=Math.max(0,f[k]+dd);f.pax+=nv-f[k];f[k]=nv;}
+    if(f.pax===0)f.pax=null;pintar();document.querySelector(`[data-paso="${p.dataset.paso}"]`)?.focus();return;}
+  const s=e.target.closest("[data-set]");
+  if(s){const [i,k,v]=s.dataset.set.split("|");const f=FILAS[+i];const n=+v;
+    if(k==="pax"){f.pax=n;if(f.inf+f.beb>n){f.inf=Math.min(f.inf,n);f.beb=Math.min(f.beb,n-f.inf);}}
+    else{if(f.pax==null)f.pax=0;const otro=k==="inf"?f.beb:f.inf;f[k]=n;if(n+otro>f.pax)f.pax=n+otro;}
+    if(!f.pax)f.pax=null;pintar();document.querySelector(`[data-set="${s.dataset.set}"]`)?.focus();}
+});
+document.addEventListener("click",e=>{if(abierta!==null&&!e.target.closest("td.pax")){abierta=null;pintar();}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&abierta!==null){const i=abierta;abierta=null;pintar();document.querySelector(`[data-abrir="${i}"]`)?.focus();}});
+const tb=document.getElementById("tema");
+const oscuro=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+tb.textContent=oscuro()?"Modo claro":"Modo oscuro";
+tb.addEventListener("click",()=>{const d=oscuro();document.documentElement.dataset.theme=d?"light":"dark";tb.textContent=d?"Modo oscuro":"Modo claro";});
+pintar();
+</script>
+</body>
+</html>

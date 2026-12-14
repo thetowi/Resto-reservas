@@ -3,6 +3,7 @@ import { formatFechaLarga } from "@/lib/date";
 import { NOMBRE_CLIENTE } from "@/lib/marca";
 import { cantidadTotal, nombreDieta, textoDieta, totalesDieta } from "@/lib/dieta";
 import { SimboloCapax, WordmarkCapax } from "./MarcaCapax";
+import { totalesDesglose } from "@/lib/desglose";
 
 interface Props {
   fecha: string;
@@ -118,7 +119,11 @@ function BloqueTurnoImpresion({
                 <td className="py-1 pr-2">{r.hora ?? "—"}</td>
                 <td className="py-1 pr-2">{r.mesaCodigos.length > 0 ? r.mesaCodigos.join(", ") : "—"}</td>
                 <td className="py-1 pr-2">{r.pidioMesa ? "Sí" : ""}</td>
-                <td className="py-1 pr-2">{r.pax ?? "—"}</td>
+                <td className="py-1 pr-2 whitespace-nowrap">
+                  {r.pax ?? "—"}
+                  {(r.infantiles ?? 0) > 0 && <span className="ml-1 text-[10px] font-bold text-infantil">{r.infantiles} inf</span>}
+                  {(r.bebes ?? 0) > 0 && <span className="ml-1 text-[10px] font-bold text-sincargo">{r.bebes} beb</span>}
+                </td>
                 <td className="py-1 pr-2">{r.nombre ?? "—"}</td>
                 <td className="py-1 pr-2">{r.habTel ?? "—"}</td>
                 <td className="py-1 pr-2">{textoDieta(r.dieta, r.dietaOtra)}</td>
@@ -133,6 +138,8 @@ function BloqueTurnoImpresion({
 
       <div className="mt-1.5 flex gap-6 text-xs font-semibold">
         <span>Total pax: {data.totalPax}</span>
+        {totalesDesglose(reservas).infantiles > 0 && <span>Infantiles: {totalesDesglose(reservas).infantiles}</span>}
+        {totalesDesglose(reservas).bebes > 0 && <span>Sillas altas: {totalesDesglose(reservas).bebes}</span>}
         <span>Asistió: {data.totalAsistio}</span>
         <span>Mesas ocupadas: {data.mesasOcupadas.length}</span>
       </div>

@@ -34,7 +34,11 @@ public record ReservaWebDto(
     // Restricciones dietarias (las de la fila si sigue siendo esta reserva;
     // si no, las que marco el cliente).
     List<DietaDto>? Dieta = null,
-    string? DietaOtra = null
+    string? DietaOtra = null,
+    // De los Pax, cuántos infantiles y bebés (los de la fila si sigue
+    // siendo esta reserva; si no, los que marcó el cliente).
+    int Infantiles = 0,
+    int Bebes = 0
 );
 
 // Aprobar una solicitud (POST /api/reservas-web/{id}/confirmar). MesaIds es
@@ -94,7 +98,10 @@ public record RestaurarReservaRequest(
     string? DietaOtra = null,
     // Quién la había cargado (ver Reserva.CargadaPorId). Un Staff solo
     // deshace las suyas: vuelve a quedar a su nombre.
-    int? CargadaPorId = null
+    int? CargadaPorId = null,
+    // Infantiles y bebés que tenía (ver Reserva.Infantiles).
+    int Infantiles = 0,
+    int Bebes = 0
 );
 
 // Arrastrar una reserva a otra fila (vacia) del mismo turno.

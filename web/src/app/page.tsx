@@ -1,6 +1,5 @@
 "use client";
 
-import { claveTurnoVentas, pedirVentas } from "@/lib/irAVentas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HubConnectionState, type HubConnection } from "@microsoft/signalr";
@@ -23,6 +22,7 @@ import SolicitudesTurno from "@/components/SolicitudesTurno";
 import TurnoToggle from "@/components/TurnoToggle";
 import PanelCelular from "@/components/PanelCelular";
 import { useEsCelular } from "@/lib/useEsCelular";
+import { claveTurnoVentas, pedirVentas } from "@/lib/irAVentas";
 
 // Una fila de reserva "vacía" (autogenerada al abrir el turno, con solo la
 // hora default de esa franja) no cuenta como una reserva real cargada —
