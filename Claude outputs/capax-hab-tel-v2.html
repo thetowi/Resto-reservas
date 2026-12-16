@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habitación o teléfono v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#62615d;--b:#dcdbd6;--z:#f6f6f4;--ars:#efeeeb;--artx:#7a5630;--ar:#a87a4c;--sombra:0 24px 50px -30px rgba(0,0,0,.4);
+--hu:#2f5f7f;--wa:#1d7a4a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);--hu:#8dbbd9;--wa:#6fd39a}}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);--hu:#8dbbd9;--wa:#6fd39a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1300px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:880px}
+.btn{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+.opciones{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 6px}
+.opciones button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:var(--artx);margin-right:6px}
+.opciones button[aria-pressed="true"] b{color:#d4a843}
+.desc{color:var(--s);font-size:13px;margin:0 0 14px;max-width:940px;min-height:38px}
+.desc b{color:var(--t)}
+.panel{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:14px 14px 10px;box-shadow:var(--sombra)}
+.scroll{overflow-x:auto;padding-bottom:4px}
+@media (min-width:1040px){.scroll{overflow:visible}}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:980px}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--s);text-align:left;padding:6px;border-bottom:2px solid var(--b);white-space:nowrap}
+td{padding:4px 6px;border-bottom:1px solid var(--b);vertical-align:middle;height:46px}
+td.ht{position:relative}
+tbody tr:nth-child(even) td{background:var(--z)}
+.c{text-align:center}
+.ck{display:inline-block;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--b);vertical-align:middle}
+.in{width:100%;min-width:0;font:inherit;font-size:13.5px;color:var(--t);border:1px solid transparent;border-radius:8px;padding:6px 8px;background:transparent}
+.in::placeholder{color:var(--s)}
+
+/* celda en reposo */
+.celda{width:100%;display:flex;align-items:center;gap:8px;min-height:36px;border:1px solid transparent;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;padding:3px 8px;cursor:pointer}
+.celda:hover{border-color:var(--b)}
+.celda[aria-expanded="true"]{border-color:var(--ar);background:var(--sup)}
+.vacio{color:var(--s)}
+.et{font-size:11px;font-weight:800;letter-spacing:.03em}
+.et.h{color:var(--hu)}.et.t{color:var(--wa)}
+.val{font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A: una línea */
+.A .celda .par{display:inline-flex;align-items:baseline;gap:4px;min-width:0}
+.A .celda .sep{color:var(--s)}
+/* B: dos líneas */
+.B .celda{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;line-height:1.25;padding-block:2px}
+.B .celda .par{display:flex;align-items:baseline;gap:4px;max-width:100%}
+.B td{height:auto}
+
+/* cuadrito */
+.pop{position:absolute;z-index:5;top:calc(100% - 2px);left:0;width:290px;background:var(--sup);border:1px solid var(--b);border-radius:14px;box-shadow:0 18px 40px -18px rgba(0,0,0,.45);padding:10px;display:grid;gap:8px}
+.fila-p{display:grid;gap:4px}
+.fila-p label{font-size:12px;font-weight:700}
+.fila-p label.h{color:var(--hu)}.fila-p label.t{color:var(--wa)}
+.fila-p input{width:100%;font:inherit;font-size:14px;color:var(--t);border:1px solid var(--b);border-radius:9px;padding:7px 9px;background:var(--sup)}
+.fila-p input:focus{outline:none;border-color:var(--ar)}
+.fila-p small{font-size:11.5px;color:var(--s)}
+.pop-acc{display:flex;justify-content:flex-end;gap:6px}
+.pop-acc button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:9px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.pop-acc button.pri{background:var(--t);color:var(--fondo);border-color:var(--t)}
+
+.notas{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.nota h2{margin:0 0 6px;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Hab / Tel como los pax</h1>
+      <p class="bajada">Igual que en Pax: tocás la celda y se abre un cuadrito con dos casilleros, <b>Habitación</b> y <b>Teléfono</b>. Al aceptar, la celda muestra solo el texto: «Hab: 214» y «Tel: 3434…». Arriba podés comparar dos formas de mostrarlo. Datos de ejemplo.</p>
+    </div>
+    <button class="btn" id="tema" type="button">Modo oscuro</button>
+  </div>
+
+  <div class="opciones" role="group" aria-label="Cómo se ve">
+    <button type="button" data-op="A" aria-pressed="true"><b>A</b>En una línea</button>
+    <button type="button" data-op="B" aria-pressed="false"><b>B</b>Uno abajo del otro</button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <div class="panel" id="panel">
+    <div class="scroll"><table>
+      <thead><tr><th style="width:64px">Hora</th><th style="width:60px">Mesa</th><th style="width:50px">Pax</th><th style="width:210px">Apellido / Nombre</th><th style="width:250px">Hab / Tel</th><th>Comentarios</th><th class="c" style="width:70px">Asistió</th></tr></thead>
+      <tbody id="filas"></tbody>
+    </table></div>
+  </div>
+
+  <div class="notas">
+    <div class="nota"><h2>El cuadrito</h2><ul>
+      <li>Dos casilleros: Habitación y Teléfono. Se puede cargar uno solo o los dos.</li>
+      <li>Se abre con el cursor en el primero vacío. Enter pasa al siguiente y, en el último, acepta.</li>
+      <li><b>Aceptar</b> o clic afuera guarda; <b>Esc</b> o Cancelar deja todo como estaba.</li>
+    </ul></div>
+    <div class="nota"><h2>En la celda</h2><ul>
+      <li>Solo texto: «Hab:» en azul y «Tel:» en verde, sin botones ni recuadros.</li>
+      <li>Si no hay nada, queda vacía como hoy.</li>
+      <li>Si el número es largo, se corta con «…» y se ve entero al abrir el cuadrito.</li>
+    </ul></div>
+    <div class="nota"><h2>Lo que ya está cargado</h2><ul>
+      <li>Se separa solo: «Hab 214» o un número corto pasa a habitación; 8 dígitos o más, a teléfono.</li>
+      <li>Lo que no se pueda reconocer queda en Teléfono, para revisar.</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+const F=[
+ {h:"21:00",nom:"Medina, Lucía",hab:"",tel:"11 5493 4350"},
+ {h:"21:00",nom:"Schneider, Greta",hab:"214",tel:""},
+ {h:"21:00",nom:"Alonso, Silvia",hab:"26N14-12053",tel:""},
+ {h:"21:30",nom:"Geiger, Guillermo",hab:"118",tel:"343 512 4750"},
+ {h:"21:30",nom:"Badano, Elena",hab:"",tel:"+54 9 3434 19 4455"},
+ {h:"21:30",nom:"",hab:"",tel:""},
+];
+const DESC={
+ A:'<b>A · En una línea.</b> «Hab: 214 · Tel: 343 512 4750» en la misma línea. La fila no crece; si no entra, el teléfono termina en «…».',
+ B:'<b>B · Uno abajo del otro.</b> «Hab: 118» arriba y «Tel: 343 512 4750» abajo, en letra un poco más chica. Se lee todo, pero las filas con los dos datos quedan un poco más altas.'
+};
+let op="A", abierta=null, borr=null;
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function texto(f){
+  const p=[];
+  if(f.hab)p.push(`<span class="par"><span class="et h">Hab:</span><span class="val">${esc(f.hab)}</span></span>`);
+  if(f.tel)p.push(`<span class="par"><span class="et t">Tel:</span><span class="val">${esc(f.tel)}</span></span>`);
+  if(!p.length)return '<span class="vacio">Hab / Tel</span>';
+  return op==="A"?p.join('<span class="sep">·</span>'):p.join("");
+}
+function pop(i){
+  return `<div class="pop" role="dialog" aria-label="Habitación y teléfono">
+    <div class="fila-p"><label class="h" for="p-hab">Habitación</label><input id="p-hab" value="${esc(borr.hab)}" placeholder="Ej: 214"><small>Si se aloja en el hotel</small></div>
+    <div class="fila-p"><label class="t" for="p-tel">Teléfono</label><input id="p-tel" value="${esc(borr.tel)}" placeholder="Ej: 11 5555 5555" inputmode="tel"></div>
+    <div class="pop-acc"><button type="button" data-cancelar>Cancelar</button><button type="button" class="pri" data-aceptar>Aceptar</button></div></div>`;
+}
+function pintar(){
+  document.querySelectorAll(".opciones button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.op===op));
+  document.getElementById("desc").innerHTML=DESC[op];
+  document.getElementById("panel").className="panel "+op;
+  document.getElementById("filas").innerHTML=F.map((f,i)=>`<tr><td>${f.h}</td><td>—</td><td>${f.nom?4:""}</td>
+    <td><input class="in" value="${esc(f.nom)}" placeholder="Apellido / Nombre"></td>
+    <td class="ht"><button type="button" class="celda" data-abrir="${i}" aria-expanded="${abierta===i}" aria-label="Habitación y teléfono">${texto(f)}</button>${abierta===i?pop(i):""}</td>
+    <td><input class="in" placeholder="Comentarios"></td><td class="c"><span class="ck"></span></td></tr>`).join("");
+  if(abierta!==null){const h=document.getElementById("p-hab"),t=document.getElementById("p-tel");(!borr.hab&&borr.tel?h:(!borr.tel&&borr.hab?t:h)).focus();}
+}
+function abrir(i){abierta=i;borr={hab:F[i].hab,tel:F[i].tel};pintar();}
+function cerrar(ok){if(abierta===null)return;if(ok){F[abierta].hab=borr.hab.trim();F[abierta].tel=borr.tel.trim();}const i=abierta;abierta=null;borr=null;pintar();document.querySelector(`[data-abrir="${i}"]`)?.focus();}
+const tb_=document.getElementById("filas");
+tb_.addEventListener("click",e=>{
+  const a=e.target.closest("[data-abrir]");if(a){const i=+a.dataset.abrir;if(abierta===i)cerrar(true);else{if(abierta!==null)cerrar(true);abrir(i);}return;}
+  if(e.target.closest("[data-aceptar]"))cerrar(true);
+  if(e.target.closest("[data-cancelar]"))cerrar(false);
+});
+tb_.addEventListener("input",e=>{if(e.target.id==="p-hab")borr.hab=e.target.value;if(e.target.id==="p-tel")borr.tel=e.target.value;});
+tb_.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&abierta!==null){e.preventDefault();cerrar(false);}
+  if(e.key==="Enter"&&(e.target.id==="p-hab")){e.preventDefault();document.getElementById("p-tel").focus();}
+  else if(e.key==="Enter"&&e.target.id==="p-tel"){e.preventDefault();cerrar(true);}
+});
+document.addEventListener("mousedown",e=>{if(abierta!==null&&!e.target.closest("td.ht"))cerrar(true);});
+document.querySelector(".opciones").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;op=b.dataset.op;abierta=null;pintar();});
+const tb=document.getElementById("tema");
+const oscuro=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+tb.textContent=oscuro()?"Modo claro":"Modo oscuro";
+tb.addEventListener("click",()=>{const d=oscuro();document.documentElement.dataset.theme=d?"light":"dark";tb.textContent=d?"Modo oscuro":"Modo claro";});
+pintar();
+</script>
+</body>
+</html>

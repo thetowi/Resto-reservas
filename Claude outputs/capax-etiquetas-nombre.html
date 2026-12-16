@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etiquetas junto al nombre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#62615d;--b:#dcdbd6;--z:#f6f6f4;--ars:#efeeeb;--artx:#7a5630;--ar:#a87a4c;--sombra:0 24px 50px -30px rgba(0,0,0,.4);
+--ev:#9c7a3c;--evs:#f6efdc;--evt:#6e531f;--hu:#2f5f7f;--hus:#e5eef5;--av:#8a5a00;--avs:#fbf0d9;--ok:#1e7a52;--oks:#dcf1e6;--inf:#2f5f8f;
+--dt:#a86a12;--dts:#fbefd9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--ev:#b08d4a;--evs:#241d10;--evt:#e2c48a;--hu:#8dbbd9;--hus:#14232e;--av:#f0c060;--avs:#2b2110;--ok:#6fd39a;--oks:#0f2a1b;--inf:#8ab8e6;--dt:#e9b35a;--dts:#2b2110}}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--ev:#b08d4a;--evs:#241d10;--evt:#e2c48a;--hu:#8dbbd9;--hus:#14232e;--av:#f0c060;--avs:#2b2110;--ok:#6fd39a;--oks:#0f2a1b;--inf:#8ab8e6;--dt:#e9b35a;--dts:#2b2110}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1300px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:880px}
+.btn{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+.opciones{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 6px}
+.opciones button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:var(--artx);margin-right:6px}
+.opciones button[aria-pressed="true"] b{color:#d4a843}
+.desc{color:var(--s);font-size:13px;margin:0 0 14px;max-width:920px;min-height:38px}
+.desc b{color:var(--t)}
+
+.panel{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:14px 14px 10px;box-shadow:var(--sombra)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:1100px}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--s);text-align:left;padding:6px;border-bottom:2px solid var(--b);white-space:nowrap}
+td{padding:4px 6px;border-bottom:1px solid var(--b);vertical-align:middle;height:40px}
+tbody tr:nth-child(even) td{background:var(--z)}
+.c{text-align:center}
+.trunc{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck{display:inline-block;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--b);vertical-align:middle}
+.rond{display:inline-block;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--b);vertical-align:middle}
+.inf{color:var(--inf);font-size:12px;font-weight:700;margin-left:6px}
+.rec{font-size:12px;color:var(--s);white-space:nowrap}
+.rec b{color:var(--t)}
+.n{display:inline-grid;place-items:center;min-width:24px;height:20px;border-radius:6px;background:var(--ars);font-size:11px;font-weight:800;margin-right:6px}
+.circ{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--dts);color:var(--dt);font-size:11px;font-weight:800}
+
+/* pastillas */
+.p{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:2px 7px;font-size:10.5px;font-weight:700;white-space:nowrap;line-height:1.3}
+.p.ev{background:var(--evs);color:var(--evt)}
+.p.hu{background:var(--hus);color:var(--hu)}
+.p.av{background:var(--avs);color:var(--av)}
+
+/* Hoy (para comparar) */
+.hoy .nom{display:flex;align-items:center;gap:4px;min-width:0}
+.hoy .nom .t{flex:1;min-width:0}
+/* A: segunda línea */
+.A .nom{display:grid;gap:2px;padding-block:3px}
+.A .chips{display:flex;gap:4px}
+.A td{height:auto}
+.A .p{padding:0 6px;font-size:10px}
+/* B: columna propia + huésped en Hab */
+.B .p{padding:1px 7px}
+.hab-hu{display:flex;align-items:center;gap:5px;min-width:0}
+.hab-hu .p{flex:none;padding:0 5px;font-size:9.5px}
+/* C: marcas cortas delante */
+.C .nom{display:flex;align-items:center;gap:6px;min-width:0}
+.mk{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;font-size:10px;font-weight:800}
+.mk.ev{background:var(--evs);color:var(--evt)}
+.mk.av{background:var(--avs);color:var(--av)}
+.mk.hu{background:var(--hus);color:var(--hu)}
+.mk.vacio{background:transparent}
+/* D: lugar fijo a la derecha */
+.D .nom{display:grid;grid-template-columns:minmax(0,1fr) 72px 58px;align-items:center;gap:6px}
+.D .slot{display:flex;justify-content:flex-start}
+.ley[hidden]{display:none}
+.ley{display:flex;gap:14px;flex-wrap:wrap;margin:10px 2px 0;font-size:12px;color:var(--s)}
+.ley span{display:inline-flex;align-items:center;gap:6px}
+
+.tip{position:fixed;z-index:9;pointer-events:none;background:var(--t);color:var(--fondo);font-size:12px;padding:5px 9px;border-radius:7px;max-width:280px;display:none}
+.notas{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.nota h2{margin:0 0 6px;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Etiquetas de evento y huésped junto al nombre</h1>
+      <p class="bajada">Hoy las pastillas «Evento ✓», «Huésped» y «Falta tarjeta» quedan pegadas a la derecha del nombre, cada una en otro lugar según la fila: no se alinean y le comen lugar al nombre. Estas son cuatro formas de ordenarlo. Pasá el mouse por una etiqueta para ver el detalle. Nombres de ejemplo.</p>
+    </div>
+    <button class="btn" id="tema" type="button">Modo oscuro</button>
+  </div>
+
+  <div class="opciones" role="group" aria-label="Opción">
+    <button type="button" data-op="hoy" aria-pressed="false">Hoy</button>
+    <button type="button" data-op="A" aria-pressed="true"><b>A</b>Debajo del nombre</button>
+    <button type="button" data-op="B" aria-pressed="false"><b>B</b>Columna propia</button>
+    <button type="button" data-op="C" aria-pressed="false"><b>C</b>Marcas cortas</button>
+    <button type="button" data-op="D" aria-pressed="false"><b>D</b>Lugar fijo</button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <div class="panel" id="panel">
+    <div class="scroll"><table>
+      <thead id="cab"></thead>
+      <tbody id="filas"></tbody>
+    </table></div>
+    <div class="ley" id="ley" hidden></div>
+  </div>
+
+  <div class="notas">
+    <div class="nota"><h2>En todas</h2><ul>
+      <li>El detalle sigue en el cartelito al pasar el mouse: comensales, responsable y qué falta.</li>
+      <li>Las etiquetas Web y WhatsApp de las reservas del link siguen la misma regla.</li>
+      <li>En el celular no cambia nada: las etiquetas ya van en su propia línea.</li>
+    </ul></div>
+    <div class="nota"><h2>Para comparar</h2><ul>
+      <li><b>A</b> deja el nombre entero y las etiquetas siempre en el mismo lugar, pero la fila queda un poco más alta.</li>
+      <li><b>B</b> ordena todo en columnas, a costa de un poco de ancho.</li>
+      <li><b>C</b> es la más compacta; las letras se aprenden rápido.</li>
+      <li><b>D</b> mantiene las pastillas como hoy, pero siempre en el mismo lugar.</li>
+    </ul></div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+// estado: ok = Evento ✓ · falta = texto · null = no es venta
+const F=[
+ {h:"21:00",pax:3,inf:0,nom:"Medina, Lucía",est:"Faltan 2",hu:false,tel:"11 5493 4350",com:"",n:1,rec:["jue 3/12 · 11:08","Majo"]},
+ {h:"21:00",pax:12,inf:1,nom:"Schneider, Greta",est:"ok",hu:true,tel:"26N14-12053",com:"1 menú infantil · Rsv S",n:2,rec:["mar 8/12 · 16:51","Recepción (Rocío)"]},
+ {h:"21:00",pax:2,inf:0,nom:"Alonso, Silvia",est:"ok",hu:true,tel:"26N03-20574",com:"",n:3,rec:["mar 8/12 · 16:53","Recepción (Rocío)"]},
+ {h:"21:00",pax:3,inf:1,nom:"Geiger, Guillermo",est:"ok",hu:true,tel:"26D02-21422",com:"1 menú infantil",n:4,rec:["mar 8/12 · 17:03","Recepción (Rocío)"]},
+ {h:"21:00",pax:11,inf:2,nom:"Murúa, Gabriela",est:"ok",hu:true,tel:"26N25-20522",com:"2 menús infantiles",n:5,rec:["mar 8/12 · 17:08","Recepción (Rocío)"]},
+ {h:"21:00",pax:6,inf:1,nom:"García Rau, Ramón",est:"Falta tarjeta",hu:false,tel:"343 512 4750",com:"1 menú infantil",n:6,rec:["mié 9/12 · 22:43","José María"]},
+ {h:"21:00",pax:2,inf:0,nom:"Badano, Elena",est:"Falta tarjeta",hu:false,tel:"+54 9 3434 19",com:"",n:7,rec:["jue 10/12 · 13:11","Rodrigo"]},
+ {h:"21:00",pax:3,inf:1,nom:"Morosini, Belinda",est:"Falta tarjeta",hu:false,tel:"54 9 3434 51",com:"1 menú infantil · celíaca",n:8,rec:["dom 13/12 · 14:56","Raquel"],dieta:2},
+ {h:"21:00",pax:4,inf:0,nom:"Ricci, Claudia",est:"ok",hu:true,tel:"+54 9 3416 63",com:"",n:9,rec:["ayer · 09:28","Recepción (Melisa)"]},
+ {h:"21:00",pax:4,inf:0,nom:"Silvera, Marcelo",est:"Faltan 2",hu:false,tel:"11 3551 1861",com:"",n:10,rec:["ayer · 21:22","Recepción (Leonel)"]},
+];
+const DESC={
+ hoy:'<b>Hoy.</b> Las pastillas se pegan al final del nombre: en unas filas arrancan más a la izquierda que en otras, y en nombres largos lo cortan.',
+ A:'<b>A · Debajo del nombre.</b> El nombre arriba, entero, y las etiquetas en una línea chiquita abajo, siempre alineadas a la izquierda. La fila crece unos pocos píxeles solo donde hay etiquetas.',
+ B:'<b>B · Columna propia.</b> El estado de la venta (Evento ✓, Falta tarjeta…) pasa a una columna angosta «Evento», todas alineadas. «Huésped» se muda a Hab / Tel, al lado de la habitación, que es donde importa.',
+ C:'<b>C · Marcas cortas.</b> Antes del nombre, dos cuadraditos con una letra: <b>E</b> (evento, verde si está completo y ámbar si falta algo) y <b>H</b> (huésped). Siempre en el mismo lugar; la leyenda queda abajo de la planilla.',
+ D:'<b>D · Lugar fijo.</b> Las mismas pastillas de hoy, pero cada una en su lugar fijo a la derecha del nombre: primero el estado y después Huésped. Quedan en columna aunque cambie el nombre.'
+};
+let op="A";
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const titEst=f=>f.est==="ok"?"Venta del evento: pagada, con factura y tarjeta.":`Venta del evento. Falta: ${f.est.replace(/^Faltan? /,"").toLowerCase()}.`;
+const pEst=f=>f.est?`<span class="p ${f.est==="ok"?"ev":"av"}" data-tip="${titEst(f)}">${f.est==="ok"?"Evento ✓":f.est}</span>`:"";
+const pHu=f=>f.hu?`<span class="p hu" data-tip="Se aloja en el hotel: factura y tarjeta se entregan al ingresar">Huésped</span>`:"";
+function nombre(f){
+  const n=`<span class="t trunc">${esc(f.nom)}</span>`;
+  switch(op){
+   case "hoy": return `<td><div class="nom">${n}${pEst(f)}${pHu(f)}</div></td>`;
+   case "A": return `<td><div class="nom">${n}${f.est||f.hu?`<span class="chips">${pEst(f)}${pHu(f)}</span>`:""}</div></td>`;
+   case "B": return `<td>${n}</td><td>${pEst(f)}</td>`;
+   case "C": return `<td><div class="nom"><span class="mk ${f.est?(f.est==="ok"?"ev":"av"):"vacio"}" ${f.est?`data-tip="${titEst(f)}"`:""}>${f.est?"E":""}</span><span class="mk ${f.hu?"hu":"vacio"}" ${f.hu?'data-tip="Huésped: factura y tarjeta al ingresar"':""}>${f.hu?"H":""}</span>${n}${f.est&&f.est!=="ok"?`<span class="p av" style="margin-left:auto;flex:none" data-tip="${titEst(f)}">${f.est}</span>`:""}</div></td>`;
+   case "D": return `<td><div class="nom">${n}<span class="slot">${pEst(f)}</span><span class="slot">${pHu(f)}</span></div></td>`;
+  }
+}
+function hab(f){
+  if(op==="B"&&f.hu) return `<td><div class="hab-hu"><span class="p hu" data-tip="Se aloja en el hotel">Huésped</span><span class="trunc">${f.tel}</span></div></td>`;
+  return `<td><span class="trunc" style="max-width:110px">${f.tel}</span></td>`;
+}
+function pintar(){
+  document.querySelectorAll(".opciones button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.op===op));
+  document.getElementById("desc").innerHTML=DESC[op];
+  document.getElementById("panel").className="panel "+op;
+  document.getElementById("cab").innerHTML=`<tr><th>Hora</th><th>Mesa</th><th class="c">Pidió</th><th>Pax</th><th style="width:${op==="B"?"200px":"290px"}">Apellido / Nombre</th>${op==="B"?'<th style="width:96px">Evento</th>':""}<th class="c">Dieta</th><th style="width:${op==="B"?"170px":"120px"}">Hab / Tel</th><th>Comentarios</th><th class="c">Asistió</th><th>Recibida</th></tr>`;
+  document.getElementById("filas").innerHTML=F.map(f=>`<tr>
+    <td>${f.h}</td><td>—</td><td class="c"><span class="rond"></span></td>
+    <td style="white-space:nowrap">${f.pax}${f.inf?`<span class="inf">${f.inf} inf</span>`:""}</td>
+    ${nombre(f)}
+    <td class="c">${f.dieta?`<span class="circ" data-tip="Celíaco ×${f.dieta}">C${f.dieta}</span>`:""}</td>
+    ${hab(f)}
+    <td><span class="trunc" style="max-width:190px">${esc(f.com)}</span></td>
+    <td class="c"><span class="ck"></span></td>
+    <td><span class="rec"><span class="n">${f.n}.º</span><b>${f.rec[0]}</b> · ${f.rec[1]}</span></td></tr>`).join("");
+  const ley=document.getElementById("ley");
+  ley.hidden=op!=="C";
+  ley.innerHTML='<span><span class="mk ev">E</span>Evento completo</span><span><span class="mk av">E</span>Evento, falta algo (al lado dice qué)</span><span><span class="mk hu">H</span>Huésped</span>';
+}
+document.querySelector(".opciones").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;op=b.dataset.op;pintar();});
+const tip=document.getElementById("tip");
+document.addEventListener("mousemove",e=>{const t=e.target.closest("[data-tip]");if(!t){tip.style.display="none";return;}tip.textContent=t.dataset.tip;tip.style.display="block";tip.style.left=Math.min(e.clientX+12,innerWidth-290)+"px";tip.style.top=(e.clientY+14)+"px";});
+const tb=document.getElementById("tema");
+const oscuro=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+tb.textContent=oscuro()?"Modo claro":"Modo oscuro";
+tb.addEventListener("click",()=>{const d=oscuro();document.documentElement.dataset.theme=d?"light":"dark";tb.textContent=d?"Modo oscuro":"Modo claro";});
+pintar();
+</script>
+</body>
+</html>

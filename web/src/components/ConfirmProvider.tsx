@@ -78,7 +78,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       {peticion && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-tinta/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-2xl border border-borde bg-superficie p-5 shadow-lg">
-            <p className="mb-4 text-sm text-tinta">{peticion.mensaje}</p>
+            <p className="mb-4 line-clamp-6 text-sm text-tinta [overflow-wrap:anywhere]">{peticion.mensaje}</p>
 
             {peticion.tipo === "prompt" && (
               <input

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Textos largos en la planilla</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#62615d;--b:#dcdbd6;--z:#f6f6f4;--ars:#efeeeb;--artx:#7a5630;--ar:#a87a4c;--sombra:0 24px 50px -30px rgba(0,0,0,.4);
+--ev:#f6efdc;--evt:#6e531f;--hus:#e5eef5;--hu:#2f5f7f;--rojo:#c63a32}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--ev:#241d10;--evt:#e2c48a;--hus:#14232e;--hu:#8dbbd9;--rojo:#e65f57}}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--ev:#241d10;--evt:#e2c48a;--hus:#14232e;--hu:#8dbbd9;--rojo:#e65f57}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1300px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:880px}
+.btn{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+.opciones{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 6px}
+.opciones button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:var(--artx);margin-right:6px}
+.opciones button[aria-pressed="true"] b{color:#d4a843}
+.desc{color:var(--s);font-size:13px;margin:0 0 14px;max-width:940px;min-height:38px}
+.desc b{color:var(--t)}
+.panel{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:14px 14px 10px;box-shadow:var(--sombra)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:1080px;table-layout:fixed}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--s);text-align:left;padding:6px;border-bottom:2px solid var(--b);white-space:nowrap}
+td{padding:4px 6px;border-bottom:1px solid var(--b);vertical-align:middle;height:40px;position:relative}
+tbody tr:nth-child(even) td{background:var(--z)}
+.c{text-align:center}
+.ck{display:inline-block;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--b);vertical-align:middle}
+.rec{font-size:12px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.rec b{color:var(--t)}
+.mk{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:10.5px;font-weight:800}
+.mk.e{background:var(--ev);color:var(--evt)}.mk.h{background:var(--hus);color:var(--hu)}
+.celda-n{display:flex;align-items:center;gap:4px;min-width:0}
+
+/* celda de texto común */
+.cel{position:relative;min-width:0}
+.cel input,.cel textarea{width:100%;font:inherit;font-size:13.5px;color:var(--t);border:1px solid transparent;border-radius:8px;padding:6px 8px;background:transparent}
+.cel input:hover{border-color:var(--b)}
+.cel input:focus,.cel textarea:focus{outline:none;border-color:var(--ar);background:var(--sup)}
+.cel input{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* HOY */
+/* A: se agranda al escribir */
+.A .cel .flota{position:absolute;z-index:6;left:-2px;top:-4px;width:max(100%,320px);display:grid;gap:4px;padding:4px;border-radius:10px;background:var(--sup);border:1px solid var(--ar);box-shadow:0 14px 34px -14px rgba(0,0,0,.45)}
+.A .cel .flota textarea{min-height:56px;resize:none;line-height:1.4;border:0;padding:4px 6px;white-space:pre-wrap}
+.A .cel .flota textarea:focus{border:0}
+.A .cel .cuenta{justify-self:end;font-size:11px;color:var(--s);padding:0 4px 2px}
+/* B: dos líneas */
+.B td{height:auto;padding-block:5px}
+.B .cel .vista{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:calc(2.7em + 2px);padding:0 8px;margin-block:4px;border:1px solid transparent;border-radius:8px;cursor:text;line-height:1.35;font-size:13px;word-break:break-word}
+.B .cel .vista:hover{border-color:var(--b)}
+.B .cel .vista.vacia{color:var(--s)}
+.B .cel textarea{resize:none;line-height:1.35;font-size:13px;padding:4px 8px;min-height:44px;field-sizing:content}
+/* C: cartel al pasar */
+.cartel{position:fixed;z-index:9;max-width:340px;background:var(--t);color:var(--fondo);font-size:13px;line-height:1.45;padding:8px 11px;border-radius:10px;box-shadow:0 12px 30px -12px rgba(0,0,0,.5);pointer-events:none;display:none;white-space:pre-wrap}
+.cartel b{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;opacity:.7;margin-bottom:2px}
+.C .cel.largo input{padding-right:22px}
+.C .cel.largo::after{content:"";position:absolute;right:8px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--ar);pointer-events:none}
+/* D: ventana para editar */
+.D .cel input{cursor:pointer}
+.D .cel .abrir{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:var(--ars);color:var(--artx);border-radius:6px;width:22px;height:22px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;display:none}
+.D .cel:hover .abrir,.D .cel.largo .abrir{display:grid;place-items:center}
+.D .cel.largo input{padding-right:30px}
+.velo{position:fixed;inset:0;background:rgba(0,0,0,.28);backdrop-filter:blur(2px);z-index:20;display:none}
+.hoja{position:fixed;z-index:21;left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,calc(100vw - 32px));background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:16px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);display:none;gap:10px}
+.hoja h3{margin:0;font-size:15px}
+.hoja small{color:var(--s)}
+.hoja textarea{width:100%;min-height:140px;font:inherit;font-size:14.5px;line-height:1.5;border:1px solid var(--b);border-radius:12px;padding:10px 12px;background:var(--sup);color:var(--t);resize:vertical}
+.hoja .acc{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hoja .acc span{font-size:12px;color:var(--s)}
+.hoja .acc div{display:flex;gap:8px}
+.pri{background:var(--t);color:var(--fondo);border-color:var(--t)}
+
+.notas{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.nota h2{margin:0 0 6px;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Textos largos en la planilla</h1>
+      <p class="bajada">Cuando un nombre o un comentario no entra en su celda, hoy se ve cortado y, al escribir, el texto se corre de costado y no se lee entero. Estas son cuatro formas de resolverlo. Probá escribir o pasar el mouse por los comentarios largos. Nombres y textos de ejemplo.</p>
+    </div>
+    <button class="btn" id="tema" type="button">Modo oscuro</button>
+  </div>
+
+  <div class="opciones" role="group" aria-label="Opción">
+    <button type="button" data-op="hoy" aria-pressed="false">Hoy</button>
+    <button type="button" data-op="A" aria-pressed="true"><b>A</b>Se agranda al escribir</button>
+    <button type="button" data-op="B" aria-pressed="false"><b>B</b>Dos líneas</button>
+    <button type="button" data-op="C" aria-pressed="false"><b>C</b>Cartel al pasar</button>
+    <button type="button" data-op="D" aria-pressed="false"><b>D</b>Ventana para escribir</button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <div class="panel" id="panel">
+    <div class="scroll"><table>
+      <colgroup><col style="width:62px"><col style="width:62px"><col style="width:56px"><col style="width:230px"><col style="width:130px"><col style="width:260px"><col style="width:64px"><col></colgroup>
+      <thead><tr><th>Hora</th><th>Mesa</th><th>Pax</th><th>Apellido / Nombre</th><th>Hab / Tel</th><th>Comentarios</th><th class="c">Asistió</th><th>Recibida</th></tr></thead>
+      <tbody id="filas"></tbody>
+    </table></div>
+  </div>
+
+  <div class="notas">
+    <div class="nota"><h2>En todas</h2><ul>
+      <li>Sirve igual para Apellido / Nombre, Hab / Tel y Comentarios.</li>
+      <li>Lo que se guarda no cambia: es solo cómo se ve y cómo se escribe.</li>
+      <li>En el celular ya se ve entero (cada campo ocupa todo el ancho).</li>
+    </ul></div>
+    <div class="nota"><h2>Para comparar</h2><ul>
+      <li><b>A</b> no cambia la planilla en reposo; se lee entero mientras escribís.</li>
+      <li><b>B</b> se lee sin tocar nada, pero las filas con textos largos quedan más altas.</li>
+      <li><b>C</b> tampoco cambia la planilla; para leer hay que pasar el mouse (en la tablet, tocar).</li>
+      <li><b>D</b> es la más cómoda para textos muy largos, pero suma un paso.</li>
+    </ul></div>
+    <div class="nota"><h2>Se pueden combinar</h2><ul>
+      <li>Por ejemplo, <b>A + C</b>: el cartel para leer y la celda grande para escribir.</li>
+    </ul></div>
+  </div>
+</div>
+<div class="cartel" id="cartel"></div>
+<div class="velo" id="velo"></div>
+<div class="hoja" id="hoja" role="dialog" aria-modal="true" aria-labelledby="hoja-t">
+  <div><h3 id="hoja-t">Comentarios</h3><small id="hoja-s"></small></div>
+  <textarea id="hoja-txt"></textarea>
+  <div class="acc"><span id="hoja-n"></span><div><button class="btn" type="button" id="hoja-cancelar">Cancelar</button><button class="btn pri" type="button" id="hoja-ok">Guardar</button></div></div>
+</div>
+
+<script>
+const F=[
+ {h:"21:00",m:"12",pax:4,nom:"Fernández de la Torre, María Victoria",tel:"Hab 214 · 11 5555-0142",com:"Cumpleaños de la abuela: traen torta propia, pidieron velitas y que la mesa esté cerca de la ventana si se puede",marcas:"E"},
+ {h:"21:00",m:"13",pax:2,nom:"Pérez, Juan",tel:"11 4444-2231",com:"Aniversario",marcas:""},
+ {h:"21:00",m:"21",pax:6,nom:"Schneider Rodríguez, Greta Alejandra",tel:"26N14-120533",com:"1 menú infantil · Rsv Sra. Schneider confirmó por teléfono · llegan 21:30",marcas:"EH"},
+ {h:"21:30",m:"—",pax:3,nom:"Alonso, Silvia",tel:"+54 9 3434 19 4455",com:"Celíaca: avisar a cocina antes de la entrada",marcas:""},
+ {h:"21:30",m:"—",pax:5,nom:"Morosini, Belinda",tel:"54 9 3434 51 2290",com:"",marcas:"E"},
+];
+const DESC={
+ hoy:'<b>Hoy.</b> El texto que no entra se corta y, al escribir, se corre hacia la izquierda: nunca se ve entero.',
+ A:'<b>A · Se agranda al escribir.</b> En reposo la planilla queda igual. Al tocar la celda se abre encima una caja más ancha y de varias líneas con todo el texto; al salir vuelve a su tamaño.',
+ B:'<b>B · Dos líneas.</b> Nombre, Hab / Tel y comentarios se ven en hasta dos líneas: casi todo se lee sin tocar nada. Si no entra ni en dos, termina en «…» y al tocarla se ve entero.',
+ C:'<b>C · Cartel al pasar.</b> La celda queda como hoy, con un puntito caramelo cuando el texto no entra. Al pasar el mouse aparece el texto completo en un cartel.',
+ D:'<b>D · Ventana para escribir.</b> La celda queda como hoy, con un botón «⤢» cuando el texto no entra (y al pasar el mouse en las demás). Abre una ventana con una caja grande para leer y escribir cómodo.'
+};
+const ROT={nom:"Apellido / Nombre",tel:"Hab / Tel",com:"Comentarios"};
+let op="A", abierta=null;
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const largo=(s,w)=>s.length*7.4>w-20;
+const ANCHO={nom:170,tel:120,com:250};
+function celda(f,i,k){
+  const v=f[k]; const ph=ROT[k];
+  if(op==="A"&&abierta===`${i}|${k}`) return `<div class="cel"><input value="${esc(v)}" tabindex="-1" aria-hidden="true"><div class="flota"><textarea data-ed="${i}|${k}" aria-label="${ph}">${esc(v)}</textarea><span class="cuenta">Enter o clic afuera para terminar</span></div></div>`;
+  if(op==="B"){
+    if(abierta===`${i}|${k}`) return `<div class="cel"><textarea data-ed="${i}|${k}" aria-label="${ph}">${esc(v)}</textarea></div>`;
+    return `<div class="cel"><div class="vista ${v?"":"vacia"}" tabindex="0" data-abrir="${i}|${k}">${v?esc(v):ph}</div></div>`;
+  }
+  const es=largo(v,ANCHO[k]);
+  return `<div class="cel ${es?"largo":""}" ${op==="C"&&es?`data-cartel="${i}|${k}"`:""}><input value="${esc(v)}" placeholder="${ph}" data-in="${i}|${k}" aria-label="${ph}">${op==="D"?`<button type="button" class="abrir" data-hoja="${i}|${k}" aria-label="Abrir ${ph} en grande" title="Ver y escribir en grande">⤢</button>`:""}</div>`;
+}
+function pintar(){
+  document.querySelectorAll(".opciones button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.op===op));
+  document.getElementById("desc").innerHTML=DESC[op];
+  document.getElementById("panel").className="panel "+op;
+  document.getElementById("filas").innerHTML=F.map((f,i)=>`<tr>
+    <td>${f.h}</td><td>${f.m}</td><td>${f.pax}</td>
+    <td><div class="celda-n">${celda(f,i,"nom")}${f.marcas.includes("E")?'<span class="mk e">E</span>':""}${f.marcas.includes("H")?'<span class="mk h">H</span>':""}</div></td>
+    <td>${celda(f,i,"tel")}</td>
+    <td>${celda(f,i,"com")}</td>
+    <td class="c"><span class="ck"></span></td>
+    <td><span class="rec"><b>mar 8/12 · 16:51</b> · Recepción</span></td></tr>`).join("");
+  const ed=document.querySelector("[data-ed]");
+  if(ed){ed.focus();ed.setSelectionRange(ed.value.length,ed.value.length);if(op==="A"){ed.style.height="auto";ed.style.height=ed.scrollHeight+"px";}}
+}
+const tb_=document.getElementById("filas");
+tb_.addEventListener("focusin",e=>{const t=e.target.closest("[data-in]");if(t&&op==="A"){abierta=t.dataset.in;pintar();}});
+tb_.addEventListener("click",e=>{
+  const a=e.target.closest("[data-abrir]");if(a){abierta=a.dataset.abrir;pintar();return;}
+  const h=e.target.closest("[data-hoja]");if(h)abrirHoja(h.dataset.hoja);
+});
+tb_.addEventListener("keydown",e=>{const a=e.target.closest("[data-abrir]");if(a&&(e.key==="Enter"||e.key===" ")){e.preventDefault();abierta=a.dataset.abrir;pintar();}
+  const ed=e.target.closest("[data-ed]");if(ed&&(e.key==="Escape"||(e.key==="Enter"&&!e.shiftKey))){e.preventDefault();ed.blur();}});
+tb_.addEventListener("input",e=>{const ed=e.target.closest("[data-ed]");if(ed&&op==="A"){ed.style.height="auto";ed.style.height=ed.scrollHeight+"px";}
+  const t=e.target.closest("[data-ed],[data-in]");if(t){const [i,k]=(t.dataset.ed||t.dataset.in).split("|");F[+i][k]=t.value;}});
+tb_.addEventListener("focusout",e=>{const ed=e.target.closest("[data-ed]");if(ed){const [i,k]=ed.dataset.ed.split("|");F[+i][k]=ed.value;abierta=null;setTimeout(pintar,0);}});
+// C: cartel
+const cartel=document.getElementById("cartel");
+document.addEventListener("mousemove",e=>{
+  const c=op==="C"&&e.target.closest("[data-cartel]");
+  if(!c){cartel.style.display="none";return;}
+  const [i,k]=c.dataset.cartel.split("|");const r=c.getBoundingClientRect();
+  cartel.innerHTML=`<b>${ROT[k]}</b>${esc(F[+i][k])}`;cartel.style.display="block";
+  cartel.style.left=Math.min(r.left,innerWidth-360)+"px";cartel.style.top=(r.bottom+6)+"px";
+});
+// D: hoja
+let hojaK=null;
+const hoja=document.getElementById("hoja"),velo=document.getElementById("velo"),txt=document.getElementById("hoja-txt");
+function abrirHoja(key){hojaK=key;const [i,k]=key.split("|");document.getElementById("hoja-t").textContent=ROT[k];document.getElementById("hoja-s").textContent=`${F[+i].h} · ${F[+i].nom||"Reserva"}`;txt.value=F[+i][k];contar();hoja.style.display="grid";velo.style.display="block";txt.focus();}
+function cerrarHoja(ok){if(ok&&hojaK){const [i,k]=hojaK.split("|");F[+i][k]=txt.value.trim();}hoja.style.display="none";velo.style.display="none";hojaK=null;pintar();}
+function contar(){document.getElementById("hoja-n").textContent=`${txt.value.length} caracteres`;}
+txt.addEventListener("input",contar);
+document.getElementById("hoja-ok").onclick=()=>cerrarHoja(true);
+document.getElementById("hoja-cancelar").onclick=()=>cerrarHoja(false);
+velo.onclick=()=>cerrarHoja(false);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&hojaK)cerrarHoja(false);});
+document.querySelector(".opciones").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;op=b.dataset.op;abierta=null;pintar();});
+const tb=document.getElementById("tema");
+const oscuro=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+tb.textContent=oscuro()?"Modo claro":"Modo oscuro";
+tb.addEventListener("click",()=>{const d=oscuro();document.documentElement.dataset.theme=d?"light":"dark";tb.textContent=d?"Modo oscuro":"Modo claro";});
+pintar();
+</script>
+</body>
+</html>

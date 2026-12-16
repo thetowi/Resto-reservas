@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habitación o teléfono</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#62615d;--b:#dcdbd6;--z:#f6f6f4;--ars:#efeeeb;--artx:#7a5630;--ar:#a87a4c;--sombra:0 24px 50px -30px rgba(0,0,0,.4);
+--hu:#2f5f7f;--hus:#e5eef5;--wa:#1d7a4a;--was:#dcf1e6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--hu:#8dbbd9;--hus:#14232e;--wa:#6fd39a;--was:#0f2a1b}}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--hu:#8dbbd9;--hus:#14232e;--wa:#6fd39a;--was:#0f2a1b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1300px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:880px}
+.btn{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+.opciones{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 6px}
+.opciones button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:var(--artx);margin-right:6px}
+.opciones button[aria-pressed="true"] b{color:#d4a843}
+.desc{color:var(--s);font-size:13px;margin:0 0 14px;max-width:940px;min-height:38px}
+.desc b{color:var(--t)}
+.panel{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:14px 14px 10px;box-shadow:var(--sombra)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:980px}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--s);text-align:left;padding:6px;border-bottom:2px solid var(--b);white-space:nowrap}
+td{padding:4px 6px;border-bottom:1px solid var(--b);vertical-align:middle;height:42px}
+tbody tr:nth-child(even) td{background:var(--z)}
+.c{text-align:center}
+.ck{display:inline-block;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--b);vertical-align:middle}
+.in{width:100%;min-width:0;font:inherit;font-size:13.5px;color:var(--t);border:1px solid transparent;border-radius:8px;padding:6px 8px;background:transparent}
+.in:hover{border-color:var(--b)}
+.in:focus{outline:none;border-color:var(--ar);background:var(--sup)}
+.in::placeholder{color:var(--s)}
+
+/* etiquetas */
+.tg{flex:none;display:inline-flex;align-items:center;justify-content:center;height:20px;min-width:34px;padding:0 6px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;border:0;font-family:inherit;cursor:pointer}
+.tg.hab{background:var(--hus);color:var(--hu)}
+.tg.tel{background:var(--was);color:var(--wa)}
+.tg.nada{background:var(--ars);color:var(--s)}
+.campo{display:flex;align-items:center;gap:5px;min-width:0}
+.wa{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1fa855;color:#fff;text-decoration:none}
+.flecha{font-size:9px;margin-left:2px;opacity:.7}
+/* D: dos en una celda */
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:4px}
+.dos .mini{display:flex;align-items:center;border:1px solid var(--b);border-radius:8px;overflow:hidden;background:var(--sup)}
+.dos .mini span{flex:none;font-size:9.5px;font-weight:800;letter-spacing:.05em;padding:0 5px;align-self:stretch;display:grid;place-items:center}
+.dos .mini.h span{background:var(--hus);color:var(--hu)}
+.dos .mini.t span{background:var(--was);color:var(--wa)}
+.dos .mini input{border:0;min-width:0;width:100%;font:inherit;font-size:13px;padding:5px 6px;background:transparent;color:var(--t)}
+.dos .mini input:focus{outline:none}
+.dos .mini:focus-within{border-color:var(--ar)}
+.ayuda{font-size:12px;color:var(--s);margin:10px 2px 0}
+
+.notas{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.nota h2{margin:0 0 6px;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Habitación o teléfono</h1>
+      <p class="bajada">Hoy Hab / Tel es un solo texto: no se sabe si «214» es una habitación o si «3434403046» es un teléfono. Separarlos permite mostrar el botón de WhatsApp solo en los teléfonos, poner «HAB» en el croquis y saber quién es huésped. Probá escribir y tocar las etiquetas. Datos de ejemplo.</p>
+    </div>
+    <button class="btn" id="tema" type="button">Modo oscuro</button>
+  </div>
+
+  <div class="opciones" role="group" aria-label="Opción">
+    <button type="button" data-op="A" aria-pressed="true"><b>A</b>Etiqueta para elegir</button>
+    <button type="button" data-op="B" aria-pressed="false"><b>B</b>Se reconoce sola</button>
+    <button type="button" data-op="C" aria-pressed="false"><b>C</b>Dos columnas</button>
+    <button type="button" data-op="D" aria-pressed="false"><b>D</b>Dos en una celda</button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <div class="panel">
+    <div class="scroll"><table>
+      <thead id="cab"></thead>
+      <tbody id="filas"></tbody>
+    </table></div>
+    <p class="ayuda" id="ayuda"></p>
+  </div>
+
+  <div class="notas">
+    <div class="nota"><h2>Qué se gana</h2><ul>
+      <li>El botón de WhatsApp (aviso de cancelación, recordatorio) aparece solo cuando hay un teléfono.</li>
+      <li>El croquis y el resumen del día marcan «HAB» sin adivinar.</li>
+      <li>Se puede filtrar o contar huéspedes del hotel por turno.</li>
+    </ul></div>
+    <div class="nota"><h2>Lo que ya está cargado</h2><ul>
+      <li>Se separa solo: «Hab 214» o un número corto pasa a habitación; 8 dígitos o más, a teléfono. Lo que no se pueda saber queda como está, para revisar.</li>
+      <li>Las del link ya traen los dos por separado («Hab 214 · 11…»).</li>
+    </ul></div>
+    <div class="nota"><h2>Para comparar</h2><ul>
+      <li><b>A</b> y <b>B</b> mantienen una sola columna; guardan una cosa o la otra (B también reconoce las dos juntas).</li>
+      <li><b>C</b> y <b>D</b> permiten cargar habitación <i>y</i> teléfono a la vez; C ocupa más ancho, D usa el mismo.</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+const WA='<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.8-1.1-4.6-4-4.8-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3Z"/></svg>';
+const F=[
+ {h:"21:00",nom:"Medina, Lucía",tipo:"tel",hab:"",tel:"11 5493 4350"},
+ {h:"21:00",nom:"Schneider, Greta",tipo:"hab",hab:"214",tel:""},
+ {h:"21:00",nom:"Alonso, Silvia",tipo:"hab",hab:"26N14-12053",tel:""},
+ {h:"21:30",nom:"Geiger, Guillermo",tipo:"hab",hab:"118",tel:"343 512 4750"},
+ {h:"21:30",nom:"Badano, Elena",tipo:"tel",hab:"",tel:"+54 9 3434 19 4455"},
+ {h:"21:30",nom:"",tipo:"tel",hab:"",tel:""},
+];
+const DESC={
+ A:'<b>A · Etiqueta para elegir.</b> Una sola celda con una etiqueta adelante: <b>HAB</b> o <b>TEL</b>. Tocándola se cambia. Arranca en lo último que se usó en esa planilla. Los teléfonos llevan el botón de WhatsApp.',
+ B:'<b>B · Se reconoce sola.</b> Se escribe como hoy y capax pone la etiqueta: «214», «Hab 214» o un código de habitación → <b>HAB</b>; 8 dígitos o más → <b>TEL</b>. Si escribís las dos cosas («Hab 214 · 11 5555…»), separa las dos. Si se equivoca, se toca la etiqueta y se corrige.',
+ C:'<b>C · Dos columnas.</b> Hab / Tel se parte en <b>Hab</b> (angosta) y <b>Teléfono</b>. Se pueden cargar las dos cosas; es la más clara, pero suma una columna.',
+ D:'<b>D · Dos en una celda.</b> En el mismo ancho de hoy, dos casilleros chicos: <b>HAB</b> y <b>TEL</b>. Se pueden cargar las dos cosas sin agregar columnas.'
+};
+let op="A";
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const digitos=s=>s.replace(/\D/g,"").length;
+function reconocer(txt){
+  const t=txt.trim();if(!t)return {hab:"",tel:""};
+  const partes=t.split(/\s*[·,;/]\s*/);let hab="",tel="";
+  for(const p of partes){const m=p.match(/^hab\.?\s*(.+)$/i);
+    if(m){hab=m[1];continue;}
+    if(digitos(p)>=8&&/^[+\d\s()-]+$/.test(p)){tel=p;continue;}
+    if(/^\d{1,4}$/.test(p)||/^\d{2}[A-Z]\d{2}/i.test(p)){hab=p;continue;}
+    tel=tel||p;}
+  return {hab,tel};
+}
+const waBtn=tel=>tel&&digitos(tel)>=8?`<a class="wa" href="#" onclick="return false" title="Escribir por WhatsApp" aria-label="WhatsApp">${WA}</a>`:"";
+function celda(f,i){
+  if(op==="A"){
+    const v=f.tipo==="hab"?f.hab:f.tel;
+    return `<td><div class="campo"><button type="button" class="tg ${f.tipo}" data-tipo="${i}" title="Tocá para cambiar a ${f.tipo==="hab"?"teléfono":"habitación"}">${f.tipo==="hab"?"Hab":"Tel"}<span class="flecha">⇄</span></button><input class="in" data-a="${i}" value="${esc(v)}" placeholder="${f.tipo==="hab"?"Habitación":"Teléfono"}" inputmode="${f.tipo==="tel"?"tel":"text"}">${f.tipo==="tel"?waBtn(f.tel):""}</div></td>`;
+  }
+  if(op==="B"){
+    const txt=f.b??[f.hab&&`Hab ${f.hab}`,f.tel].filter(Boolean).join(" · ");
+    const r=reconocer(txt);
+    const tags=`${r.hab?'<span class="tg hab" title="Reconocido como habitación">Hab</span>':""}${r.tel?'<span class="tg tel" title="Reconocido como teléfono">Tel</span>':""}${!r.hab&&!r.tel?'<span class="tg nada" style="visibility:hidden">—</span>':""}`;
+    return `<td><div class="campo">${tags}<input class="in" data-b="${i}" value="${esc(txt)}" placeholder="Hab / Tel">${waBtn(r.tel)}</div></td>`;
+  }
+  if(op==="C") return `<td><input class="in" data-c="${i}|hab" value="${esc(f.hab)}" placeholder="Hab"></td><td><div class="campo"><input class="in" data-c="${i}|tel" value="${esc(f.tel)}" placeholder="Teléfono" inputmode="tel">${waBtn(f.tel)}</div></td>`;
+  return `<td><div class="dos"><label class="mini h"><span>HAB</span><input data-c="${i}|hab" value="${esc(f.hab)}" aria-label="Habitación"></label><label class="mini t"><span>TEL</span><input data-c="${i}|tel" value="${esc(f.tel)}" aria-label="Teléfono" inputmode="tel"></label></div></td>`;
+}
+function pintar(){
+  document.querySelectorAll(".opciones button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.op===op));
+  document.getElementById("desc").innerHTML=DESC[op];
+  const col=op==="C"?'<th style="width:90px">Hab</th><th style="width:200px">Teléfono</th>':`<th style="width:${op==="D"?300:230}px">Hab / Tel</th>`;
+  document.getElementById("cab").innerHTML=`<tr><th style="width:64px">Hora</th><th style="width:60px">Mesa</th><th style="width:50px">Pax</th><th style="width:220px">Apellido / Nombre</th>${col}<th>Comentarios</th><th class="c" style="width:70px">Asistió</th></tr>`;
+  document.getElementById("filas").innerHTML=F.map((f,i)=>`<tr><td>${f.h}</td><td>—</td><td>${f.nom?4:""}</td><td><input class="in" value="${esc(f.nom)}" placeholder="Apellido / Nombre"></td>${celda(f,i)}<td><input class="in" placeholder="Comentarios"></td><td class="c"><span class="ck"></span></td></tr>`).join("");
+  document.getElementById("ayuda").textContent={A:"Atajo: escribir «h» o «t» al principio de la celda vacía cambia la etiqueta.",B:"Probá escribir «hab 305», «3434123456» o «Hab 12 · 11 4444 5555» en la última fila.",C:"",D:""}[op];
+}
+const tb_=document.getElementById("filas");
+tb_.addEventListener("click",e=>{const t=e.target.closest("[data-tipo]");if(!t)return;const f=F[+t.dataset.tipo];f.tipo=f.tipo==="hab"?"tel":"hab";pintar();document.querySelector(`[data-a="${t.dataset.tipo}"]`).focus();});
+tb_.addEventListener("input",e=>{const t=e.target;
+  if(t.dataset.a){const f=F[+t.dataset.a];
+    if(!(f.tipo==="hab"?f.hab:f.tel)&&/^[ht]$/i.test(t.value)){f.tipo=t.value.toLowerCase()==="h"?"hab":"tel";pintar();document.querySelector(`[data-a="${t.dataset.a}"]`).focus();return;}
+    if(f.tipo==="hab")f.hab=t.value;else f.tel=t.value;
+    const td=t.closest(".campo");const wa=td.querySelector(".wa");const quiere=f.tipo==="tel"&&digitos(f.tel)>=8;if(quiere&&!wa)td.insertAdjacentHTML("beforeend",waBtn(f.tel));if(!quiere&&wa)wa.remove();}
+  if(t.dataset.b){const i=+t.dataset.b;F[i].b=t.value;const pos=t.selectionStart;pintar();const n=document.querySelector(`[data-b="${i}"]`);n.focus();n.setSelectionRange(pos,pos);}
+  if(t.dataset.c){const [i,k]=t.dataset.c.split("|");F[+i][k]=t.value;}
+});
+document.querySelector(".opciones").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;op=b.dataset.op;pintar();});
+const tb=document.getElementById("tema");
+const oscuro=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+tb.textContent=oscuro()?"Modo claro":"Modo oscuro";
+tb.addEventListener("click",()=>{const d=oscuro();document.documentElement.dataset.theme=d?"light":"dark";tb.textContent=d?"Modo oscuro":"Modo claro";});
+pintar();
+</script>
+</body>
+</html>

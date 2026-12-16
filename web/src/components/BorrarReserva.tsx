@@ -124,14 +124,15 @@ export default function BorrarReserva({ reserva }: { reserva: Reserva }) {
             className="fixed inset-0 z-[100] flex items-center justify-center bg-tinta/40 p-4 backdrop-blur-sm"
             onMouseDown={(e) => e.target === e.currentTarget && setAbierto(false)}
           >
-            <div role="dialog" aria-modal="true" aria-labelledby={`borrar-${reserva.id}`} className="grid w-full max-w-md gap-3.5 rounded-2xl border border-borde bg-superficie p-5 text-left text-tinta shadow-lg">
-              <h2 id={`borrar-${reserva.id}`} className="m-0 text-base font-bold">
+            <div role="dialog" aria-modal="true" aria-labelledby={`borrar-${reserva.id}`} className="grid w-full max-w-md grid-cols-[minmax(0,1fr)] gap-3.5 rounded-2xl border border-borde bg-superficie p-5 text-left text-tinta shadow-lg">
+              {/* Un nombre muy largo (o sin espacios) se parte y, si no entra en 3 líneas, termina en «…». */}
+              <h2 id={`borrar-${reserva.id}`} className="m-0 line-clamp-3 text-base font-bold [overflow-wrap:anywhere]" title={reserva.nombre?.trim() || undefined}>
                 ¿Borrar la reserva de {reserva.nombre?.trim() || "esta fila"}?
               </h2>
               {datos.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {datos.map((d) => (
-                    <span key={d} className="rounded-full bg-arena-suave px-2.5 py-0.5 text-xs">
+                    <span key={d} className="max-w-full truncate rounded-full bg-arena-suave px-2.5 py-0.5 text-xs" title={d}>
                       {d}
                     </span>
                   ))}

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CeldaDieta } from "./Dieta";
 import CeldaPax from "./CeldaPax";
+import { HuecoMarca, MarcaNombre } from "./MarcaNombre";
+import InputAmpliable from "./TextoAmpliable";
 import { ajustar as ajustarDesglose, desgloseDe } from "@/lib/desglose";
 import { patchReserva, borrarReserva } from "@/lib/api";
 import type { Mesa, Reserva, SectorTurno } from "@/lib/types";
@@ -55,6 +57,19 @@ function elementosFocables(contenedor: ParentNode): HTMLElement[] {
 // que tambien salta de una fila a la siguiente sin codificar a mano
 // "despues de Hora viene Mesa". Mover el foco ya dispara el onBlur del
 // campo que se deja, que es lo que efectivamente guarda el valor.
+// Enter o Tab desde la caja grande de un texto largo (TextoAmpliable):
+// sigue al campo siguiente o vuelve al anterior.
+function moverFoco(actual: HTMLElement, hacia: 1 | -1) {
+  if (hacia === 1) {
+    enfocarSiguienteCampo(actual);
+    return;
+  }
+  const tabla = actual.closest("table");
+  if (!tabla) return;
+  const focables = elementosFocables(tabla);
+  focables[focables.indexOf(actual) - 1]?.focus();
+}
+
 function enfocarSiguienteCampo(actual: HTMLElement) {
   const tabla = actual.closest("table");
   if (!tabla) return;
@@ -373,8 +388,9 @@ export default function ReservaRow({
       </td>
       <td>
         <div className="flex items-center gap-1">
-          <input
+          <InputAmpliable
             {...permisoCampo("Apellido / Nombre")}
+            alSalir={moverFoco}
             value={local.nombre ?? ""}
             {...soloLectura}
             onFocus={() => (focusedField.current = "nombre")}
@@ -410,11 +426,12 @@ export default function ReservaRow({
         />
       </td>
       <td className="w-24">
-        <input
+        <InputAmpliable
           // En la fila de una venta sí se edita: a un huésped se le carga la
           // habitación cuando ingresa (va a la venta).
           title={venta ? (venta.huesped ? "Habitación del huésped" : "Teléfono de la venta") : undefined}
           {...permisoCampo(venta?.huesped ? "Hab." : "Hab / Tel")}
+          alSalir={moverFoco}
           value={local.habTel ?? ""}
           onFocus={() => (focusedField.current = "habTel")}
           onChange={(e) => commit("habTel", e.target.value)}
@@ -423,8 +440,9 @@ export default function ReservaRow({
         />
       </td>
       <td>
-        <input
+        <InputAmpliable
           {...permisoCampo("Comentarios")}
+          alSalir={moverFoco}
           value={local.comentarios ?? ""}
           {...soloLectura}
           onFocus={() => (focusedField.current = "comentarios")}
@@ -764,20 +782,15 @@ function MesaSelector({
 // En la fila de una venta del evento: qué le falta (saldo, factura,
 // tarjeta) o, si está todo, «Evento ✓». A un huésped del hotel la factura y
 // la tarjeta se le entregan al ingresar: no le faltan, lleva «Huésped».
+// Venta de un evento: marcas cortas al final de la celda del nombre (ver
+// components/MarcaNombre.tsx). E en rojo si falta algo (saldo, factura o
+// tarjeta) y H si es huésped; el detalle se despliega al pasar el mouse.
 function EtiquetaVenta({ venta }: { venta: NonNullable<Reserva["venta"]> }) {
   const falta = [
-    venta.saldo > 0 ? `saldo ${plata(venta.saldo)}` : null,
+    venta.saldo > 0 ? `saldo de ${plata(venta.saldo)}` : null,
     !venta.huesped && !venta.facturaEnviada ? "factura" : null,
     !venta.huesped && !venta.tarjetaEntregada ? "tarjeta" : null,
   ].filter(Boolean) as string[];
-  const huesped = venta.huesped ? (
-    <span
-      className="shrink-0 rounded-full bg-huesped-suave px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-huesped"
-      title="Se aloja en el hotel: factura y tarjeta se entregan al ingresar"
-    >
-      Huésped
-    </span>
-  ) : null;
   const desglose = [
     `${venta.adultos} ${venta.adultos === 1 ? "adulto" : "adultos"}`,
     venta.menores ? `${venta.menores} menú infantil` : null,
@@ -785,27 +798,21 @@ function EtiquetaVenta({ venta }: { venta: NonNullable<Reserva["venta"]> }) {
   ]
     .filter(Boolean)
     .join(" · ");
-  const titulo = `Venta del evento${venta.vendedor ? ` (${venta.vendedor})` : ""}: ${desglose}.`;
-  if (falta.length === 0) {
-    return (
-      <>
-        <span className="shrink-0 rounded-full bg-evento-suave px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-evento-tinta" title={titulo}>
-          Evento ✓
-        </span>
-        {huesped}
-      </>
-    );
-  }
+  const lineas = [desglose, venta.vendedor ? `Responsable: ${venta.vendedor}` : null].filter(Boolean) as string[];
+  const faltaTxt = falta.length <= 1 ? falta.join("") : `${falta.slice(0, -1).join(", ")} y ${falta.at(-1)}`;
   return (
-    <>
-      <span
-        className="shrink-0 rounded-full bg-aviso-suave px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-aviso"
-        title={`${titulo} Falta: ${falta.join(", ")}.`}
-      >
-        {falta.length === 1 ? `Falta ${falta[0].startsWith("saldo") ? "saldo" : falta[0]}` : `Faltan ${falta.length}`}
-      </span>
-      {huesped}
-    </>
+    <span className="marcas-nom">
+      {falta.length === 0 ? (
+        <MarcaNombre letra="E" tono="evento" titulo="Venta del evento: completa" lineas={lineas} />
+      ) : (
+        <MarcaNombre letra="E" tono="falta" titulo={`Falta: ${faltaTxt}`} lineas={["Venta del evento", ...lineas]} />
+      )}
+      {venta.huesped ? (
+        <MarcaNombre letra="H" tono="huesped" titulo="Huésped" lineas={["Se aloja en el hotel: factura y tarjeta se entregan al ingresar."]} />
+      ) : (
+        <HuecoMarca />
+      )}
+    </span>
   );
 }
 
