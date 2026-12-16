@@ -7,7 +7,9 @@ import { createPortal } from "react-dom";
 // opción A): en reposo es el input de siempre; si mientras se edita el texto
 // ya no entra en la celda, se abre encima una caja más ancha y de varias
 // líneas con todo el texto. Si el texto entra, no cambia nada. Enter, Tab,
-// Esc o un clic afuera la cierran y guardan (el onBlur de siempre).
+// Esc o un clic afuera la cierran y guardan (el onBlur de siempre). En una
+// celda de solo lectura con texto largo, la caja se abre al tocarla para
+// poder leerlo entero, sin editar.
 
 type Props = React.InputHTMLAttributes<HTMLInputElement> & {
   value: string;
@@ -27,7 +29,7 @@ export default function InputAmpliable({ alSalir, onBlur, onFocus, onChange, rea
 
   function revisar() {
     const el = input.current;
-    if (!el || readOnly || quieta.current || document.activeElement !== el) return;
+    if (!el || quieta.current || document.activeElement !== el) return;
     if (el.scrollWidth <= el.clientWidth + 1) return;
     pasando.current = true;
     setCaja({ rect: el.getBoundingClientRect(), el, cursor: el.selectionStart });
@@ -61,6 +63,7 @@ export default function InputAmpliable({ alSalir, onBlur, onFocus, onChange, rea
           ancla={caja.rect}
           valor={value}
           cursor={caja.cursor}
+          soloLeer={!!readOnly}
           etiqueta={resto["aria-label"] ?? (typeof resto.placeholder === "string" ? resto.placeholder : "Texto")}
           onMontada={() => (pasando.current = false)}
           onCambiar={(v) => onChange?.({ target: { value: v }, currentTarget: { value: v } } as unknown as React.ChangeEvent<HTMLInputElement>)}
@@ -89,6 +92,7 @@ function CajaGrande({
   ancla,
   valor,
   cursor,
+  soloLeer,
   etiqueta,
   onMontada,
   onCambiar,
@@ -98,6 +102,9 @@ function CajaGrande({
   ancla: DOMRect;
   valor: string;
   cursor: number | null;
+  // Celda de solo lectura (venta de evento, reserva de otro usuario): se
+  // abre igual para leer el texto entero, pero no se edita.
+  soloLeer: boolean;
   etiqueta: string;
   onMontada: () => void;
   onCambiar: (v: string) => void;
@@ -147,6 +154,7 @@ function CajaGrande({
         ref={area}
         value={valor}
         aria-label={etiqueta}
+        readOnly={soloLeer}
         rows={1}
         // Es una celda de una línea: los saltos de línea pegados pasan a espacios.
         onChange={(e) => onCambiar(e.target.value.replace(/\s*\n\s*/g, " "))}
@@ -164,7 +172,7 @@ function CajaGrande({
           }
         }}
       />
-      <small>Enter o clic afuera para terminar</small>
+      <small>{soloLeer ? "Solo lectura · clic afuera para cerrar" : "Enter o clic afuera para terminar"}</small>
     </div>,
     document.body,
   );
