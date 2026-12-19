@@ -34,6 +34,9 @@ public class BarrancasDbContext : DbContext
     public DbSet<Evento> Eventos => Set<Evento>();
     public DbSet<VentaEvento> VentasEvento => Set<VentaEvento>();
     public DbSet<PagoVenta> PagosVenta => Set<PagoVenta>();
+    public DbSet<SalonEvento> SalonesEvento => Set<SalonEvento>();
+    public DbSet<MesaAgregadaTurno> MesasAgregadasTurno => Set<MesaAgregadaTurno>();
+    public DbSet<PosicionMesaTurno> PosicionesMesaTurno => Set<PosicionMesaTurno>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -248,6 +251,44 @@ public class BarrancasDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(x => x.MesaHijaBId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Pestaña «Ubicaciones» de un evento (ver Models/SalonEvento.cs,
+        // MesaAgregadaTurno.cs y PosicionMesaTurno.cs).
+        modelBuilder.Entity<SalonEvento>(e =>
+        {
+            e.HasIndex(x => new { x.EventoId, x.SalonId }).IsUnique();
+            e.HasOne(x => x.Evento)
+                .WithMany()
+                .HasForeignKey(x => x.EventoId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Salon)
+                .WithMany()
+                .HasForeignKey(x => x.SalonId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MesaAgregadaTurno>(e =>
+        {
+            e.HasIndex(x => x.MesaId).IsUnique();
+            e.HasIndex(x => new { x.Fecha, x.Turno, x.SalonId });
+            e.HasOne(x => x.Salon)
+                .WithMany()
+                .HasForeignKey(x => x.SalonId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Mesa)
+                .WithMany()
+                .HasForeignKey(x => x.MesaId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PosicionMesaTurno>(e =>
+        {
+            e.HasIndex(x => new { x.Fecha, x.Turno, x.MesaId }).IsUnique();
+            e.HasOne(x => x.Mesa)
+                .WithMany()
+                .HasForeignKey(x => x.MesaId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<RenombreMesaTurno>(e =>

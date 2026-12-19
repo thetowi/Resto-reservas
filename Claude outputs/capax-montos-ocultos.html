@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montos ocultos en Ventas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#62615d;--b:#dcdbd6;--z:#f6f6f4;--ars:#efeeeb;--artx:#7a5630;--ar:#a87a4c;--sombra:0 24px 50px -30px rgba(0,0,0,.4);
+--ev:#9c7a3c;--evs:#f6efdc;--evt:#6e531f;--ok:#1e7a52;--oks:#dcf1e6;--av:#8a5a00;--avs:#fbf0d9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--ev:#b08d4a;--evs:#241d10;--evt:#e2c48a;--ok:#6fd39a;--oks:#0f2a1b;--av:#f0c060;--avs:#2b2110}}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--ev:#b08d4a;--evs:#241d10;--evt:#e2c48a;--ok:#6fd39a;--oks:#0f2a1b;--av:#f0c060;--avs:#2b2110}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:880px}
+.btn{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+h2.sec{margin:26px 0 8px;font-size:15px}
+.analisis{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.an{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.an h3{margin:0 0 6px;font-size:13px}
+.an ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:3px}
+.an b{color:var(--t)}
+.opciones{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 6px}
+.opciones button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:var(--artx);margin-right:6px}
+.opciones button[aria-pressed="true"] b{color:#d4a843}
+.desc{color:var(--s);font-size:13px;margin:0 0 12px;max-width:940px;min-height:38px}
+.desc b{color:var(--t)}
+.rol{display:none;gap:6px;align-items:center;font-size:12.5px;color:var(--s);margin-bottom:10px}
+.rol.ver{display:flex}
+.rol button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:8px;padding:4px 10px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.rol button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+
+.panel{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:16px;box-shadow:var(--sombra);display:grid;gap:14px}
+.cab{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--evs);border-radius:12px;padding:9px 12px}
+.cab b{color:var(--evt)}.cab span{font-size:12.5px;color:var(--s)}
+.ojo{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:9px;padding:5px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.ojo svg{flex:none}
+.ojo[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.num{border:1px solid var(--b);border-radius:12px;padding:10px 12px;display:grid;gap:2px;position:relative}
+.num small{color:var(--s);font-size:12px}
+.num b{font-size:22px;font-variant-numeric:tabular-nums}
+.num .ojo-mini{position:absolute;right:8px;top:8px}
+.oculto{letter-spacing:.12em;color:var(--s)}
+.bloq{font-size:13px;font-weight:600;color:var(--s)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--s);text-align:left;padding:6px;border-bottom:2px solid var(--b);white-space:nowrap}
+td{padding:7px 6px;border-bottom:1px solid var(--b);vertical-align:middle}
+.r{text-align:right}
+.tab{font-variant-numeric:tabular-nums;white-space:nowrap}
+.est{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px}
+.est.ok{background:var(--oks);color:var(--ok)}.est.av{background:var(--avs);color:var(--av)}
+.sena{display:block;font-size:11.5px;font-weight:600;color:var(--av)}
+.ojo-mini{display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid var(--b);border-radius:7px;background:var(--sup);color:var(--s);cursor:pointer;vertical-align:middle;margin-left:4px}
+.ojo-mini[aria-pressed="true"]{color:var(--t);border-color:var(--t)}
+.stats{border-top:1px solid var(--b);padding-top:12px;display:grid;gap:8px}
+.stats h4{margin:0;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+.stats .fila{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stats .d{background:var(--z);border-radius:10px;padding:8px 10px}
+.stats .d small{display:block;color:var(--s);font-size:11.5px}
+.stats .d b{font-variant-numeric:tabular-nums}
+.ayuda{font-size:12px;color:var(--s)}
+
+.notas{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.nota h2{margin:0 0 6px;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+@media (max-width:760px){.nums,.stats .fila{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Montos ocultos en Ventas</h1>
+      <p class="bajada">La idea: que en la pestaña Ventas no queden a la vista los totales de plata del evento, con un «ojo» para verlos cuando hace falta, pero que cada venta siga teniendo su monto para poder cobrarla. Primero, dónde aparece plata hoy; después, cuatro formas de resolverlo. Datos de ejemplo.</p>
+    </div>
+    <button class="btn" id="tema" type="button">Modo oscuro</button>
+  </div>
+
+  <h2 class="sec">Dónde aparece plata hoy</h2>
+  <div class="analisis">
+    <div class="an"><h3>Totales del evento (lo sensible)</h3><ul>
+      <li>Cuadro <b>Cobrado</b> y «Falta cobrar $…» arriba de la tabla.</li>
+      <li><b>Estadísticas</b>: total vendido, cobrado, por cobrar, promedio, por grupo y por responsable, recaudado por medio de pago.</li>
+      <li><b>Reporte impreso</b>: resumen, recaudado por medio, ventas por grupo.</li>
+    </ul></div>
+    <div class="an"><h3>Monto de cada venta (lo que se necesita para cobrar)</h3><ul>
+      <li>Columna <b>Total</b> y la línea «Seña · falta $…».</li>
+      <li>La <b>hoja de la venta</b>: total al cargar, pagos y saldo.</li>
+      <li>En la planilla, el cartel de la <b>E</b> roja: «Falta: saldo de $…».</li>
+    </ul></div>
+    <div class="an"><h3>Lo que hay que decidir</h3><ul>
+      <li>¿Ocultar <b>solo los totales</b> o también el monto de cada venta?</li>
+      <li>Un ojo solo tapa la pantalla: cualquiera que lo toque ve. Si la idea es que <b>recepción no vea los totales</b>, hay que hacerlo <b>por rol</b> (el servidor directamente no los manda al Staff).</li>
+      <li>Si cada venta muestra su monto, alguien con paciencia podría sumarlos a mano: ocultar los totales evita que se vean <b>de un vistazo</b>, no que se puedan calcular. C lo hace más difícil.</li>
+      <li>¿El reporte impreso sale con o sin montos?</li>
+    </ul></div>
+  </div>
+
+  <h2 class="sec">Opciones</h2>
+  <div class="opciones" role="group" aria-label="Opción">
+    <button type="button" data-op="A" aria-pressed="false"><b>A</b>Un ojo para todo</button>
+    <button type="button" data-op="B" aria-pressed="true"><b>B</b>Totales ocultos, cada venta con su monto</button>
+    <button type="button" data-op="C" aria-pressed="false"><b>C</b>Ojo por venta</button>
+    <button type="button" data-op="D" aria-pressed="false"><b>D</b>B + según el rol</button>
+  </div>
+  <p class="desc" id="desc"></p>
+  <div class="rol" id="rol"><span>Ver como:</span><button type="button" data-rol="admin" aria-pressed="true">Admin</button><button type="button" data-rol="staff" aria-pressed="false">Staff (recepción)</button></div>
+
+  <div class="panel" id="panel"></div>
+
+  <div class="notas">
+    <div class="nota"><h2>En todas</h2><ul>
+      <li>Los totales arrancan <b>ocultos</b> cada vez que se entra a Ventas; el ojo los muestra hasta que salís de la pestaña.</li>
+      <li>La cantidad de ventas, lugares pagados y comensales siguen a la vista: no son plata.</li>
+      <li>La hoja de una venta muestra su total y su saldo, porque hacen falta para cobrar.</li>
+    </ul></div>
+    <div class="nota"><h2>Reporte impreso</h2><ul>
+      <li>Al tocar «Imprimir ventas» se pregunta: <b>con montos</b> o <b>sin montos</b> (lista de nombres, comensales y estado).</li>
+      <li>En la opción D, el Staff solo puede imprimir sin montos.</li>
+    </ul></div>
+    <div class="nota"><h2>Mi recomendación</h2><ul>
+      <li><b>D</b> si lo que preocupa es que recepción vea cuánto se recaudó; <b>B</b> si es solo que no quede a la vista de cualquiera que pase por la pantalla.</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+const OJO='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+const OJO_NO='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+const V=[
+ {n:"Acosta, Mariela",c:"2 adultos",t:180000,p:180000,m:"Transferencia",resp:"Lucía"},
+ {n:"Benítez, Carolina",c:"3 adultos · 1 inf",t:315000,p:126000,m:"Efectivo",resp:"Andrés"},
+ {n:"Castro, Lucía",c:"4 adultos",t:360000,p:360000,m:"Tarjeta de crédito",resp:"Laura"},
+ {n:"Díaz, Federico",c:"2 adultos",t:180000,p:0,m:"",resp:"Martín"},
+ {n:"Gómez, Laura",c:"6 adultos · 2 inf",t:630000,p:630000,m:"Mercado Pago",resp:"Lucía"},
+];
+const $=n=>"$ "+n.toLocaleString("es-AR");
+const OCULTO='<span class="oculto">$ •••••</span>';
+const DESC={
+ A:'<b>A · Un ojo para todo.</b> Toda la plata de la pestaña queda tapada, la de cada venta y los totales. Un solo ojo arriba muestra todo junto. Simple, pero para cobrar una venta hay que destapar también los totales.',
+ B:'<b>B · Totales ocultos, cada venta con su monto.</b> En la tabla cada venta muestra su total y su seña o saldo, como hoy. Lo que se tapa son los totales del evento (cuadro Cobrado y Estadísticas); el ojo los muestra.',
+ C:'<b>C · Ojo por venta.</b> Todo arranca tapado, pero cada venta tiene su ojito: se destapa solo esa (y se vuelve a tapar sola a los 15 segundos). Los totales tienen su propio ojo.',
+ D:'<b>D · B + según el rol.</b> Igual que B para el administrador. Para el Staff, los totales no se muestran nunca (ni con ojo): el servidor no se los manda. Cada venta sí muestra su monto, para poder cobrarla. Probá «Ver como».'
+};
+let op="B", rol="admin", verTot=false, verFila=new Set(), timers={};
+function montoFila(v,i){
+  const tapada = op==="A" ? !verTot : op==="C" ? !verFila.has(i) : false;
+  const total = tapada?OCULTO:$(v.t);
+  const sena = v.p>0&&v.p<v.t ? `<span class="sena">Seña · falta ${tapada?"$ •••":$(v.t-v.p)}</span>` : "";
+  const ojo = op==="C" ? `<button type="button" class="ojo-mini" data-fila="${i}" aria-pressed="${verFila.has(i)}" aria-label="${verFila.has(i)?"Tapar":"Ver"} el monto de ${v.n}">${verFila.has(i)?OJO_NO:OJO}</button>` : "";
+  return `<td class="tab">${total}${ojo}${sena}</td>`;
+}
+function pintar(){
+  document.querySelectorAll(".opciones button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.op===op));
+  document.getElementById("desc").innerHTML=DESC[op];
+  document.getElementById("rol").classList.toggle("ver",op==="D");
+  document.querySelectorAll("[data-rol]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.rol===rol));
+  const cobrado=V.reduce((a,v)=>a+v.p,0), vendido=V.reduce((a,v)=>a+v.t,0);
+  const staffSinTot = op==="D" && rol==="staff";
+  const totTapado = !verTot;
+  const ojoTot = staffSinTot ? "" : `<button type="button" class="ojo" data-tot aria-pressed="${verTot}">${verTot?OJO_NO:OJO}${verTot?"Ocultar montos":(op==="A"?"Ver montos":"Ver totales")}</button>`;
+  const tot = v => staffSinTot ? '<span class="bloq">Solo administrador</span>' : (totTapado ? OCULTO : v);
+  document.getElementById("panel").innerHTML=`
+   <div class="cab"><div><b>Cena de Año Nuevo</b> <span>· jue 31/12 · 21:00 · Restaurant</span></div>${ojoTot}</div>
+   <div class="nums">
+     <div class="num"><small>Lugares pagados</small><b>18 <span style="font-size:13px;color:var(--s)">de 120</span></b></div>
+     <div class="num"><small>Cobrado</small><b>${tot($(cobrado))}</b><small>${staffSinTot?"":(totTapado?"Falta cobrar $ •••••":"Falta cobrar "+$(vendido-cobrado))}</small></div>
+     <div class="num"><small>Ventas</small><b>${V.length}</b><small>4 en Reservas · 1 sin pagar</small></div>
+     <div class="num"><small>Con algo pendiente</small><b>2</b><small>Pago, saldo, factura o tarjeta</small></div>
+   </div>
+   <div style="overflow-x:auto"><table><thead><tr><th>Apellido y nombre</th><th>Comensales</th><th>Total</th><th>Pago</th><th>Responsable</th><th>Estado</th></tr></thead><tbody>
+   ${V.map((v,i)=>`<tr><td><b>${v.n}</b></td><td>${v.c}</td>${montoFila(v,i)}<td>${v.m||'<span style="color:var(--s)">Todavía no pagó</span>'}</td><td>${v.resp}</td><td>${v.p>=v.t?'<span class="est ok">Completa</span>':'<span class="est av">'+(v.p?"Seña":"Sin pagar")+'</span>'}</td></tr>`).join("")}
+   </tbody></table></div>
+   <div class="stats"><h4>Estadísticas ${staffSinTot?'<span class="bloq">Los montos los ve un administrador</span>':""}</h4>
+     <div class="fila">
+       <div class="d"><small>Total vendido</small><b>${tot($(vendido))}</b></div>
+       <div class="d"><small>Cobrado</small><b>${tot($(cobrado))}</b></div>
+       <div class="d"><small>Por cobrar</small><b>${tot($(vendido-cobrado))}</b></div>
+       <div class="d"><small>Comensales</small><b>21</b></div>
+     </div>
+     <p class="ayuda" style="margin:0">También quedan tapados «Por grupo y responsable» y «Recaudado por medio de pago».</p>
+   </div>`;
+}
+document.querySelector(".opciones").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;op=b.dataset.op;verTot=false;verFila.clear();pintar();});
+document.getElementById("rol").addEventListener("click",e=>{const b=e.target.closest("[data-rol]");if(!b)return;rol=b.dataset.rol;verTot=false;pintar();});
+document.getElementById("panel").addEventListener("click",e=>{
+  if(e.target.closest("[data-tot]")){verTot=!verTot;pintar();return;}
+  const f=e.target.closest("[data-fila]");if(f){const i=+f.dataset.fila;clearTimeout(timers[i]);
+    if(verFila.has(i))verFila.delete(i);else{verFila.add(i);timers[i]=setTimeout(()=>{verFila.delete(i);pintar();},15000);}pintar();}
+});
+const tb=document.getElementById("tema");
+const oscuro=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+tb.textContent=oscuro()?"Modo claro":"Modo oscuro";
+tb.addEventListener("click",()=>{const d=oscuro();document.documentElement.dataset.theme=d?"light":"dark";tb.textContent=d?"Modo oscuro":"Modo claro";});
+pintar();
+</script>
+</body>
+</html>

@@ -18,6 +18,7 @@ import { CabeceraEvento, PanelVentas, SinPagarEnReservas, useVentasEvento, type 
 import { todayISO } from "@/lib/date";
 import { claveTurnoVentas, tomarPedidoVentas } from "@/lib/irAVentas";
 import { totalesDesglose } from "@/lib/desglose";
+import UbicacionesEvento from "./UbicacionesEvento";
 
 interface Props {
   titulo: string;
@@ -80,6 +81,8 @@ export default function ShiftSection({
   const pestana: PestanaEvento =
     evento && pestanaElegida?.eventoId === evento.id ? pestanaElegida.pestana : fecha > todayISO() ? "ventas" : "reservas";
   const elegirPestana = (p: PestanaEvento) => evento && setPestanaElegida({ eventoId: evento.id, pestana: p });
+  // Reservas del evento que todavía no tienen mesa (pestaña Ubicaciones).
+  const sinMesa = reservas.filter((r) => ((r.pax ?? 0) > 0 || !!r.nombre?.trim()) && r.mesaIds.length === 0).length;
   // Llegó desde Eventos con «Ver ventas» o «+ Cargar venta» (lib/irAVentas.ts).
   const [abrirNueva, setAbrirNueva] = useState(false);
   const eventoId = evento?.id ?? null;
@@ -239,7 +242,7 @@ export default function ShiftSection({
     );
   }
 
-  if (evento && pestana === "ventas") {
+  if (evento && (pestana === "ventas" || pestana === "ubicaciones")) {
     return (
       <section>
         <div className="rounded-2xl border border-borde bg-superficie p-4.5 shadow-sm">
@@ -252,14 +255,19 @@ export default function ShiftSection({
             onPestana={elegirPestana}
             reservas={reservas.length}
             ventas={ventasEvento.datos?.ventas.length ?? null}
+            sinUbicar={sinMesa > 0 ? sinMesa : null}
           />
-          <PanelVentas
-            datos={ventasEvento.datos}
-            onDatos={ventasEvento.setDatos}
-            error={ventasEvento.error}
-            abrirNueva={abrirNueva}
-            onNuevaAbierta={() => setAbrirNueva(false)}
-          />
+          {pestana === "ventas" ? (
+            <PanelVentas
+              datos={ventasEvento.datos}
+              onDatos={ventasEvento.setDatos}
+              error={ventasEvento.error}
+              abrirNueva={abrirNueva}
+              onNuevaAbierta={() => setAbrirNueva(false)}
+            />
+          ) : (
+            <UbicacionesEvento evento={evento} fecha={fecha} turno={turno} salones={salones} data={data} admin={admin} />
+          )}
         </div>
       </section>
     );
@@ -326,6 +334,7 @@ export default function ShiftSection({
                 onPestana={elegirPestana}
                 reservas={reservas.length}
                 ventas={ventasEvento.datos?.ventas.length ?? null}
+                sinUbicar={sinMesa > 0 ? sinMesa : null}
               />
               {ventasEvento.datos && <SinPagarEnReservas ventas={ventasEvento.datos.ventas} onIr={() => elegirPestana("ventas")} />}
               {reservas.length === 0 && (

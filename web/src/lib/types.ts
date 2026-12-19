@@ -553,3 +553,51 @@ export interface HorariosSalon {
   // se rearmaron con los horarios nuevos.
   diasActualizados?: number;
 }
+
+// Pestaña «Ubicaciones» de un evento (GET /api/eventos/{id}/ubicacion, ver
+// components/UbicacionesEvento.tsx). Una mesa con el número y la posición
+// del turno (si se renombró o se corrió solo para el evento) y los de
+// siempre. ocupada: la tiene alguien que no es del evento (otra reserva del
+// salón o un walk-in).
+export interface MesaUbicacion {
+  id: number;
+  salonId: number;
+  codigo: string;
+  codigoOriginal: string | null;
+  capacidad: number;
+  forma: "redonda" | "cuadrada";
+  rotacion: number;
+  orden: number;
+  posX: number | null;
+  posY: number | null;
+  posXOriginal: number | null;
+  posYOriginal: number | null;
+  movida: boolean;
+  mesaPadreId: number | null;
+  esTemporal: boolean;
+  agregada: boolean;
+  ocupada: boolean;
+  reducida: boolean;
+}
+
+export interface ReservaUbicacion {
+  id: number;
+  nombre: string | null;
+  pax: number;
+  infantiles: number;
+  bebes: number;
+  habTel: string | null;
+  comentarios: string | null;
+  dieta: Dieta[];
+  dietaOtra: string | null;
+  mesaIds: number[];
+  pidioMesa: boolean;
+}
+
+export interface UbicacionEvento {
+  eventoId: number;
+  salonPrincipal: number;
+  salones: number[];
+  mesas: MesaUbicacion[];
+  reservas: ReservaUbicacion[];
+}

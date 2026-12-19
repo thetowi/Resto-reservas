@@ -19,7 +19,7 @@ import { usePermisos } from "@/lib/permisos";
 // estadísticas). Apenas una venta tiene algo pagado, la API le arma su fila
 // en la planilla (pestaña Reservas) a la hora de inicio del evento.
 
-export type PestanaEvento = "reservas" | "ventas";
+export type PestanaEvento = "reservas" | "ventas" | "ubicaciones";
 
 // ---------------------------------------------------------------- datos
 
@@ -58,10 +58,10 @@ const pax = paxDe;
 
 const COLOR_GRUPO: Record<Grupo["grupo"], string> = { recepcion: "bg-arena", salon: "bg-tinta", sin: "bg-tinta-suave" };
 
-function faltantes(v: VentaEvento): string[] {
+function faltantes(v: VentaEvento, conMonto = true): string[] {
   const f: string[] = [];
   if (!estaPagada(v)) f.push("pago");
-  else if (v.saldo > 0) f.push(`saldo ${plata(v.saldo)}`);
+  else if (v.saldo > 0) f.push(conMonto ? `saldo ${plata(v.saldo)}` : "saldo");
   // A un huésped la factura y la tarjeta se le entregan al ingresar.
   if (!v.huesped && !v.facturaEnviada) f.push("factura");
   if (!v.huesped && !v.tarjetaEntregada) f.push("tarjeta");
@@ -69,6 +69,44 @@ function faltantes(v: VentaEvento): string[] {
 }
 
 const enLista = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+
+// ---------------------------------------------------------------- montos ocultos
+
+// Montos tapados (mockup capax-montos-ocultos, opción C): todo arranca
+// oculto; cada venta tiene su ojito, que la destapa sola por 15 segundos, y
+// los totales del evento tienen su propio ojo.
+const OCULTO = "$ •••••";
+const SEGUNDOS_VISIBLE = 15;
+
+function IconoOjo({ tachado = false, size = 15 }: { tachado?: boolean; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {tachado ? (
+        <>
+          <path d="M3 3l18 18" />
+          <path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6" />
+          <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+        </>
+      ) : (
+        <>
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+// Un ojo que se vuelve a cerrar solo a los 15 segundos.
+function useOjoTemporal(): [boolean, () => void] {
+  const [ver, setVer] = useState(false);
+  useEffect(() => {
+    if (!ver) return;
+    const t = setTimeout(() => setVer(false), SEGUNDOS_VISIBLE * 1000);
+    return () => clearTimeout(t);
+  }, [ver]);
+  return [ver, () => setVer((x) => !x)];
+}
 
 // ---------------------------------------------------------------- franja + pestañas
 
@@ -78,12 +116,15 @@ export function CabeceraEvento({
   onPestana,
   reservas,
   ventas,
+  sinUbicar = null,
 }: {
   evento: EventoTurno;
   pestana: PestanaEvento;
   onPestana: (p: PestanaEvento) => void;
   reservas: number;
   ventas: number | null;
+  // Reservas todavía sin mesa (el número de la pestaña Ubicaciones).
+  sinUbicar?: number | null;
 }) {
   return (
     <div className="mb-3 grid gap-3">
@@ -107,6 +148,7 @@ export function CabeceraEvento({
           [
             ["reservas", "Reservas", reservas],
             ["ventas", "Ventas", ventas],
+            ["ubicaciones", "Ubicaciones", sinUbicar],
           ] as [PestanaEvento, string, number | null][]
         ).map(([p, t, n]) => {
           const on = pestana === p;
@@ -118,14 +160,14 @@ export function CabeceraEvento({
               aria-selected={on}
               onClick={() => onPestana(p)}
               className={`-mb-0.5 flex items-center gap-2 border-b-[3px] px-4 pt-2 pb-2.5 text-[14.5px] font-bold ${
-                on ? (p === "ventas" ? "border-evento text-tinta" : "border-marca text-tinta") : "border-transparent text-tinta-suave hover:text-tinta"
+                on ? (p === "reservas" ? "border-marca text-tinta" : "border-evento text-tinta") : "border-transparent text-tinta-suave hover:text-tinta"
               }`}
             >
               {t}
               {n !== null && (
                 <span
                   className={`rounded-full px-2 text-[11.5px] font-extrabold ${
-                    on ? (p === "ventas" ? "bg-evento text-marca-tinta" : "bg-marca text-marca-tinta") : "bg-arena-suave text-tinta-suave"
+                    on ? (p === "reservas" ? "bg-marca text-marca-tinta" : "bg-evento text-marca-tinta") : "bg-arena-suave text-tinta-suave"
                   }`}
                 >
                   {n}
@@ -181,8 +223,11 @@ export function PanelVentas({
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [hoja, setHoja] = useState<VentaEvento | "nueva" | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; mal?: boolean } | null>(null);
-  const [imprimiendo, setImprimiendo] = useState(false);
-  const terminarImpresion = useCallback(() => setImprimiendo(false), []);
+  const [imprimiendo, setImprimiendo] = useState<null | { montos: boolean }>(null);
+  const terminarImpresion = useCallback(() => setImprimiendo(null), []);
+  // Totales del evento: tapados cada vez que se entra a Ventas.
+  const [verTotales, setVerTotales] = useState(false);
+  const total = (n: number) => (verTotales ? plata(n) : OCULTO);
   useEffect(() => {
     if (!abrirNueva || !datos) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -261,8 +306,8 @@ export function PanelVentas({
             <small className="text-xs text-tinta-suave">{reservados > lugares ? `${reservados - lugares} más sin pagar` : "Sin cupo fijado"}</small>
           )}
         </Numero>
-        <Numero titulo="Cobrado" valor={plata(cobrado)}>
-          <small className="text-xs text-tinta-suave">{porCobrar > 0 ? `Falta cobrar ${plata(porCobrar)} de señas` : "Sin saldos pendientes"}</small>
+        <Numero titulo="Cobrado" valor={total(cobrado)} oculto={!verTotales}>
+          <small className="text-xs text-tinta-suave">{porCobrar > 0 ? `Falta cobrar ${total(porCobrar)} de señas` : "Sin saldos pendientes"}</small>
         </Numero>
         <Numero titulo="Ventas" valor={String(ventas.length)} tono="ok">
           <small className="text-xs text-tinta-suave">
@@ -299,8 +344,24 @@ export function PanelVentas({
           <span className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setImprimiendo(true)}
-              disabled={imprimiendo}
+              onClick={() => setVerTotales((x) => !x)}
+              aria-pressed={verTotales}
+              title={verTotales ? "Volver a tapar los totales" : "Ver los totales de plata del evento"}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-[13.5px] font-bold ${verTotales ? "border-tinta bg-tinta text-fondo" : "border-borde hover:bg-arena-suave"}`}
+            >
+              <IconoOjo tachado={verTotales} size={16} />
+              {verTotales ? "Ocultar totales" : "Ver totales"}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const montos = await confirmar("¿El reporte sale con los montos (totales, pagos y saldos) o sin montos?", {
+                  textoConfirmar: "Con montos",
+                  textoCancelar: "Sin montos",
+                });
+                setImprimiendo({ montos });
+              }}
+              disabled={imprimiendo !== null}
               title="Reporte de todas las ventas para imprimir o guardar en PDF"
               className="inline-flex items-center gap-1.5 rounded-lg border border-borde px-3 py-2 text-[13.5px] font-bold hover:bg-arena-suave disabled:opacity-50"
             >
@@ -357,7 +418,7 @@ export function PanelVentas({
         </div>
       </div>
 
-      <Estadisticas datos={datos} />
+      <Estadisticas datos={datos} ver={verTotales} />
 
       {hoja && (
         <HojaVenta
@@ -373,7 +434,7 @@ export function PanelVentas({
         />
       )}
 
-      {imprimiendo && <ReporteVentasEvento datos={datos} onListo={terminarImpresion} />}
+      {imprimiendo && <ReporteVentasEvento datos={datos} montos={imprimiendo.montos} onListo={terminarImpresion} />}
 
       {aviso && (
         <div
@@ -387,11 +448,25 @@ export function PanelVentas({
   );
 }
 
-function Numero({ titulo, valor, extra, tono, children }: { titulo: string; valor: string; extra?: string; tono?: "ok" | "aviso"; children?: React.ReactNode }) {
+function Numero({
+  titulo,
+  valor,
+  extra,
+  tono,
+  oculto = false,
+  children,
+}: {
+  titulo: string;
+  valor: string;
+  extra?: string;
+  tono?: "ok" | "aviso";
+  oculto?: boolean;
+  children?: React.ReactNode;
+}) {
   return (
     <div className="grid content-start gap-0.5 rounded-2xl border border-borde bg-superficie px-3.5 py-3">
       <small className="text-xs text-tinta-suave">{titulo}</small>
-      <b className={`text-[22px] tabular-nums ${tono === "ok" ? "text-asistio-oscuro" : tono === "aviso" ? "text-aviso" : ""}`}>
+      <b className={`text-[22px] tabular-nums ${oculto ? "monto-oculto" : tono === "ok" ? "text-asistio-oscuro" : tono === "aviso" ? "text-aviso" : ""}`}>
         {valor} {extra && <em className="text-sm font-semibold text-tinta-suave not-italic">{extra}</em>}
       </b>
       {children}
@@ -506,7 +581,9 @@ function FilaVenta({
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setMonto(formato(v.pagado)), [v.pagado]);
   const pagada = estaPagada(v);
-  const falta = faltantes(v);
+  // Monto de esta venta: tapado hasta tocar su ojito (15 s).
+  const [ver, alternarVer] = useOjoTemporal();
+  const falta = faltantes(v, ver);
   const opciones = [...metodos, ...(v.metodoPago && !metodos.includes(v.metodoPago) ? [v.metodoPago] : [])];
   const responsables = vendedores.filter((x) => x.activo || x.id === v.vendedorId);
 
@@ -548,7 +625,19 @@ function FilaVenta({
       <td className="px-2 py-2">
         <Chips v={v} />
       </td>
-      <td className="px-2 py-2 font-bold whitespace-nowrap tabular-nums">{plata(v.total)}</td>
+      <td className="px-2 py-2 font-bold whitespace-nowrap tabular-nums">
+        <span className={ver ? "" : "monto-oculto"}>{ver ? plata(v.total) : OCULTO}</span>
+        <button
+          type="button"
+          onClick={alternarVer}
+          aria-pressed={ver}
+          aria-label={ver ? `Tapar el monto de ${v.nombre}` : `Ver el monto de ${v.nombre}`}
+          title={ver ? "Tapar" : `Ver el monto (se tapa solo a los ${SEGUNDOS_VISIBLE} segundos)`}
+          className={`ojo-venta ${ver ? "on" : ""}`}
+        >
+          <IconoOjo tachado={ver} size={14} />
+        </button>
+      </td>
       <td className="px-2 py-2">
         <div className="flex items-center gap-1.5">
           <select
@@ -570,7 +659,12 @@ function FilaVenta({
               </option>
             ))}
           </select>
-          {v.metodoPago && (
+          {v.metodoPago && !ver && (
+            <button type="button" onClick={alternarVer} className="monto-oculto w-[92px] rounded-lg border border-borde px-1.5 py-1 text-right text-[12.5px]" title="Ver el monto pagado">
+              {OCULTO}
+            </button>
+          )}
+          {v.metodoPago && ver && (
             <input
               aria-label={`Monto pagado por ${v.nombre}`}
               disabled={!editable}
@@ -583,9 +677,9 @@ function FilaVenta({
             />
           )}
         </div>
-        {pagada && v.saldo > 0 && <small className="mt-0.5 block text-[11.5px] font-semibold text-aviso">Seña · falta {plata(v.saldo)}</small>}
+        {pagada && v.saldo > 0 && <small className="mt-0.5 block text-[11.5px] font-semibold text-aviso">Seña · falta {ver ? plata(v.saldo) : "$ •••"}</small>}
         {v.pagos.length > 1 && (
-          <small className="mt-0.5 block text-[11.5px] text-tinta-suave" title={v.pagos.map((p) => `${p.metodoPago} ${plata(p.monto)}`).join(" + ")}>
+          <small className="mt-0.5 block text-[11.5px] text-tinta-suave" title={ver ? v.pagos.map((p) => `${p.metodoPago} ${plata(p.monto)}`).join(" + ") : undefined}>
             {v.pagos.length} pagos: {v.pagos.map((p) => p.metodoPago).join(" + ")}
           </small>
         )}
@@ -1203,8 +1297,10 @@ function PagosDeLaVenta({
 
 // ---------------------------------------------------------------- estadísticas
 
-function Estadisticas({ datos }: { datos: VentasEvento }) {
+function Estadisticas({ datos, ver }: { datos: VentasEvento; ver: boolean }) {
   const { ventas, vendedores } = datos;
+  // Montos tapados hasta tocar «Ver totales» (ver PanelVentas).
+  const dinero = (n: number) => (ver ? plata(n) : OCULTO);
 
   const general = useMemo(() => {
     const pagadas = ventas.filter(estaPagada);
@@ -1238,10 +1334,10 @@ function Estadisticas({ datos }: { datos: VentasEvento }) {
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
         <Dato t="Ventas" v={String(general.ventas)} s={`${general.pagadas} pagadas`} />
         <Dato t="Comensales" v={String(comensales)} s={`${general.adultos} adultos · ${general.menores} inf. · ${general.sinCargo} s/c`} />
-        <Dato t="Total vendido" v={plata(general.vendido)} />
-        <Dato t="Cobrado" v={plata(general.cobrado)} s={general.vendido ? `${Math.round((general.cobrado / general.vendido) * 100)}% del total` : undefined} />
-        <Dato t="Por cobrar" v={plata(general.porCobrar)} s="Saldos de señas y ventas sin pagar" tono={general.porCobrar > 0 ? "aviso" : undefined} />
-        <Dato t="Promedio por venta" v={plata(general.promedio)} />
+        <Dato t="Total vendido" v={dinero(general.vendido)} />
+        <Dato t="Cobrado" v={dinero(general.cobrado)} s={general.vendido ? `${Math.round((general.cobrado / general.vendido) * 100)}% del total` : undefined} />
+        <Dato t="Por cobrar" v={dinero(general.porCobrar)} s="Saldos de señas y ventas sin pagar" tono={general.porCobrar > 0 ? "aviso" : undefined} />
+        <Dato t="Promedio por venta" v={dinero(general.promedio)} />
       </dl>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -1275,9 +1371,9 @@ function Estadisticas({ datos }: { datos: VentasEvento }) {
                     </td>
                     <td className="px-2 py-2 text-right font-bold tabular-nums">{g.ventas}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{g.comensales}</td>
-                    <td className="px-2 py-2 text-right font-bold tabular-nums">{plata(g.vendido)}</td>
+                    <td className="px-2 py-2 text-right font-bold tabular-nums">{dinero(g.vendido)}</td>
                     <td className="px-2 py-2 text-right font-extrabold tabular-nums">{porcentaje(g.vendido, general.vendido)}%</td>
-                    <td className="px-2 py-2 text-right font-bold tabular-nums">{plata(g.cobrado)}</td>
+                    <td className="px-2 py-2 text-right font-bold tabular-nums">{dinero(g.cobrado)}</td>
                   </tr>
                   {g.grupo !== "sin" &&
                     g.personas.map((p) => (
@@ -1290,11 +1386,11 @@ function Estadisticas({ datos }: { datos: VentasEvento }) {
                         </td>
                         <td className="px-2 py-1.5 text-right tabular-nums">{p.ventas}</td>
                         <td className="px-2 py-1.5 text-right tabular-nums">{p.comensales}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{plata(p.vendido)}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{dinero(p.vendido)}</td>
                         <td className="px-2 py-1.5 text-right text-tinta-suave tabular-nums" title="Del total del grupo">
                           {porcentaje(p.vendido, g.vendido)}% del grupo
                         </td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{plata(p.cobrado)}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{dinero(p.cobrado)}</td>
                       </tr>
                     ))}
                   {g.grupo !== "sin" && g.personas.length === 0 && (
@@ -1311,9 +1407,9 @@ function Estadisticas({ datos }: { datos: VentasEvento }) {
                   <td className="py-2 pr-2 font-bold">Total</td>
                   <td className="px-2 py-2 text-right font-bold tabular-nums">{general.ventas}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{comensales}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{plata(general.vendido)}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{dinero(general.vendido)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">100%</td>
-                  <td className="px-2 py-2 text-right font-bold tabular-nums">{plata(general.cobrado)}</td>
+                  <td className="px-2 py-2 text-right font-bold tabular-nums">{dinero(general.cobrado)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -1334,7 +1430,7 @@ function Estadisticas({ datos }: { datos: VentasEvento }) {
                         · {m.pagos === 1 ? "1 pago" : `${m.pagos} pagos`} · {porcentaje(m.cobrado, general.cobrado)}%
                       </small>
                     </span>
-                    <b className="tabular-nums">{plata(m.cobrado)}</b>
+                    <b className="tabular-nums">{dinero(m.cobrado)}</b>
                   </span>
                   <span className="block h-1.5 overflow-hidden rounded-full bg-arena-suave" aria-hidden>
                     <i
@@ -1348,7 +1444,7 @@ function Estadisticas({ datos }: { datos: VentasEvento }) {
                 <span>
                   Total recaudado <small className="font-normal text-tinta-suave">· {cantidadPagos === 1 ? "1 pago" : `${cantidadPagos} pagos`}</small>
                 </span>
-                <span className="tabular-nums">{plata(general.cobrado)}</span>
+                <span className="tabular-nums">{dinero(general.cobrado)}</span>
               </li>
             </ul>
           )}

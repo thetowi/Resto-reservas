@@ -132,6 +132,16 @@ public class DiaService
         // se excluyen a proposito para que la mesa quede libre en el panel
         // y en el plano, disponible para un walk-in u otra reserva.
         var mesasOcupadas = reservas.Where(r => !r.Retirada).SelectMany(r => r.MesaIds).Distinct().ToList();
+        // Un evento grande puede sentar a sus reservas en mesas de este salón
+        // (ver Models/SalonEvento.cs): esas mesas también están ocupadas acá,
+        // aunque la reserva sea de la planilla de otro salón.
+        var ocupadasPorOtroSalon = await _db.ReservaMesas
+            .Where(rm => rm.Mesa.SalonId == salonId && rm.Reserva.SalonId != salonId
+                && rm.Reserva.Fecha == fecha && rm.Reserva.Turno == turno && !rm.Reserva.Retirada)
+            .Select(rm => rm.MesaId)
+            .Distinct()
+            .ToListAsync();
+        if (ocupadasPorOtroSalon.Count > 0) mesasOcupadas = mesasOcupadas.Union(ocupadasPorOtroSalon).ToList();
         var mesasPedidas = reservas.Where(r => r.PidioMesa && !r.Retirada).SelectMany(r => r.MesaIds).Distinct().ToList();
         var mesasWalkIn = await _db.WalkIns
             .Where(w => w.Fecha == fecha && w.Turno == turno && w.SalonId == salonId)
@@ -148,6 +158,12 @@ public class DiaService
             .ToListAsync();
         var basesDivididas = divisiones.Select(d => d.MesaBaseId).ToHashSet();
         var hijasActivas = divisiones.SelectMany(d => new[] { d.MesaHijaAId, d.MesaHijaBId }).ToHashSet();
+        // Mesas agregadas solo para esta fecha+turno (las de un evento grande,
+        // ver Models/MesaAgregadaTurno.cs): se ven como cualquier otra mesa.
+        var agregadas = (await _db.MesasAgregadasTurno
+            .Where(a => a.Fecha == fecha && a.Turno == turno && a.SalonId == salonId)
+            .Select(a => a.MesaId)
+            .ToListAsync()).ToHashSet();
 
         // Renombres activos para este turno puntual (ver Models/
         // RenombreMesaTurno.cs): mesaId -> codigo nuevo a mostrar. No ocultan
@@ -159,7 +175,7 @@ public class DiaService
 
         var mesas = await _db.Mesas
             .Where(m => m.SalonId == salonId)
-            .Where(m => !m.EsTemporal || hijasActivas.Contains(m.Id))
+            .Where(m => !m.EsTemporal || hijasActivas.Contains(m.Id) || agregadas.Contains(m.Id))
             .Where(m => !basesDivididas.Contains(m.Id))
             .OrderBy(m => m.Orden)
             .Select(m => new MesaDto(

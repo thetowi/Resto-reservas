@@ -106,6 +106,19 @@ public class EventosController : ControllerBase
         {
             return Conflict(new { error = $"Este evento tiene {ventas} {(ventas == 1 ? "venta" : "ventas")}: borralas antes desde la pestaña Ventas." });
         }
+        // Lo que se armó en «Ubicaciones» solo para este evento: las mesas
+        // agregadas (sin reservas encima) y las posiciones del turno.
+        var salones = await _db.SalonesEvento.Where(x => x.EventoId == id).Select(x => x.SalonId).ToListAsync();
+        salones.Add(e.SalonId);
+        var agregadas = await _db.MesasAgregadasTurno
+            .Where(a => a.Fecha == e.Fecha && a.Turno == e.Turno && salones.Contains(a.SalonId))
+            .Select(a => a.MesaId)
+            .ToListAsync();
+        var conReserva = await _db.ReservaMesas.Where(rm => agregadas.Contains(rm.MesaId)).Select(rm => rm.MesaId).ToListAsync();
+        _db.Mesas.RemoveRange(await _db.Mesas.Where(m => agregadas.Contains(m.Id) && !conReserva.Contains(m.Id)).ToListAsync());
+        _db.PosicionesMesaTurno.RemoveRange(await _db.PosicionesMesaTurno
+            .Where(p => p.Fecha == e.Fecha && p.Turno == e.Turno && salones.Contains(p.Mesa!.SalonId))
+            .ToListAsync());
         _db.Eventos.Remove(e);
         await _db.SaveChangesAsync();
         await _eventos.DespuesDeBorrarAsync(e.Fecha, e.Turno, e.SalonId);

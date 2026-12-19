@@ -1,0 +1,1630 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useConfirm } from "./ConfirmProvider";
+import PiezaPlano from "./PiezaPlano";
+import { CirculoDieta } from "./IconoDieta";
+import {
+  GAP_PAR,
+  MARGEN_SILLAS,
+  SillaSvg,
+  dimensionesPorCapacidad,
+  etiquetasPar,
+  sillasParUnido,
+  sillasRectangulo,
+  sillasRedonda,
+} from "./PlanoSalon";
+import { ordenarPiezas } from "@/lib/piezasPlano";
+import { compararCodigos } from "@/lib/croquis";
+import { nombreDieta, type TipoDieta } from "@/lib/dieta";
+import type { ElementoPlano, Salon } from "@/lib/types";
+
+// Pestaña «Ubicaciones» de un evento grande (la arma UbicacionesEvento.tsx
+// con los datos del turno; nació del prototipo /eventos/ubicar, mockup
+// capax-evento-ubicacion). El plano es el real de cada salón del evento
+// (posición, forma, rotación y piezas del Mapa del salón). Se arrastran las
+// reservas a las mesas (o se toca la reserva y después la mesa) y las
+// ubicadas salen de la lista; se pueden dividir y unir mesas, agregar mesas
+// que solo existen para el evento, moverlas y cambiarles el número: todo
+// eso vale solo para el evento, el Mapa del salón no cambia. Cada salón
+// tiene zoom (botones o Ctrl + rueda / pellizco) y el croquis para imprimir
+// sale de esta misma organización (CroquisEvento, abajo).
+//
+// Este componente no guarda nada: cada cambio lo hace `acciones` (la API).
+// Mientras se guarda, lo arrastrado ya se ve en su lugar nuevo (posLocal y
+// asigLocal) para que no "salte" hasta que vuelva la respuesta.
+
+export interface MesaU {
+  id: string;
+  // Id de la mesa en la base.
+  realId: number;
+  codigo: string;
+  capacidad: number;
+  forma: "redonda" | "cuadrada";
+  rotacion: number;
+  x: number;
+  y: number;
+  salonId: number;
+  // Mesa agregada solo para el evento (alquilada o armada para la ocasión).
+  extra: boolean;
+  // Mitad de una mesa dividida para el evento: el id de la mesa original.
+  base?: string;
+  // Lugar y número de siempre (solo las mesas del salón; las del turno no
+  // tienen): para saber si se movió o se renombró y poder volver.
+  orig?: { x: number; y: number; codigo: string };
+  // La tiene alguien que no es del evento (otra reserva del salón o un
+  // walk-in): no se le puede sentar a nadie.
+  ocupada?: boolean;
+}
+
+export interface ReservaU {
+  id: number;
+  nombre: string;
+  pax: number;
+  infantiles?: number;
+  dieta?: TipoDieta[];
+  hab?: string;
+  mesas: string[];
+}
+
+export interface AccionesUbicacion {
+  asignar: (cambios: { id: number; mesas: string[] }[]) => Promise<void>;
+  mover: (m: MesaU, x: number, y: number) => Promise<void>;
+  dividir: (m: MesaU) => Promise<void>;
+  unir: (base: string) => Promise<void>;
+  agregar: (salonId: number, forma: "redonda" | "cuadrada", capacidad: number, codigo: string, x: number, y: number) => Promise<void>;
+  renombrar: (m: MesaU, codigo: string) => Promise<void>;
+  cambiarMesa: (m: MesaU, cambios: { capacidad?: number; forma?: "redonda" | "cuadrada" }) => Promise<void>;
+  quitar: (m: MesaU) => Promise<void>;
+  salones: (ids: number[]) => Promise<void>;
+  restaurar: (salonId: number) => Promise<void>;
+}
+
+type Arrastre =
+  | { tipo: "reserva"; resId: number; desdeMesa?: string; x: number; y: number; x0: number; y0: number; movio: boolean }
+  | {
+      tipo: "mesa";
+      mesaId: string;
+      x0: number;
+      y0: number;
+      mx: number;
+      my: number;
+      escala: number;
+      movio: boolean;
+      // Tamaño del lienzo al empezar: queda fijo mientras se arrastra (si no,
+      // la escala "ajustada" cambia bajo el dedo).
+      w: number;
+      h: number;
+    };
+
+const ESCALA_TODOS_MAX = 0.75;
+const ZOOM_MIN = 0.25;
+const ZOOM_MAX = 2.5;
+const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+// Lugar libre a la derecha y abajo del plano, para poder correr mesas.
+const AIRE = 90;
+
+const capDe = (r: ReservaU, mesas: Map<string, MesaU>) => r.mesas.reduce((t, id) => t + (mesas.get(id)?.capacidad ?? 0), 0);
+const apellido = (n: string) => n.split(",")[0];
+const mensajeError = (e: unknown) => (e instanceof Error && e.message ? e.message : "No se pudo guardar el cambio");
+
+export default function UbicacionEvento({
+  salones,
+  mesas: mesasProp,
+  reservas: reservasProp,
+  enEvento,
+  elementos,
+  salonPrincipal,
+  nombreEvento,
+  acciones,
+  soloLeer = false,
+}: {
+  salones: Salon[];
+  mesas: MesaU[];
+  reservas: ReservaU[];
+  // Salones del evento: el suyo primero y los sumados.
+  enEvento: number[];
+  elementos: ElementoPlano[];
+  salonPrincipal: number;
+  nombreEvento: string;
+  acciones: AccionesUbicacion;
+  soloLeer?: boolean;
+}) {
+  const { confirmar } = useConfirm();
+  // Lo que se está guardando: ya se ve en su lugar nuevo.
+  const [posLocal, setPosLocal] = useState<Record<string, { x: number; y: number }>>({});
+  const [asigLocal, setAsigLocal] = useState<Record<number, string[]>>({});
+  const [guardando, setGuardando] = useState(0);
+  const mesas = useMemo(() => mesasProp.map((m) => (posLocal[m.id] ? { ...m, ...posLocal[m.id] } : m)), [mesasProp, posLocal]);
+  const reservas = useMemo(() => reservasProp.map((r) => (asigLocal[r.id] ? { ...r, mesas: asigLocal[r.id] } : r)), [reservasProp, asigLocal]);
+  const [vista, setVista] = useState<"todos" | number>("todos");
+  const [arrastre, setArrastre] = useState<Arrastre | null>(null);
+  const [destino, setDestino] = useState<string | "lista" | null>(null);
+  const [elegida, setElegida] = useState<number | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [buscar, setBuscar] = useState("");
+  const [orden, setOrden] = useState<"pax" | "nombre">("pax");
+  const [escalas, setEscalas] = useState<Record<number, number>>({});
+  const [nuevaEn, setNuevaEn] = useState<number | null>(null);
+  const [modo, setModo] = useState<"ubicar" | "croquis">("ubicar");
+  const raiz = useRef<HTMLDivElement>(null);
+  const contenedor = useRef<HTMLDivElement>(null);
+  const [anchoCont, setAnchoCont] = useState(900);
+  // Si la vista era un salón que se sacó del evento, vuelve a «Todos».
+  const vistaReal = vista !== "todos" && !enEvento.includes(vista) ? "todos" : vista;
+
+  useEffect(() => {
+    const el = contenedor.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setAnchoCont(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [modo]);
+
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(null), 3200);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
+  function zoomEn(v: HTMLElement, salonId: number, actual: number, nueva: number, px: number, py: number) {
+    const k = nueva / actual;
+    const sx = v.scrollLeft;
+    const sy = v.scrollTop;
+    setEscalas((z) => ({ ...z, [salonId]: nueva }));
+    requestAnimationFrame(() => {
+      v.scrollLeft = (sx + px) * k - px;
+      v.scrollTop = (sy + py) * k - py;
+    });
+  }
+
+  // Ctrl + rueda (y el pellizco del trackpad, que llega igual) acerca o aleja
+  // el salón que está debajo del mouse, dejando quieto el punto apuntado.
+  useEffect(() => {
+    const el = raiz.current;
+    if (!el) return;
+    function rueda(e: WheelEvent) {
+      if (!e.ctrlKey && !e.metaKey) return;
+      const v = (e.target as HTMLElement).closest<HTMLElement>("[data-salon]");
+      if (!v) return;
+      e.preventDefault();
+      const actual = Number(v.dataset.escala) || 1;
+      const nueva = clampZoom(actual * Math.exp(-e.deltaY * 0.0018));
+      const r = v.getBoundingClientRect();
+      zoomEn(v, Number(v.dataset.salon), actual, nueva, e.clientX - r.left, e.clientY - r.top);
+    }
+    el.addEventListener("wheel", rueda, { passive: false });
+    return () => el.removeEventListener("wheel", rueda);
+  }, []);
+
+  const porId = useMemo(() => new Map(mesas.map((m) => [m.id, m])), [mesas]);
+  const duenio = useMemo(() => {
+    const d = new Map<string, ReservaU>();
+    for (const r of reservas) for (const id of r.mesas) d.set(id, r);
+    return d;
+  }, [reservas]);
+  const salonesEvento = enEvento.map((id) => salones.find((s) => s.id === id)).filter((s): s is Salon => !!s);
+  const mesasEvento = mesas.filter((m) => enEvento.includes(m.salonId));
+
+  // Una reserva está ubicada si sus mesas alcanzan para todos sus pax.
+  const completa = (r: ReservaU) => r.mesas.length > 0 && capDe(r, porId) >= r.pax;
+  const pendientes = reservas
+    .filter((r) => !completa(r))
+    .filter((r) => !buscar.trim() || r.nombre.toLowerCase().includes(buscar.trim().toLowerCase()))
+    .sort((a, b) => (orden === "pax" ? b.pax - a.pax || a.nombre.localeCompare(b.nombre) : a.nombre.localeCompare(b.nombre)));
+  const vendidos = reservas.reduce((t, r) => t + r.pax, 0);
+  const ubicados = reservas.filter(completa).reduce((t, r) => t + r.pax, 0);
+  const lugares = mesasEvento.filter((m) => !m.ocupada).reduce((t, m) => t + m.capacidad, 0);
+  const libres = mesasEvento.filter((m) => !m.ocupada && !duenio.has(m.id)).reduce((t, m) => t + m.capacidad, 0);
+  const cantExtras = mesas.filter((m) => m.extra).length;
+
+  // ---------------------------------------------------------------- acciones
+
+  async function correr(tarea: () => Promise<unknown>) {
+    setGuardando((n) => n + 1);
+    try {
+      await tarea();
+      return true;
+    } catch (e) {
+      setAviso(mensajeError(e));
+      return false;
+    } finally {
+      setGuardando((n) => n - 1);
+    }
+  }
+
+  async function guardarAsignaciones(cambios: { id: number; mesas: string[] }[]) {
+    if (cambios.length === 0) return;
+    setAsigLocal((a) => ({ ...a, ...Object.fromEntries(cambios.map((c) => [c.id, c.mesas])) }));
+    await correr(() => acciones.asignar(cambios));
+    setAsigLocal((a) => {
+      const n = { ...a };
+      for (const c of cambios) delete n[c.id];
+      return n;
+    });
+  }
+
+  async function guardarPosicion(m: MesaU, x: number, y: number) {
+    setPosLocal((p) => ({ ...p, [m.id]: { x, y } }));
+    await correr(() => acciones.mover(m, x, y));
+    setPosLocal((p) => {
+      const n = { ...p };
+      delete n[m.id];
+      return n;
+    });
+  }
+
+  function asignar(resId: number, mesaId: string, desdeMesa?: string) {
+    const ocupante = duenio.get(mesaId);
+    const r = reservas.find((x) => x.id === resId);
+    const mesa = porId.get(mesaId);
+    if (!r || !mesa) return;
+    if (mesa.ocupada) {
+      setAviso(`La mesa ${mesa.codigo} ya la tiene otra reserva del salón`);
+      return;
+    }
+    if (ocupante && ocupante.id !== resId) {
+      if (desdeMesa) {
+        // Intercambio: la otra reserva pasa a la mesa de donde vino esta.
+        void guardarAsignaciones([
+          { id: resId, mesas: r.mesas.map((id) => (id === desdeMesa ? mesaId : id)) },
+          { id: ocupante.id, mesas: ocupante.mesas.map((id) => (id === mesaId ? desdeMesa : id)) },
+        ]);
+        setAviso(`${apellido(r.nombre)} y ${apellido(ocupante.nombre)} cambiaron de mesa`);
+        return;
+      }
+      setAviso(`La mesa ${mesa.codigo} ya es de ${apellido(ocupante.nombre)}`);
+      return;
+    }
+    if (ocupante?.id === resId) return;
+    void guardarAsignaciones([{ id: resId, mesas: desdeMesa ? r.mesas.map((id) => (id === desdeMesa ? mesaId : id)) : [...r.mesas, mesaId] }]);
+  }
+
+  function sacar(resId: number, mesaId: string) {
+    const r = reservas.find((x) => x.id === resId);
+    if (r) void guardarAsignaciones([{ id: resId, mesas: r.mesas.filter((id) => id !== mesaId) }]);
+  }
+
+  // Las reservas que tienen alguna de esas mesas, sin ellas.
+  function sinMesas(ids: string[]) {
+    return reservas.filter((r) => r.mesas.some((id) => ids.includes(id))).map((r) => ({ id: r.id, mesas: r.mesas.filter((id) => !ids.includes(id)) }));
+  }
+
+  function dividir(m: MesaU) {
+    setMenu(null);
+    void correr(async () => {
+      const libres = sinMesas([m.id]);
+      if (libres.length) await acciones.asignar(libres);
+      await acciones.dividir(m);
+    });
+  }
+
+  function unir(base: string) {
+    setMenu(null);
+    const mitades = mesas.filter((x) => x.base === base).map((x) => x.id);
+    void correr(async () => {
+      const libres = sinMesas(mitades);
+      if (libres.length) await acciones.asignar(libres);
+      await acciones.unir(base);
+    });
+  }
+
+  function codigoLibre(codigo: string, salvo?: string) {
+    const c = codigo.trim().toLowerCase();
+    return !mesas.some((m) => m.id !== salvo && enEvento.includes(m.salonId) && m.codigo.toLowerCase() === c);
+  }
+
+  function siguienteExtra() {
+    let n = 1;
+    while (!codigoLibre(`E${n}`)) n++;
+    return `E${n}`;
+  }
+
+  async function agregarExtra(salonId: number, forma: "redonda" | "cuadrada", capacidad: number, codigo: string) {
+    const cod = codigo.trim() || siguienteExtra();
+    if (!codigoLibre(cod)) {
+      setAviso(`Ya hay una mesa ${cod} en el evento`);
+      return false;
+    }
+    const delSalon = mesas.filter((m) => m.salonId === salonId);
+    const fondo = Math.max(0, ...delSalon.filter((m) => !m.extra).map((m) => m.y + dimensionesPorCapacidad(m.capacidad, m.forma).alto));
+    const yaExtras = delSalon.filter((m) => m.extra).length;
+    const x = 40 + (yaExtras % 5) * 150;
+    const y = fondo + 90 + Math.floor(yaExtras / 5) * 130;
+    const ok = await correr(() => acciones.agregar(salonId, forma, capacidad, cod, x, y));
+    if (ok) setAviso(`Mesa ${cod} agregada: arrastrala a su lugar`);
+    return ok;
+  }
+
+  function renombrar(m: MesaU, codigo: string) {
+    const cod = codigo.trim();
+    if (!cod || cod === m.codigo) return;
+    if (!codigoLibre(cod, m.id)) {
+      setAviso(`Ya hay una mesa ${cod} en el evento`);
+      return;
+    }
+    void correr(async () => {
+      await acciones.renombrar(m, cod);
+      setAviso(m.orig && cod === m.orig.codigo ? `La mesa vuelve a ser la ${cod}` : `La mesa ${m.codigo} pasa a ser ${cod} (solo en este evento)`);
+    });
+  }
+
+  function cambiarForma(m: MesaU, forma: "redonda" | "cuadrada") {
+    const capacidad = forma === "cuadrada" ? Math.max(2, Math.ceil(m.capacidad / 2) * 2) : m.capacidad;
+    void correr(() => acciones.cambiarMesa(m, { forma, capacidad }));
+  }
+
+  function cambiarCapacidad(m: MesaU, delta: number) {
+    const paso = m.forma === "cuadrada" ? 2 : 1;
+    const capacidad = Math.min(20, Math.max(2, m.capacidad + delta * paso));
+    if (capacidad !== m.capacidad) void correr(() => acciones.cambiarMesa(m, { capacidad }));
+  }
+
+  function volverAlLugar(m: MesaU) {
+    setMenu(null);
+    if (m.orig) void guardarPosicion(m, m.orig.x, m.orig.y);
+  }
+
+  function restaurarPlano(salonId: number) {
+    void correr(async () => {
+      await acciones.restaurar(salonId);
+      setAviso("Las mesas del salón volvieron a su lugar y número de siempre");
+    });
+  }
+
+  function quitarMesa(m: MesaU) {
+    setMenu(null);
+    void correr(() => acciones.quitar(m));
+  }
+
+  async function alternarSalon(id: number) {
+    if (id === salonPrincipal) return;
+    if (enEvento.includes(id)) {
+      const sentadas = reservas.filter((r) => r.mesas.some((mid) => porId.get(mid)?.salonId === id));
+      const nombre = salones.find((s) => s.id === id)?.nombre ?? "este salón";
+      if (
+        sentadas.length > 0 &&
+        !(await confirmar(`¿Sacar ${nombre} del evento? ${sentadas.length} ${sentadas.length === 1 ? "reserva queda" : "reservas quedan"} sin esas mesas.`))
+      ) {
+        return;
+      }
+      void correr(() => acciones.salones(enEvento.filter((x) => x !== id && x !== salonPrincipal)));
+    } else {
+      void correr(() => acciones.salones([...enEvento.filter((x) => x !== salonPrincipal), id]));
+    }
+  }
+
+  async function desubicarTodo() {
+    const conMesa = reservas.filter((r) => r.mesas.length > 0);
+    if (conMesa.length === 0) return;
+    if (!(await confirmar(`¿Sacar de sus mesas a las ${conMesa.length} reservas ubicadas? Vuelven a la lista (y la planilla queda sin mesa).`))) return;
+    await guardarAsignaciones(conMesa.map((r) => ({ id: r.id, mesas: [] })));
+    setAviso("Todas las reservas volvieron a la lista");
+  }
+
+  // Ubicar automáticamente: primero los grupos grandes; a cada uno la mesa
+  // libre más chica en la que entra y, si ninguna alcanza, mesas libres
+  // cercanas del mismo salón hasta sumar sus pax.
+  function ubicarAuto() {
+    const asig = new Map<number, string[]>();
+    const usadas = new Set<string>();
+    for (const r of reservas) if (completa(r)) r.mesas.forEach((id) => usadas.add(id));
+    const libresDe = () => mesasEvento.filter((m) => !usadas.has(m.id) && !m.ocupada);
+    const orden = reservas.filter((r) => !completa(r)).sort((a, b) => b.pax - a.pax);
+    // Las mesas de las que quedan incompletas se vuelven a repartir.
+    for (const r of orden) r.mesas.forEach((id) => usadas.delete(id));
+    for (const r of orden) {
+      const lib = libresDe().sort((a, b) => a.capacidad - b.capacidad);
+      const una = lib.find((m) => m.capacidad >= r.pax);
+      if (una) {
+        asig.set(r.id, [una.id]);
+        usadas.add(una.id);
+        continue;
+      }
+      let mejor: string[] | null = null;
+      for (const s of enEvento) {
+        const ms = lib.filter((m) => m.salonId === s);
+        if (ms.length === 0) continue;
+        const ancla = [...ms].sort((a, b) => b.capacidad - a.capacidad)[0];
+        const cerca = [...ms].sort((a, b) => Math.hypot(a.x - ancla.x, a.y - ancla.y) - Math.hypot(b.x - ancla.x, b.y - ancla.y));
+        const el: string[] = [];
+        let tot = 0;
+        for (const m of cerca) {
+          if (tot >= r.pax) break;
+          el.push(m.id);
+          tot += m.capacidad;
+        }
+        if (tot >= r.pax && (!mejor || el.length < mejor.length)) mejor = el;
+      }
+      if (mejor) {
+        asig.set(r.id, mejor);
+        mejor.forEach((id) => usadas.add(id));
+      }
+    }
+    const cambios = orden.filter((r) => asig.has(r.id)).map((r) => ({ id: r.id, mesas: asig.get(r.id)! }));
+    void guardarAsignaciones(cambios);
+    const sinLugar = orden.filter((r) => !asig.has(r.id)).length;
+    setAviso(sinLugar ? `Quedaron ${sinLugar} sin lugar: sumá un salón o mesas del evento` : "Listo: todas las reservas tienen mesa");
+  }
+
+  function tocarMesa(mesaId: string) {
+    if (soloLeer) return;
+    if (elegida !== null) {
+      asignar(elegida, mesaId);
+      const r = reservas.find((x) => x.id === elegida);
+      const m = porId.get(mesaId);
+      if (r && m && capDe(r, porId) + m.capacidad >= r.pax) setElegida(null);
+      return;
+    }
+    setMenu((x) => (x === mesaId ? null : mesaId));
+  }
+
+  // ---------------------------------------------------------------- arrastre
+
+  useEffect(() => {
+    if (!arrastre) return;
+    function mover(e: PointerEvent) {
+      setArrastre((a) => {
+        if (!a) return a;
+        const movio = a.movio || Math.hypot(e.clientX - a.x0, e.clientY - a.y0) > 5;
+        if (a.tipo === "reserva") return { ...a, x: e.clientX, y: e.clientY, movio };
+        return { ...a, movio };
+      });
+      if (arrastre!.tipo === "reserva") {
+        const bajo = document.elementFromPoint(e.clientX, e.clientY);
+        const mesa = bajo?.closest<HTMLElement>("[data-mesa]")?.dataset.mesa;
+        setDestino(mesa ?? (bajo?.closest("[data-lista]") ? "lista" : null));
+      } else {
+        const a = arrastre as Extract<Arrastre, { tipo: "mesa" }>;
+        const p = posicionArrastre(a, e);
+        if (p) setPosLocal((x) => ({ ...x, [a.mesaId]: p }));
+      }
+    }
+    // Dónde queda la mesa arrastrada (de a 5 y dentro del lienzo).
+    function posicionArrastre(a: Extract<Arrastre, { tipo: "mesa" }>, e: PointerEvent) {
+      const m = porId.get(a.mesaId);
+      if (!m) return null;
+      const d = dimensionesPorCapacidad(m.capacidad, m.forma);
+      const dx = (e.clientX - a.x0) / a.escala;
+      const dy = (e.clientY - a.y0) / a.escala;
+      return {
+        x: Math.min(a.w - d.ancho - 8, Math.max(0, Math.round((a.mx + dx) / 5) * 5)),
+        y: Math.min(a.h - d.alto - 8, Math.max(0, Math.round((a.my + dy) / 5) * 5)),
+      };
+    }
+    function soltar(e: PointerEvent) {
+      // El estado "movio" de este cierre puede estar viejo: se recalcula con el evento.
+      const a = { ...arrastre!, movio: arrastre!.movio || Math.hypot(e.clientX - arrastre!.x0, e.clientY - arrastre!.y0) > 5 };
+      if (a.tipo === "reserva") {
+        if (!a.movio) {
+          // Toque sin arrastrar: elegir la reserva (o soltarla) y tocar la mesa.
+          setElegida((x) => (x === a.resId ? null : a.resId));
+        } else if (destino === "lista" && a.desdeMesa) {
+          sacar(a.resId, a.desdeMesa);
+        } else if (destino && destino !== "lista") {
+          asignar(a.resId, destino, a.desdeMesa);
+          setElegida(null);
+        }
+      } else if (!a.movio) {
+        tocarMesa(a.mesaId);
+      } else {
+        const m = porId.get(a.mesaId);
+        const p = posicionArrastre(a, e);
+        if (m && p && (p.x !== a.mx || p.y !== a.my)) void guardarPosicion(m, p.x, p.y);
+      }
+      setArrastre(null);
+      setDestino(null);
+    }
+    window.addEventListener("pointermove", mover);
+    window.addEventListener("pointerup", soltar, { once: true });
+    return () => {
+      window.removeEventListener("pointermove", mover);
+      window.removeEventListener("pointerup", soltar);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrastre?.tipo, arrastre?.tipo === "reserva" ? arrastre.resId : arrastre?.mesaId, destino]);
+
+  function empezarReserva(e: React.PointerEvent, resId: number, desdeMesa?: string) {
+    e.preventDefault();
+    if (soloLeer) return;
+    e.stopPropagation();
+    setMenu(null);
+    setArrastre({ tipo: "reserva", resId, desdeMesa, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, movio: false });
+  }
+
+  function empezarMesa(e: React.PointerEvent, m: MesaU, escala: number) {
+    e.preventDefault();
+    if (soloLeer) return;
+    // Cualquier mesa se puede correr, solo para este evento.
+    const { w, h } = medidas(m.salonId);
+    setArrastre({ tipo: "mesa", mesaId: m.id, x0: e.clientX, y0: e.clientY, mx: m.x, my: m.y, escala, movio: false, w, h });
+  }
+
+  // Imprime las hojas del croquis (una por salón, A4 apaisada): se copia el
+  // croquis al <body> y se oculta el resto, como el reporte de ventas.
+  function imprimirCroquis() {
+    const orig = raiz.current?.querySelector(".ue-croquis");
+    if (!orig) return;
+    const copia = orig.cloneNode(true) as HTMLElement;
+    copia.id = "croquis-evento-imp";
+    document.body.appendChild(copia);
+    const hoja = document.createElement("style");
+    hoja.textContent = "@page { size: A4 landscape; margin: 8mm; }";
+    document.head.appendChild(hoja);
+    const html = document.documentElement;
+    html.classList.add("imprimiendo-croquis-ev");
+    const limpiar = () => {
+      html.classList.remove("imprimiendo-croquis-ev");
+      copia.remove();
+      hoja.remove();
+    };
+    window.addEventListener("afterprint", limpiar, { once: true });
+    window.print();
+  }
+
+  // ---------------------------------------------------------------- dibujo
+
+  const arrastrada = arrastre?.tipo === "reserva" ? reservas.find((r) => r.id === arrastre.resId) : undefined;
+
+  function medidas(salonId: number) {
+    const ms = mesas.filter((m) => m.salonId === salonId);
+    const els = elementos.filter((e) => e.salonId === salonId);
+    let w = 400;
+    let h = 260;
+    for (const m of ms) {
+      const d = dimensionesPorCapacidad(m.capacidad, m.forma);
+      w = Math.max(w, m.x + d.ancho + MARGEN_SILLAS + AIRE);
+      h = Math.max(h, m.y + d.alto + MARGEN_SILLAS + AIRE);
+    }
+    for (const e of els) {
+      w = Math.max(w, e.posX + e.ancho + 20);
+      h = Math.max(h, e.posY + e.alto + 20);
+    }
+    return { w, h };
+  }
+
+  function dibujarSalon(salon: Salon, ancho: number) {
+    const congelado = arrastre?.tipo === "mesa" && porId.get(arrastre.mesaId)?.salonId === salon.id ? arrastre : null;
+    const { w, h } = congelado ? { w: congelado.w, h: congelado.h } : medidas(salon.id);
+    const ajuste = Math.min(vistaReal === "todos" ? ESCALA_TODOS_MAX : 1, ancho / w);
+    const escala = escalas[salon.id] ?? ajuste;
+    const ms = mesas.filter((m) => m.salonId === salon.id);
+    const libresS = ms.filter((m) => !duenio.has(m.id)).reduce((t, m) => t + m.capacidad, 0);
+    const paxS = reservas.filter((r) => r.mesas.some((id) => porId.get(id)?.salonId === salon.id)).reduce((t, r) => t + r.pax, 0);
+    const movidas = ms.filter((m) => {
+      const o = m.orig;
+      return o && (o.x !== m.x || o.y !== m.y);
+    }).length;
+    const renumeradas = ms.filter((m) => {
+      const o = m.orig;
+      return o && o.codigo !== m.codigo;
+    }).length;
+    const zoomBoton = (factor: number) => (e: React.MouseEvent) => {
+      const v = (e.currentTarget as HTMLElement).closest("section")?.querySelector<HTMLElement>("[data-salon]");
+      if (!v) return;
+      zoomEn(v, salon.id, escala, clampZoom(escala * factor), v.clientWidth / 2, v.clientHeight / 2);
+    };
+    const cambios = [movidas ? `${movidas} ${movidas === 1 ? "mesa movida" : "mesas movidas"}` : "", renumeradas ? `${renumeradas} con otro número` : ""]
+      .filter(Boolean)
+      .join(" · ");
+    return (
+      <section key={salon.id} className="ue-salon">
+        <header>
+          <b>{salon.nombre}</b>
+          {salon.id !== salonPrincipal && <span className="ue-tag">sumado al evento</span>}
+          <span className="ue-salon-n">
+            {paxS} ubicados · {libresS} lugares libres
+          </span>
+          <span className="ue-zoom" role="group" aria-label={`Zoom de ${salon.nombre}`}>
+            <button type="button" onClick={zoomBoton(1 / 1.25)} aria-label="Alejar" disabled={escala <= ZOOM_MIN}>
+              −
+            </button>
+            <button
+              type="button"
+              className="ue-zoom-n"
+              onClick={() =>
+                setEscalas((z) => {
+                  const n = { ...z };
+                  delete n[salon.id];
+                  return n;
+                })
+              }
+              title="Ajustar al ancho"
+            >
+              {Math.round(escala * 100)}%
+            </button>
+            <button type="button" onClick={zoomBoton(1.25)} aria-label="Acercar" disabled={escala >= ZOOM_MAX}>
+              +
+            </button>
+          </span>
+          {!soloLeer && (
+            <button type="button" className="ue-btn ev chico" onClick={() => setNuevaEn((x) => (x === salon.id ? null : salon.id))} aria-expanded={nuevaEn === salon.id}>
+              + Mesa del evento
+            </button>
+          )}
+        </header>
+        {cambios && (
+          <div className="ue-cambios">
+            <span>
+              {cambios} <em>· solo para este evento, el Mapa del salón no cambia</em>
+            </span>
+            {!soloLeer && (
+              <button type="button" onClick={() => restaurarPlano(salon.id)}>
+                Restaurar plano
+              </button>
+            )}
+          </div>
+        )}
+        {nuevaEn === salon.id && (
+          <NuevaMesa
+            sugerido={siguienteExtra()}
+            onCerrar={() => setNuevaEn(null)}
+            onAgregar={async (forma, cap, cod) => {
+              if (await agregarExtra(salon.id, forma, cap, cod)) setNuevaEn(null);
+            }}
+          />
+        )}
+        <div
+          className="ue-vista plano-marco"
+          data-salon={salon.id}
+          data-escala={escala}
+          style={{ maxHeight: vistaReal === "todos" ? 560 : "calc(100vh - 220px)" }}
+        >
+          <div className="ue-lienzo" style={{ width: w * escala, height: h * escala }}>
+            <div className="ue-mundo" style={{ width: w, height: h, transform: `scale(${escala})` }}>
+              {ordenarPiezas(elementos.filter((e) => e.salonId === salon.id)).map((el) => (
+                <div key={el.id} className="pointer-events-none absolute" style={{ left: el.posX, top: el.posY, width: el.ancho, height: el.alto }}>
+                  <PiezaPlano elemento={el} ancho={el.ancho} alto={el.alto} />
+                </div>
+              ))}
+              {ms.map((m) => {
+                const o = m.orig;
+                return (
+                  <MesaPlano
+                    key={m.id}
+                    m={m}
+                    reserva={duenio.get(m.id)}
+                    falta={(() => {
+                      const r = duenio.get(m.id);
+                      return r ? Math.max(0, r.pax - capDe(r, porId)) : 0;
+                    })()}
+                    renumerada={!!o && o.codigo !== m.codigo}
+                    soloLeer={soloLeer}
+                    destino={destino === m.id}
+                    elegida={elegida !== null && duenio.get(m.id)?.id === elegida}
+                    modoElegir={elegida !== null}
+                    abierta={menu === m.id}
+                    arrastrando={arrastre?.tipo === "mesa" && arrastre.mesaId === m.id && arrastre.movio}
+                    onPointerDown={(e) => empezarMesa(e, m, escala)}
+                    onChip={(e, r) => empezarReserva(e, r.id, m.id)}
+                  />
+                );
+              })}
+            </div>
+            {(() => {
+              const m = menu ? porId.get(menu) : undefined;
+              if (!m || m.salonId !== salon.id) return null;
+              const d = dimensionesPorCapacidad(m.capacidad, m.forma);
+              const W = w * escala;
+              const cx = Math.min(Math.max((m.x + d.ancho / 2) * escala, 130), Math.max(130, W - 130));
+              const arriba = m.y * escala > 250;
+              const top = arriba ? m.y * escala - 6 : (m.y + d.alto + MARGEN_SILLAS) * escala + 6;
+              const o = m.orig;
+              return (
+                <div className={`ue-menu-ancla ${arriba ? "" : "abajo"}`} style={{ left: cx, top }}>
+                  <MenuMesa
+                    m={m}
+                    original={o?.codigo}
+                    movida={!!o && (o.x !== m.x || o.y !== m.y)}
+                    reserva={duenio.get(m.id)}
+                    onCerrar={() => setMenu(null)}
+                    onSacar={(r) => {
+                      sacar(r.id, m.id);
+                      setMenu(null);
+                    }}
+                    onRenombrar={(c) => renombrar(m, c)}
+                    onVolver={() => volverAlLugar(m)}
+                    onDividir={() => dividir(m)}
+                    onUnir={m.base ? () => unir(m.base!) : undefined}
+                    onCapacidad={m.extra ? (dd) => cambiarCapacidad(m, dd) : undefined}
+                    onForma={m.extra ? (f) => cambiarForma(m, f) : undefined}
+                    onQuitar={m.extra ? () => quitarMesa(m) : undefined}
+                  />
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const anchoSalon = vistaReal === "todos" && salonesEvento.length > 1 && anchoCont > 1100 ? (anchoCont - 14) / 2 : anchoCont;
+
+  return (
+    <div className="ue" ref={raiz}>
+      <p className="ue-nota" role="note">
+        {soloLeer
+          ? "Solo lectura: las ubicaciones las cambia un administrador. Podés ver el plano y el croquis."
+          : "Lo que cambies acá se guarda solo. Mover mesas, cambiarles el número o agregar mesas vale solo para este evento: el Mapa del salón no cambia."}
+        {guardando > 0 && <span className="ue-guardando">Guardando…</span>}
+      </p>
+
+      <div className="ue-cab">
+        <div>
+          <b>{nombreEvento}</b>
+          <span>
+            {" "}
+            · {salonesEvento.map((s) => s.nombre).join(" + ")}
+          </span>
+        </div>
+        <div className="ue-salones" role="group" aria-label="Salones del evento">
+          <span>Salones:</span>
+          {salones
+            .filter((s) => s.activo)
+            .map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={enEvento.includes(s.id)}
+                disabled={s.id === salonPrincipal || soloLeer}
+                onClick={() => void alternarSalon(s.id)}
+                title={s.id === salonPrincipal ? "Salón del evento" : enEvento.includes(s.id) ? "Sacar del evento" : "Sumar al evento"}
+              >
+                {enEvento.includes(s.id) ? "✓ " : "+ "}
+                {s.nombre}
+              </button>
+            ))}
+        </div>
+      </div>
+
+      <div className="ue-cont">
+        <span>
+          Vendidos <b>{vendidos}</b>
+        </span>
+        <span>
+          Ubicados <b className="ok">{ubicados}</b>
+        </span>
+        <span>
+          Faltan ubicar <b className={vendidos - ubicados > 0 ? "av" : "ok"}>{vendidos - ubicados}</b>
+        </span>
+        <span>
+          Lugares en mesas <b>{lugares}</b>
+        </span>
+        <span>
+          Libres <b>{libres}</b>
+        </span>
+        <span>
+          Mesas del evento <b>{cantExtras}</b>
+        </span>
+        <span className="ue-acc">
+          {modo === "croquis" ? (
+            <>
+              <button type="button" className="ue-btn" onClick={() => setModo("ubicar")}>
+                ← Volver a ubicar
+              </button>
+              <button type="button" className="ue-btn ev" onClick={imprimirCroquis}>
+                Imprimir croquis
+              </button>
+            </>
+          ) : (
+            <>
+          {!soloLeer && (
+            <>
+              <button type="button" className="ue-btn" onClick={ubicarAuto}>
+                Ubicar automáticamente
+              </button>
+              <button type="button" className="ue-btn" onClick={() => void desubicarTodo()}>
+                Desubicar todo
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="ue-btn ev"
+            onClick={() => {
+              setMenu(null);
+              setNuevaEn(null);
+              setModo("croquis");
+            }}
+          >
+            Ver croquis
+          </button>
+            </>
+          )}
+        </span>
+      </div>
+
+      {modo === "croquis" ? (
+        <CroquisEvento nombreEvento={nombreEvento} salones={salonesEvento} mesas={mesas} elementos={elementos} reservas={reservas} />
+      ) : (
+      <div className="ue-cuerpo">
+        <aside className={`ue-lista ${destino === "lista" ? "destino" : ""}`} data-lista="">
+          <div className="ue-lista-cab">
+            <b>Por ubicar · {pendientes.length}</b>
+            <select value={orden} onChange={(e) => setOrden(e.target.value as "pax" | "nombre")} aria-label="Ordenar">
+              <option value="pax">Más grandes primero</option>
+              <option value="nombre">Por nombre</option>
+            </select>
+          </div>
+          <input className="ue-buscar" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar reserva…" aria-label="Buscar reserva" />
+          <p className="ue-ayuda">
+            {elegida !== null
+              ? `Tocá una mesa para ${apellido(reservas.find((r) => r.id === elegida)?.nombre ?? "")}.`
+              : "Arrastrá una reserva a una mesa, o tocala y después tocá la mesa. Para sacarla, arrastrala de vuelta acá."}
+          </p>
+          <div className="ue-tarjetas">
+            {pendientes.map((r) => {
+              const cap = capDe(r, porId);
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  className={`ue-res ${elegida === r.id ? "elegida" : ""} ${arrastrada?.id === r.id ? "arrastrando" : ""}`}
+                  onPointerDown={(e) => empezarReserva(e, r.id)}
+                >
+                  <span className="ue-pax">{r.pax}</span>
+                  <span className="ue-res-t">
+                    <b>{r.nombre}</b>
+                    <small>
+                      {r.mesas.length > 0
+                        ? `En ${r.mesas.map((id) => porId.get(id)?.codigo).join(" + ")} · faltan ${r.pax - cap} lugares`
+                        : [r.infantiles ? `${r.infantiles} inf` : "", r.hab ? `Hab ${r.hab}` : ""].filter(Boolean).join(" · ") || "Sin mesa"}
+                    </small>
+                  </span>
+                  <span className="ue-dietas">
+                    {(r.dieta ?? []).slice(0, 2).map((d) => (
+                      <CirculoDieta key={d} tipo={d} size={18} />
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+            {pendientes.length === 0 && <p className="ue-vacio">{buscar ? "Nada con ese nombre." : "Todas las reservas tienen mesa."}</p>}
+          </div>
+          <p className="ue-ubicadas">{reservas.filter(completa).length} reservas ubicadas en el mapa</p>
+        </aside>
+
+        <div className="ue-planos" ref={contenedor}>
+          <div className="ue-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={vistaReal === "todos"} onClick={() => setVista("todos")}>
+              Todos los salones
+            </button>
+            {salonesEvento.map((s) => (
+              <button key={s.id} type="button" role="tab" aria-selected={vistaReal === s.id} onClick={() => setVista(s.id)}>
+                {s.nombre}
+              </button>
+            ))}
+            <span className="ue-ley">
+              <i className="l" />
+              Libre <i className="o" />
+              Ubicada <i className="e" />
+              Mesa del evento <i className="f" />
+              Faltan lugares
+            </span>
+          </div>
+          <div className={`ue-grilla ${vistaReal === "todos" && anchoSalon < anchoCont ? "dos" : ""}`}>
+            {(vistaReal === "todos" ? salonesEvento : salonesEvento.filter((s) => s.id === vistaReal)).map((s) => dibujarSalon(s, anchoSalon - 2))}
+          </div>
+        </div>
+      </div>
+      )}
+
+      {arrastrada && arrastre?.tipo === "reserva" && arrastre.movio && (
+        <div className="ue-fantasma" style={{ left: arrastre.x + 12, top: arrastre.y + 10 }}>
+          <span className="ue-pax">{arrastrada.pax}</span>
+          {arrastrada.nombre}
+          {destino && destino !== "lista" && porId.get(destino) && (
+            <small>
+              → mesa {porId.get(destino)!.codigo} ({porId.get(destino)!.capacidad} lug.)
+            </small>
+          )}
+          {destino === "lista" && arrastre.desdeMesa && <small>→ sacar de la mesa</small>}
+        </div>
+      )}
+      {aviso && (
+        <div className="ue-aviso" role="status">
+          {aviso}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MesaPlano({
+  m,
+  reserva,
+  falta,
+  destino,
+  elegida,
+  modoElegir,
+  abierta,
+  renumerada,
+  arrastrando,
+  soloLeer,
+  onPointerDown,
+  onChip,
+}: {
+  m: MesaU;
+  reserva?: ReservaU;
+  falta: number;
+  destino: boolean;
+  elegida: boolean;
+  modoElegir: boolean;
+  abierta: boolean;
+  renumerada: boolean;
+  arrastrando: boolean;
+  soloLeer: boolean;
+  onPointerDown: (e: React.PointerEvent) => void;
+  onChip: (e: React.PointerEvent, r: ReservaU) => void;
+}) {
+  const dim = dimensionesPorCapacidad(m.capacidad, m.forma);
+  const { ancho, alto, esPar, ladoPar, numCuadrados } = dim;
+  const etiquetas = etiquetasPar(dim, m.rotacion);
+  const sillas = esPar ? sillasParUnido(ancho, ladoPar, m.capacidad) : m.forma === "redonda" ? sillasRedonda(ancho / 2, m.capacidad) : sillasRectangulo(ancho, alto, m.capacidad);
+  const color = m.ocupada
+    ? { fill: "#e4e0d8", stroke: "#b9b2a6", texto: "#8a857c" }
+    : reserva
+    ? { fill: m.extra ? "var(--color-evento-tinta)" : "var(--color-evento)", stroke: m.extra ? "var(--color-evento-tinta)" : "var(--color-evento)", texto: "var(--color-superficie)" }
+    : m.extra
+      ? { fill: "var(--color-evento-suave)", stroke: "var(--color-evento)", texto: "var(--color-evento-tinta)" }
+      : { fill: "var(--color-libre)", stroke: "var(--color-borde)", texto: "var(--color-tinta)" };
+  const punteada = m.extra || !!m.base;
+  const forma = (extra = 0, clase?: string) =>
+    esPar ? (
+      Array.from({ length: numCuadrados }, (_, i) => (
+        <rect
+          key={`${clase}${i}`}
+          className={clase}
+          x={-ancho / 2 + i * (ladoPar + GAP_PAR) - extra}
+          y={-alto / 2 - extra}
+          width={ladoPar + extra * 2}
+          height={alto + extra * 2}
+          rx={10}
+          fill={clase ? "none" : color.fill}
+          stroke={clase ? undefined : color.stroke}
+          strokeWidth={clase ? undefined : 2}
+          strokeDasharray={!clase && punteada ? "5 4" : undefined}
+        />
+      ))
+    ) : m.forma === "redonda" ? (
+      <circle
+        className={clase}
+        r={ancho / 2 + extra}
+        fill={clase ? "none" : color.fill}
+        stroke={clase ? undefined : color.stroke}
+        strokeWidth={clase ? undefined : 2}
+        strokeDasharray={!clase && punteada ? "5 4" : undefined}
+      />
+    ) : (
+      <rect
+        className={clase}
+        x={-ancho / 2 - extra}
+        y={-alto / 2 - extra}
+        width={ancho + extra * 2}
+        height={alto + extra * 2}
+        rx={12}
+        fill={clase ? "none" : color.fill}
+        stroke={clase ? undefined : color.stroke}
+        strokeWidth={clase ? undefined : 2}
+        strokeDasharray={!clase && punteada ? "5 4" : undefined}
+      />
+    );
+  return (
+    <>
+      <div
+        data-mesa={m.id}
+        onPointerDown={onPointerDown}
+        className={`ue-mesa ${destino ? "destino" : ""} ${modoElegir && !reserva ? "elegible" : ""} ${abierta ? "abierta" : ""} ${arrastrando ? "arrastrando" : ""} ${m.ocupada ? "ocupada" : ""} ${soloLeer ? "fija" : ""}`}
+        style={{ left: m.x, top: m.y, width: ancho, height: alto }}
+        title={`Mesa ${m.codigo} · ${m.capacidad} lugares${reserva ? ` · ${reserva.nombre} (${reserva.pax})` : ""}${m.extra ? " · mesa del evento" : ""}${m.ocupada ? " · ocupada por otra reserva del salón" : soloLeer ? "" : " · arrastrala para moverla"}`}
+      >
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute overflow-visible"
+          style={{ left: -MARGEN_SILLAS, top: -MARGEN_SILLAS }}
+          width={ancho + MARGEN_SILLAS * 2}
+          height={alto + MARGEN_SILLAS * 2}
+        >
+          <g transform={`translate(${ancho / 2 + MARGEN_SILLAS}, ${alto / 2 + MARGEN_SILLAS}) rotate(${m.rotacion})`}>
+            {sillas.map((s, i) => (
+              <SillaSvg key={i} silla={s} />
+            ))}
+            {forma()}
+            {(destino || elegida) && forma(5, "ue-anillo")}
+            {falta > 0 && !destino && forma(5, "ue-anillo-falta")}
+          </g>
+        </svg>
+        {etiquetas ? (
+          <>
+            <span className={`ue-cod ${renumerada ? "renum" : ""}`} style={{ left: ancho / 2 + etiquetas.codigo.x, top: alto / 2 + etiquetas.codigo.y, color: color.texto }}>
+              {m.codigo}
+            </span>
+            <span className="ue-cap" style={{ left: ancho / 2 + etiquetas.pax.x, top: alto / 2 + etiquetas.pax.y, color: color.texto }}>
+              {reserva ? `${reserva.pax}/${m.capacidad}` : `${m.capacidad}p`}
+            </span>
+          </>
+        ) : (
+          <span className="ue-centro" style={{ color: color.texto }}>
+            <b className={renumerada ? "renum" : undefined}>{m.codigo}</b>
+            <small>{m.ocupada ? "ocup." : reserva ? `${reserva.pax}/${m.capacidad}` : `${m.capacidad}p`}</small>
+          </span>
+        )}
+      </div>
+      {reserva && (
+        <button
+          type="button"
+          className={`ue-chip ${falta > 0 ? "falta" : ""}`}
+          style={{ left: m.x + ancho / 2, top: m.y + alto + MARGEN_SILLAS - 6 }}
+          onPointerDown={(e) => onChip(e, reserva)}
+          title="Arrastrá para mover a otra mesa, o a la lista para sacarla"
+        >
+          {apellido(reserva.nombre)} · {reserva.pax}
+        </button>
+      )}
+    </>
+  );
+}
+
+function MenuMesa({
+  m,
+  original,
+  movida,
+  reserva,
+  onCerrar,
+  onSacar,
+  onRenombrar,
+  onVolver,
+  onDividir,
+  onUnir,
+  onCapacidad,
+  onForma,
+  onQuitar,
+}: {
+  m: MesaU;
+  original?: string;
+  movida: boolean;
+  reserva?: ReservaU;
+  onCerrar: () => void;
+  onSacar: (r: ReservaU) => void;
+  onRenombrar: (codigo: string) => void;
+  onVolver: () => void;
+  onDividir: () => void;
+  onUnir?: () => void;
+  onCapacidad?: (delta: number) => void;
+  onForma?: (forma: "redonda" | "cuadrada") => void;
+  onQuitar?: () => void;
+}) {
+  const renumerada = original !== undefined && original !== m.codigo;
+  return (
+    <div className="ue-menu" role="dialog" aria-label={`Mesa ${m.codigo}`} onPointerDown={(e) => e.stopPropagation()}>
+      <div className="ue-menu-cab">
+        <b>Mesa {m.codigo}</b>
+        <span>
+          {m.capacidad} lugares{m.extra ? " · del evento" : m.base ? " · dividida" : ""}
+        </span>
+        <button type="button" onClick={onCerrar} aria-label="Cerrar">
+          ×
+        </button>
+      </div>
+      {reserva && (
+        <div className="ue-menu-res">
+          <span className="ue-pax">{reserva.pax}</span>
+          <b>{reserva.nombre}</b>
+          <button type="button" onClick={() => onSacar(reserva)}>
+            Sacar de la mesa
+          </button>
+        </div>
+      )}
+      <label className="ue-menu-num">
+        <span>Número</span>
+        <input
+          key={m.codigo}
+          defaultValue={m.codigo}
+          maxLength={8}
+          aria-label="Número de la mesa para este evento"
+          onBlur={(e) => onRenombrar(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              e.currentTarget.value = m.codigo;
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      </label>
+      {(renumerada || movida) && (
+        <p className="ue-menu-nota">
+          Solo en este evento
+          {renumerada && (
+            <>
+              {" · "}
+              <button type="button" onClick={() => onRenombrar(original!)}>
+                volver al {original}
+              </button>
+            </>
+          )}
+          {movida && (
+            <>
+              {" · "}
+              <button type="button" onClick={onVolver}>
+                volver a su lugar
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      {onForma && (
+        <div className="ue-forma" role="group" aria-label="Forma">
+          {(["redonda", "cuadrada"] as const).map((f) => (
+            <button key={f} type="button" aria-pressed={m.forma === f} onClick={() => onForma(f)}>
+              <FormaIcono forma={f} />
+              {f === "redonda" ? "Redonda" : "Cuadrada"}
+            </button>
+          ))}
+        </div>
+      )}
+      {onCapacidad && (
+        <div className="ue-menu-cap">
+          <span>Lugares</span>
+          <button type="button" onClick={() => onCapacidad(-1)} aria-label="Menos lugares">
+            −
+          </button>
+          <b>{m.capacidad}</b>
+          <button type="button" onClick={() => onCapacidad(1)} aria-label="Más lugares">
+            +
+          </button>
+        </div>
+      )}
+      <div className="ue-menu-acc">
+        {onUnir ? (
+          <button type="button" onClick={onUnir}>
+            Unir de nuevo
+          </button>
+        ) : (
+          m.capacidad >= 2 && (
+            <button type="button" onClick={onDividir}>
+              Dividir en dos
+            </button>
+          )
+        )}
+        {onQuitar && (
+          <button type="button" className="rojo" onClick={onQuitar}>
+            Quitar mesa
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FormaIcono({ forma }: { forma: "redonda" | "cuadrada" }) {
+  return (
+    <svg width="26" height="16" viewBox="0 0 26 16" aria-hidden="true">
+      {forma === "redonda" ? (
+        <circle cx="13" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      ) : (
+        <>
+          <rect x="1.5" y="3" width="7" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          <rect x="9.5" y="3" width="7" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          <rect x="17.5" y="3" width="7" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+// Elegir cómo es la mesa que se agrega para el evento: forma, lugares y
+// número. La cuadrada es una fila de mesitas de 2 (como las del salón), por
+// eso va de a 2 lugares.
+function NuevaMesa({
+  sugerido,
+  onCerrar,
+  onAgregar,
+}: {
+  sugerido: string;
+  onCerrar: () => void;
+  onAgregar: (forma: "redonda" | "cuadrada", capacidad: number, codigo: string) => void;
+}) {
+  const [forma, setForma] = useState<"redonda" | "cuadrada">("redonda");
+  const [cap, setCap] = useState(10);
+  const [codigo, setCodigo] = useState(sugerido);
+  const paso = forma === "cuadrada" ? 2 : 1;
+  const dim = dimensionesPorCapacidad(cap, forma);
+  const sillas = dim.esPar
+    ? sillasParUnido(dim.ancho, dim.ladoPar, cap)
+    : forma === "redonda"
+      ? sillasRedonda(dim.ancho / 2, cap)
+      : sillasRectangulo(dim.ancho, dim.alto, cap);
+  const W = dim.ancho + MARGEN_SILLAS * 2;
+  const H = dim.alto + MARGEN_SILLAS * 2;
+  return (
+    <div className="ue-nueva" role="dialog" aria-label="Nueva mesa del evento">
+      <div className="ue-menu-cab">
+        <b>Nueva mesa del evento</b>
+        <button type="button" onClick={onCerrar} aria-label="Cerrar">
+          ×
+        </button>
+      </div>
+      <div className="ue-nueva-cuerpo">
+        <div className="ue-nueva-campos">
+          <div className="ue-forma" role="group" aria-label="Forma">
+            {(["redonda", "cuadrada"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={forma === f}
+                onClick={() => {
+                  setForma(f);
+                  if (f === "cuadrada") setCap((c) => Math.max(2, Math.ceil(c / 2) * 2));
+                }}
+              >
+                <FormaIcono forma={f} />
+                {f === "redonda" ? "Redonda" : "Cuadrada"}
+              </button>
+            ))}
+          </div>
+          <div className="ue-menu-cap">
+            <span>Lugares</span>
+            <button type="button" onClick={() => setCap((c) => Math.max(2, c - paso))} aria-label="Menos lugares">
+              −
+            </button>
+            <b>{cap}</b>
+            <button type="button" onClick={() => setCap((c) => Math.min(20, c + paso))} aria-label="Más lugares">
+              +
+            </button>
+          </div>
+          <label className="ue-menu-num">
+            <span>Número</span>
+            <input value={codigo} maxLength={8} onChange={(e) => setCodigo(e.target.value)} />
+          </label>
+        </div>
+        <div className="ue-nueva-vista plano-marco" aria-hidden="true">
+          <svg viewBox={`0 0 ${W} ${H}`} className="ue-nueva-svg">
+            <g transform={`translate(${W / 2}, ${H / 2})`}>
+              {sillas.map((si, i) => (
+                <SillaSvg key={i} silla={si} />
+              ))}
+              {dim.esPar || forma === "cuadrada" ? (
+                Array.from({ length: dim.numCuadrados }, (_, i) => (
+                  <rect
+                    key={i}
+                    x={-dim.ancho / 2 + i * (dim.ladoPar + GAP_PAR)}
+                    y={-dim.alto / 2}
+                    width={dim.ladoPar}
+                    height={dim.alto}
+                    rx={10}
+                    fill="var(--color-evento-suave)"
+                    stroke="var(--color-evento)"
+                    strokeWidth={2}
+                    strokeDasharray="5 4"
+                  />
+                ))
+              ) : (
+                <circle r={dim.ancho / 2} fill="var(--color-evento-suave)" stroke="var(--color-evento)" strokeWidth={2} strokeDasharray="5 4" />
+              )}
+              <text textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="700" fill="var(--color-evento-tinta)">
+                {codigo || sugerido}
+              </text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div className="ue-menu-acc">
+        <button type="button" onClick={onCerrar}>
+          Cancelar
+        </button>
+        <button type="button" className="prim" onClick={() => onAgregar(forma, cap, codigo)}>
+          Agregar mesa
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- croquis
+//
+// Croquis de la organización del evento: una hoja A4 apaisada por salón,
+// con el plano (las mesas donde quedaron para el evento, con el número del
+// evento; las ocupadas en negro con el apellido abajo) y la lista por mesa
+// para la carpeta del servicio. Si quedan reservas sin mesa, van en una
+// última hoja. Se ve igual en pantalla y en papel (imprimirCroquis).
+
+const PLANO_W = 610;
+const PLANO_H = 610;
+
+function CroquisEvento({
+  nombreEvento,
+  salones,
+  mesas,
+  elementos,
+  reservas,
+}: {
+  nombreEvento: string;
+  salones: Salon[];
+  mesas: MesaU[];
+  elementos: ElementoPlano[];
+  reservas: ReservaU[];
+}) {
+  const porId = new Map(mesas.map((m) => [m.id, m]));
+  const sinUbicar = reservas.filter((r) => r.mesas.length === 0 || capDe(r, porId) < r.pax);
+  return (
+    <div className="ue-croquis">
+      {sinUbicar.length > 0 && (
+        <p className="ue-croquis-av">
+          Faltan ubicar {sinUbicar.length} {sinUbicar.length === 1 ? "reserva" : "reservas"} ({sinUbicar.reduce((t, r) => t + r.pax, 0)} pax): van en la última hoja.
+        </p>
+      )}
+      {salones.map((s) => (
+        <HojaSalon
+          key={s.id}
+          nombreEvento={nombreEvento}
+          salon={s}
+          mesas={mesas.filter((m) => m.salonId === s.id)}
+          elementos={elementos.filter((e) => e.salonId === s.id)}
+          reservas={reservas}
+          porId={porId}
+        />
+      ))}
+      {sinUbicar.length > 0 && (
+        <section className="ue-hoja">
+          <header className="ue-hoja-cab">
+            <div>
+              <b>{nombreEvento}</b>
+              <span>Reservas sin mesa</span>
+            </div>
+            <div className="ue-hoja-tot">
+              <span>
+                <b>{sinUbicar.reduce((t, r) => t + r.pax, 0)}</b> pax
+              </span>
+              <span>
+                <b>{sinUbicar.length}</b> reservas
+              </span>
+            </div>
+          </header>
+          <table className="ue-hoja-lista ancha">
+            <thead>
+              <tr>
+                <th>Pax</th>
+                <th>Reserva</th>
+                <th>Mesa parcial</th>
+                <th>Notas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sinUbicar.map((r) => (
+                <tr key={r.id}>
+                  <td className="n">{r.pax}</td>
+                  <td>{r.nombre}</td>
+                  <td>{r.mesas.map((id) => porId.get(id)?.codigo).join(" + ") || "—"}</td>
+                  <td>
+                    <Notas r={r} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Notas({ r }: { r: ReservaU }) {
+  return (
+    <span className="ue-notas">
+      {r.infantiles ? <span>{r.infantiles} inf</span> : null}
+      {r.hab ? <span>Hab {r.hab}</span> : null}
+      {(r.dieta ?? []).map((d) => (
+        <span key={d} title={nombreDieta(d)}>
+          <CirculoDieta tipo={d} size={14} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function HojaSalon({
+  nombreEvento,
+  salon,
+  mesas,
+  elementos,
+  reservas,
+  porId,
+}: {
+  nombreEvento: string;
+  salon: Salon;
+  mesas: MesaU[];
+  elementos: ElementoPlano[];
+  reservas: ReservaU[];
+  porId: Map<string, MesaU>;
+}) {
+  const duenio = new Map<string, ReservaU>();
+  for (const r of reservas) for (const id of r.mesas) duenio.set(id, r);
+  // Recorte: solo la zona con mesas y piezas (más un margen para las sillas
+  // y los apellidos).
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const m of mesas) {
+    const d = dimensionesPorCapacidad(m.capacidad, m.forma);
+    x0 = Math.min(x0, m.x - 30);
+    y0 = Math.min(y0, m.y - 20);
+    x1 = Math.max(x1, m.x + d.ancho + 30);
+    y1 = Math.max(y1, m.y + d.alto + 34);
+  }
+  for (const e of elementos) {
+    x0 = Math.min(x0, e.posX);
+    y0 = Math.min(y0, e.posY);
+    x1 = Math.max(x1, e.posX + e.ancho);
+    y1 = Math.max(y1, e.posY + e.alto);
+  }
+  if (!Number.isFinite(x0)) {
+    x0 = 0;
+    y0 = 0;
+    x1 = 400;
+    y1 = 300;
+  }
+  const bw = x1 - x0;
+  const bh = y1 - y0;
+  const escala = Math.min(PLANO_W / bw, PLANO_H / bh, 1.1);
+  const k = 1 / escala;
+  // El número de pax va una sola vez por reserva: en su primera mesa.
+  const primera = new Set(
+    reservas.map((r) => [...r.mesas].sort((a, b) => compararCodigos(porId.get(a)?.codigo ?? "", porId.get(b)?.codigo ?? ""))[0]).filter(Boolean),
+  );
+
+  const filas = reservas
+    .map((r) => ({ r, ms: r.mesas.map((id) => porId.get(id)).filter((m): m is MesaU => !!m && m.salonId === salon.id) }))
+    .filter((f) => f.ms.length > 0)
+    .map((f) => ({ ...f, codigos: f.ms.map((m) => m.codigo).sort(compararCodigos) }))
+    .sort((a, b) => compararCodigos(a.codigos[0], b.codigos[0]));
+  const pax = filas.reduce((t, f) => t + f.r.pax, 0);
+  const ocupadas = mesas.filter((m) => duenio.has(m.id)).length;
+  const dietas = new Map<TipoDieta, number>();
+  for (const f of filas) for (const d of f.r.dieta ?? []) dietas.set(d, (dietas.get(d) ?? 0) + 1);
+
+  return (
+    <section className="ue-hoja">
+      <header className="ue-hoja-cab">
+        <div>
+          <b>{nombreEvento}</b>
+          <span>Croquis de ubicación · {salon.nombre}</span>
+        </div>
+        <div className="ue-hoja-tot">
+          <span>
+            <b>{pax}</b> pax
+          </span>
+          <span>
+            <b>{ocupadas}</b> de {mesas.length} mesas
+          </span>
+          <span>
+            <b>{filas.length}</b> reservas
+          </span>
+        </div>
+      </header>
+      <div className="ue-hoja-cuerpo">
+        <div className="ue-hoja-plano plano-marco" style={{ width: PLANO_W, height: Math.min(PLANO_H, Math.ceil(bh * escala)) }}>
+          <div className="ue-mundo" style={{ width: bw, height: bh, transform: `scale(${escala})` }}>
+            <div className="absolute" style={{ left: -x0, top: -y0 }}>
+              {ordenarPiezas(elementos).map((el) => (
+                <div key={el.id} className="pointer-events-none absolute" style={{ left: el.posX, top: el.posY, width: el.ancho, height: el.alto }}>
+                  <PiezaPlano elemento={el} ancho={el.ancho} alto={el.alto} />
+                </div>
+              ))}
+              {mesas.map((m) => (
+                <MesaCroquis key={m.id} m={m} reserva={duenio.get(m.id)} conPax={primera.has(m.id)} k={k} />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="ue-hoja-der">
+          <table className={`ue-hoja-lista ${filas.length > 26 ? "chica" : ""}`}>
+            <thead>
+              <tr>
+                <th>Mesa</th>
+                <th>Pax</th>
+                <th>Reserva</th>
+                <th>Notas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((f) => (
+                <tr key={f.r.id}>
+                  <td className="m">{f.codigos.join(" + ")}</td>
+                  <td className="n">{f.r.pax}</td>
+                  <td>{f.r.nombre}</td>
+                  <td>
+                    <Notas r={f.r} />
+                  </td>
+                </tr>
+              ))}
+              {filas.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="vacio">
+                    Todavía no hay reservas en este salón.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          {dietas.size > 0 && (
+            <div className="ue-hoja-cocina">
+              <b>Para cocina</b>
+              {[...dietas].map(([d, n]) => (
+                <span key={d}>
+                  <CirculoDieta tipo={d} size={14} /> {nombreDieta(d)} <em>×{n}</em>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MesaCroquis({ m, reserva, conPax, k }: { m: MesaU; reserva?: ReservaU; conPax: boolean; k: number }) {
+  const dim = dimensionesPorCapacidad(m.capacidad, m.forma);
+  const etiquetas = etiquetasPar(dim, m.rotacion);
+  const tinta = reserva ? "#fff" : "#55534e";
+  const pax = reserva && conPax ? String(reserva.pax) : "";
+  const { ancho, alto, esPar, ladoPar, numCuadrados } = dim;
+  const ocupada = !!reserva;
+  // La de otra reserva del salón (no del evento): gris.
+  const fill = ocupada ? "#2a2a28" : m.ocupada ? "#dedad2" : "#ffffff";
+  const stroke = ocupada ? "#2a2a28" : "#a39c90";
+  const dash = m.extra ? "5 4" : undefined;
+  return (
+    <div className="absolute" style={{ left: m.x, top: m.y, width: ancho, height: alto }}>
+      <svg aria-hidden="true" className="absolute overflow-visible" style={{ left: 0, top: 0 }} width={ancho} height={alto}>
+        <g transform={`translate(${ancho / 2}, ${alto / 2}) rotate(${m.rotacion})`}>
+          {esPar ? (
+            Array.from({ length: numCuadrados }, (_, i) => (
+              <rect
+                key={i}
+                x={-ancho / 2 + i * (ladoPar + GAP_PAR)}
+                y={-alto / 2}
+                width={ladoPar}
+                height={alto}
+                rx={8}
+                fill={fill}
+                stroke={stroke}
+                strokeWidth={2 * Math.min(k, 2)}
+                strokeDasharray={dash}
+              />
+            ))
+          ) : m.forma === "redonda" ? (
+            <circle r={ancho / 2} fill={fill} stroke={stroke} strokeWidth={2 * Math.min(k, 2)} strokeDasharray={dash} />
+          ) : (
+            <rect x={-ancho / 2} y={-alto / 2} width={ancho} height={alto} rx={10} fill={fill} stroke={stroke} strokeWidth={2 * Math.min(k, 2)} strokeDasharray={dash} />
+          )}
+        </g>
+      </svg>
+      {etiquetas ? (
+        <>
+          <span className="ue-cq-et" style={{ left: ancho / 2 + etiquetas.codigo.x, top: alto / 2 + etiquetas.codigo.y, color: tinta, fontSize: 12 * k }}>
+            {m.codigo}
+          </span>
+          {pax && (
+            <span className="ue-cq-et" style={{ left: ancho / 2 + etiquetas.pax.x, top: alto / 2 + etiquetas.pax.y, color: tinta, fontSize: 9 * k, fontWeight: 600 }}>
+              {pax}p
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="ue-cq-cod" style={{ color: tinta, fontSize: 12 * k }}>
+          {m.codigo}
+          {pax && <small style={{ fontSize: 8.5 * k }}>{pax}p</small>}
+        </span>
+      )}
+      {reserva && (
+        <span className="ue-cq-nom" style={{ top: alto + 3 * k, fontSize: 8.5 * k, maxWidth: Math.max(ancho + 40, 70 * k) }}>
+          {apellido(reserva.nombre)}
+        </span>
+      )}
+    </div>
+  );
+}

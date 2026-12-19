@@ -23,6 +23,7 @@ import type {
   Sector,
   Turno,
   TurnoData,
+  UbicacionEvento,
   UsuarioCuenta,
   GrupoVendedor,
   Vendedor,
@@ -823,4 +824,64 @@ export function patchVendedor(id: number, cambios: Partial<Pick<Vendedor, "nombr
 
 export function borrarVendedor(id: number) {
   return request<Vendedor[]>(`/api/vendedores/${id}`, { method: "DELETE" });
+}
+
+// ---- Pestaña «Ubicaciones» de un evento (ver UbicacionesEventoController).
+// Cada cambio devuelve la ubicación completa ya actualizada.
+
+export function getUbicacion(eventoId: number) {
+  return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion`);
+}
+
+export function asignarUbicacion(eventoId: number, asignaciones: { reservaId: number; mesaIds: number[] }[]) {
+  return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/asignaciones`, {
+    method: "PUT",
+    body: JSON.stringify({ asignaciones }),
+  });
+}
+
+export function salonesUbicacion(eventoId: number, salonIds: number[]) {
+  return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/salones`, {
+    method: "PUT",
+    body: JSON.stringify({ salonIds }),
+  });
+}
+
+export function posicionesUbicacion(eventoId: number, posiciones: { mesaId: number; posX: number; posY: number }[]) {
+  return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/posiciones`, {
+    method: "PUT",
+    body: JSON.stringify({ posiciones }),
+  });
+}
+
+export function restaurarUbicacion(eventoId: number, salonId: number) {
+  return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/restaurar`, {
+    method: "POST",
+    body: JSON.stringify({ salonId }),
+  });
+}
+
+export function agregarMesaUbicacion(
+  eventoId: number,
+  mesa: { salonId: number; codigo: string; capacidad: number; forma: "redonda" | "cuadrada"; posX: number; posY: number },
+) {
+  return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/mesas`, {
+    method: "POST",
+    body: JSON.stringify(mesa),
+  });
+}
+
+export function cambiarMesaUbicacion(
+  eventoId: number,
+  mesaId: number,
+  cambios: Partial<{ codigo: string; capacidad: number; forma: "redonda" | "cuadrada" }>,
+) {
+  return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/mesas/${mesaId}`, {
+    method: "PATCH",
+    body: JSON.stringify(cambios),
+  });
+}
+
+export function quitarMesaUbicacion(eventoId: number, mesaId: number) {
+  return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/mesas/${mesaId}`, { method: "DELETE" });
 }

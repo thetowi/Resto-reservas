@@ -199,6 +199,11 @@ export default function ReservaRow({
     ...reservas.filter((r) => r.id !== reserva.id && !r.retirada).flatMap((r) => r.mesaIds),
     ...mesasWalkIn,
   ]);
+  // Mesas de otro salón (las del evento que se sienta ahí, ver
+  // UbicacionesEvento.tsx): no están en la lista de este salón, pero se
+  // muestran con su número.
+  const idsDelSalon = new Set(mesas.map((m) => m.id));
+  const codigosFuera = local.mesaIds.map((id, i) => (idsDelSalon.has(id) ? null : (local.mesaCodigos[i] ?? null))).filter((c): c is string => !!c);
 
   const enTolerancia = excedioTolerancia(local, ahora, tolerancia);
 
@@ -328,6 +333,7 @@ export default function ReservaRow({
         <MesaSelector
           mesas={mesas}
           seleccionadas={local.mesaIds}
+          codigosFuera={codigosFuera}
           bloqueada={local.pidioMesa}
           retirada={local.retirada}
           pax={local.pax}
@@ -574,6 +580,9 @@ function CeldaRecibida({ reserva, numero, ahora, tuya = false }: { reserva: Rese
 interface MesaSelectorProps {
   mesas: Mesa[];
   seleccionadas: number[];
+  // Mesas elegidas que son de otro salón (un evento grande que se sienta en
+  // otro salón, ver Ubicaciones): no están en la lista, solo se muestran.
+  codigosFuera?: string[];
   bloqueada: boolean;
   // Al tildar «Pidió»: el candado cae sobre la mesa con un anillo.
   animarCandado?: boolean;
@@ -600,6 +609,7 @@ interface MesaSelectorProps {
 function MesaSelector({
   mesas,
   seleccionadas,
+  codigosFuera = [],
   bloqueada,
   retirada,
   pax,
@@ -642,9 +652,9 @@ function MesaSelector({
   );
   const seleccionadasSet = new Set(seleccionadas);
   const elegidas = mesasUsables.filter((m) => seleccionadasSet.has(m.id));
-  const codigos = elegidas.map((m) => m.codigo);
+  const codigos = [...elegidas.map((m) => m.codigo), ...codigosFuera];
   const capacidadTotal = elegidas.reduce((acc, m) => acc + m.capacidad, 0);
-  const capacidadInsuficiente = pax !== null && elegidas.length > 0 && capacidadTotal < pax;
+  const capacidadInsuficiente = pax !== null && elegidas.length > 0 && codigosFuera.length === 0 && capacidadTotal < pax;
 
   const tituloBase = codigos.length > 0 ? `Mesas: ${codigos.join(", ")}` : "Elegir mesa(s)";
   const titulo = retirada

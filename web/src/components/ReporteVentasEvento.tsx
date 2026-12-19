@@ -72,7 +72,9 @@ function fechaLarga(iso: string) {
   return `${p.diaSemana.toLowerCase()} ${p.dia} de ${p.mes.toLowerCase()} de ${p.anio}`;
 }
 
-export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasEvento; onListo: () => void }) {
+// montos = false: el reporte sale sin plata (ni totales, ni pagos, ni saldos):
+// nombres, comensales, estado y quién vendió (mockup capax-montos-ocultos).
+export default function ReporteVentasEvento({ datos, montos = true, onListo }: { datos: VentasEvento; montos?: boolean; onListo: () => void }) {
   const { evento, ventas, vendedores } = datos;
 
   const nodo = useRef<HTMLDivElement>(null);
@@ -127,14 +129,19 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
           <span>·</span>
           {v.sinCargo}
         </td>
-        <td className="rve-r">{plata(v.total)}</td>
-        <td className="rve-r">{v.pagado > 0 ? plata(v.pagado) : "—"}</td>
-        <td className={`rve-r ${v.saldo > 0 ? "rve-saldo" : ""}`}>{v.saldo > 0 ? plata(v.saldo) : "—"}</td>
+        {montos && (
+          <>
+            <td className="rve-r">{plata(v.total)}</td>
+            <td className="rve-r">{v.pagado > 0 ? plata(v.pagado) : "—"}</td>
+            <td className={`rve-r ${v.saldo > 0 ? "rve-saldo" : ""}`}>{v.saldo > 0 ? plata(v.saldo) : "—"}</td>
+          </>
+        )}
         <td>
           <span className={`rve-est ${estado[0]}`}>{estado[1]}</span>
           {v.pagos.map((p) => (
             <small key={p.id} className="rve-nw">
-              {CORTO[p.metodoPago] ?? p.metodoPago} {plata(p.monto)}
+              {CORTO[p.metodoPago] ?? p.metodoPago}
+              {montos ? ` ${plata(p.monto)}` : ""}
             </small>
           ))}
         </td>
@@ -176,9 +183,13 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
               <th>Apellido y nombre</th>
               <th>Tel. / Hab.</th>
               <th className="rve-pax">Ad · Inf · S/C</th>
-              <th className="rve-r">Total</th>
-              <th className="rve-r">Pagado</th>
-              <th className="rve-r">Saldo</th>
+              {montos && (
+                <>
+                  <th className="rve-r">Total</th>
+                  <th className="rve-r">Pagado</th>
+                  <th className="rve-r">Saldo</th>
+                </>
+              )}
               <th>Pago</th>
               <th className="rve-c">Fact.</th>
               <th className="rve-c">Tarj.</th>
@@ -197,9 +208,13 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
                 <span>·</span>
                 {lista.reduce((s, v) => s + v.sinCargo, 0)}
               </td>
-              <td className="rve-r">{plata(lista.reduce((s, v) => s + v.total, 0))}</td>
-              <td className="rve-r">{plata(lista.reduce((s, v) => s + v.pagado, 0))}</td>
-              <td className="rve-r">{plata(lista.reduce((s, v) => s + v.saldo, 0))}</td>
+              {montos && (
+                <>
+                  <td className="rve-r">{plata(lista.reduce((s, v) => s + v.total, 0))}</td>
+                  <td className="rve-r">{plata(lista.reduce((s, v) => s + v.pagado, 0))}</td>
+                  <td className="rve-r">{plata(lista.reduce((s, v) => s + v.saldo, 0))}</td>
+                </>
+              )}
               <td colSpan={4} />
             </tr>
           </tbody>
@@ -214,7 +229,7 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
           <SimboloCapax size={34} tono="claro" />
           <div>
             <div className="rve-cab-t">
-              {NOMBRE_CLIENTE} · {RUBRO_CLIENTE} · Ventas del evento
+              {NOMBRE_CLIENTE} · {RUBRO_CLIENTE} · Ventas del evento{montos ? "" : " (sin montos)"}
             </div>
             <div className="rve-cab-s">
               {evento.nombre} · {fechaLarga(evento.fecha)} · {NOMBRE_TURNO[evento.turno]}, inicio {evento.horaInicio}
@@ -224,7 +239,7 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
         <WordmarkCapax size={15} tono="claro" />
       </header>
 
-      <dl className="rve-res">
+      <dl className={`rve-res ${montos ? "" : "sin-montos"}`}>
         <div>
           <dt>Ventas</dt>
           <dd>{t.ventas}</dd>
@@ -239,6 +254,8 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
             {t.adultos} adultos · {t.menores} infantil · {t.sinCargo} s/c
           </small>
         </div>
+        {montos && (
+        <>
         <div>
           <dt>Total vendido</dt>
           <dd>{plata(t.vendido)}</dd>
@@ -256,9 +273,11 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
           <dd>{plata(t.porCobrar)}</dd>
           <small>Saldos y ventas sin pagar</small>
         </div>
+        </>
+        )}
       </dl>
 
-      {medios.length > 0 && (
+      {montos && medios.length > 0 && (
         <section className="rve-bloque">
           <h2>
             Recaudado por medio de pago <small>suma de cada pago registrado (señas y saldos), con el medio en que entró</small>
@@ -290,8 +309,9 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
       {t.ventas > 0 && (
         <section className="rve-bloque">
           <h2>
-            Ventas por grupo <small>quién vendió: grupo y nombre del responsable</small>
+            Ventas por grupo <small>quién vendió: grupo y nombre del responsable{montos ? "" : " (sin montos)"}</small>
           </h2>
+          {montos && (
           <div className="rve-reparto">
             {grupos
               .filter((g) => g.vendido > 0)
@@ -299,6 +319,8 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
                 <i key={g.grupo} style={{ width: `${(g.vendido / Math.max(1, t.vendido)) * 100}%`, background: COLOR_GRUPO[g.grupo] }} />
               ))}
           </div>
+          )}
+          {montos && (
           <div className="rve-reparto-ley">
             {grupos.map((g) => (
               <span key={g.grupo}>
@@ -306,15 +328,18 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
               </span>
             ))}
           </div>
+          )}
           <div className="rve-grupos">
             {grupos.map((g) => (
               <div key={g.grupo} className="rve-grupo">
                 <div className="rve-grupo-cab">
                   <span className="rve-gpunto" style={{ background: COLOR_GRUPO[g.grupo] }} />
                   <b>{g.nombre}</b>
+                  {montos && (
                   <span className="rve-gpct">
                     {porcentaje(g.vendido, t.vendido)}% <small>de lo vendido</small>
                   </span>
+                  )}
                 </div>
                 <dl className="rve-grupo-num">
                   <div>
@@ -325,6 +350,8 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
                     <dt>Comensales</dt>
                     <dd>{g.comensales}</dd>
                   </div>
+                  {montos && (
+                  <>
                   <div>
                     <dt>Vendido</dt>
                     <dd>{plata(g.vendido)}</dd>
@@ -333,6 +360,8 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
                     <dt>Recaudado</dt>
                     <dd>{plata(g.cobrado)}</dd>
                   </div>
+                  </>
+                  )}
                 </dl>
                 {g.grupo !== "sin" &&
                   (g.personas.length === 0 ? (
@@ -344,9 +373,13 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
                           <th>Nombre</th>
                           <th className="rve-r">Ventas</th>
                           <th className="rve-r">Com.</th>
-                          <th className="rve-r">Vendido</th>
-                          <th className="rve-r">% grupo</th>
-                          <th className="rve-r">Recaudado</th>
+                          {montos && (
+                            <>
+                              <th className="rve-r">Vendido</th>
+                              <th className="rve-r">% grupo</th>
+                              <th className="rve-r">Recaudado</th>
+                            </>
+                          )}
                         </tr>
                       </thead>
                       <tbody>
@@ -355,11 +388,15 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
                             <td>{p.nombre}</td>
                             <td className="rve-r">{p.ventas}</td>
                             <td className="rve-r">{p.comensales}</td>
-                            <td className="rve-r">{plata(p.vendido)}</td>
-                            <td className="rve-r">
-                              <b>{porcentaje(p.vendido, g.vendido)}%</b>
-                            </td>
-                            <td className="rve-r">{plata(p.cobrado)}</td>
+                            {montos && (
+                              <>
+                                <td className="rve-r">{plata(p.vendido)}</td>
+                                <td className="rve-r">
+                                  <b>{porcentaje(p.vendido, g.vendido)}%</b>
+                                </td>
+                                <td className="rve-r">{plata(p.cobrado)}</td>
+                              </>
+                            )}
                           </tr>
                         ))}
                       </tbody>
@@ -424,7 +461,7 @@ export default function ReporteVentasEvento({ datos, onListo }: { datos: VentasE
                     {!estaPagada(v) ? (
                       <span className="rve-est sin">Sin pagar</span>
                     ) : v.saldo > 0 ? (
-                      <span className="rve-est sena">Seña · falta {plata(v.saldo)}</span>
+                      <span className="rve-est sena">{montos ? `Seña · falta ${plata(v.saldo)}` : "Seña"}</span>
                     ) : (
                       <span className="rve-est ok">Pagado</span>
                     )}

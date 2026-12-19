@@ -2425,3 +2425,210 @@ tr:hover .dieta-agregar, .dieta-celda:focus-visible .dieta-agregar, .dieta-celda
 .txt-amplia textarea { width: 100%; min-height: 40px; max-height: 40vh; resize: none; border: 0; outline: none; padding: 5px 7px; background: transparent;
   color: inherit; font: inherit; font-size: 14px; line-height: 1.4; overflow-y: auto; }
 .txt-amplia small { justify-self: end; padding: 0 5px 2px; font-size: 11px; color: var(--color-tinta-suave); }
+
+/* ---- Montos tapados en Ventas (VentasEvento.tsx; mockup capax-montos-ocultos,
+   opción C): «$ •••••» en gris, ojito por venta y «Ver totales». */
+.monto-oculto { color: var(--color-tinta-suave); letter-spacing: 0.1em; font-weight: 600; }
+.ojo-venta { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: 6px; vertical-align: middle; border-radius: 7px;
+  border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta-suave); cursor: pointer; }
+.ojo-venta:hover { color: var(--color-tinta); background: var(--color-arena-suave); }
+.ojo-venta.on { color: var(--color-tinta); border-color: var(--color-tinta); }
+.rve-res.sin-montos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* ---- PROTOTIPO: ubicación de un evento grande (components/UbicacionEvento.tsx,
+   app/eventos/ubicar). Plano real de cada salón + reservas de prueba. */
+.ue { display: grid; gap: 12px; }
+.ue-proto { border-radius: 12px; background: var(--color-aviso-suave); color: var(--color-aviso); padding: 8px 12px; font-size: 13px; }
+.ue-proto b { color: inherit; }
+.ue-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px;
+  background: var(--color-evento-suave); border: 1px solid color-mix(in srgb, var(--color-evento) 35%, transparent); }
+.ue-cab > div:first-child b { color: var(--color-evento-tinta); font-size: 15px; }
+.ue-cab > div:first-child span { color: var(--color-tinta-suave); font-size: 13px; }
+.ue-salones { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12.5px; color: var(--color-tinta-suave); }
+.ue-salones button { border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta); border-radius: 999px; padding: 4px 11px;
+  font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.ue-salones button[aria-pressed="true"] { background: var(--color-evento-tinta); border-color: var(--color-evento-tinta); color: var(--color-superficie); }
+.ue-salones button:disabled { cursor: default; opacity: 1; }
+.ue-cont { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 12.5px; color: var(--color-tinta-suave); }
+.ue-cont b { font-size: 17px; color: var(--color-tinta); font-variant-numeric: tabular-nums; margin-left: 3px; }
+.ue-cont b.ok { color: var(--color-asistio-oscuro); }
+.ue-cont b.av { color: var(--color-aviso); }
+.ue-acc { margin-left: auto; display: flex; gap: 6px; }
+.ue-btn { border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta); border-radius: 10px; padding: 7px 12px;
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ue-btn:hover { background: var(--color-arena-suave); }
+.ue-btn.ev { background: var(--color-evento-suave); color: var(--color-evento-tinta); border-color: color-mix(in srgb, var(--color-evento) 40%, transparent); }
+.ue-btn.chico { padding: 4px 10px; font-size: 12px; }
+.ue-cuerpo { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 12px; align-items: start; }
+.ue-lista { position: sticky; top: 12px; display: grid; gap: 8px; padding: 10px; border-radius: 16px; border: 1px solid var(--color-borde); background: var(--color-superficie);
+  max-height: calc(100vh - 40px); grid-template-rows: auto auto auto minmax(0, 1fr) auto; transition: box-shadow .15s, border-color .15s; }
+.ue-lista.destino { border-color: var(--color-arena); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-arena) 35%, transparent); }
+.ue-lista-cab { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
+.ue-lista-cab select { font: inherit; font-size: 12px; border: 1px solid var(--color-borde); border-radius: 8px; padding: 3px 5px; background: var(--color-superficie); color: var(--color-tinta); }
+.ue-buscar { font: inherit; font-size: 13px; border: 1px solid var(--color-borde); border-radius: 9px; padding: 6px 9px; background: var(--color-superficie); color: var(--color-tinta); }
+.ue-ayuda { margin: 0; font-size: 12px; color: var(--color-tinta-suave); line-height: 1.4; }
+.ue-tarjetas { display: grid; gap: 5px; overflow-y: auto; align-content: start; min-height: 120px; padding-right: 2px; }
+.ue-res { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 7px 9px; border-radius: 11px;
+  border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta); font: inherit; text-align: left; cursor: grab; touch-action: none; user-select: none; }
+.ue-res:hover { background: var(--color-fila-zebra); }
+.ue-res.elegida { border-color: var(--color-arena); background: color-mix(in srgb, var(--color-arena) 12%, var(--color-superficie)); }
+.ue-res.arrastrando { opacity: .4; }
+.ue-res-t { min-width: 0; }
+.ue-res-t b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ue-res-t small { display: block; font-size: 11.5px; color: var(--color-tinta-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ue-dietas { display: flex; gap: 2px; }
+.ue-pax { display: inline-grid; place-items: center; min-width: 30px; height: 28px; padding: 0 5px; border-radius: 9px; background: var(--color-evento-suave);
+  color: var(--color-evento-tinta); font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ue-vacio, .ue-ubicadas { margin: 0; font-size: 12px; color: var(--color-tinta-suave); padding: 4px; }
+.ue-planos { display: grid; gap: 10px; min-width: 0; }
+.ue-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ue-tabs button { border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta); border-radius: 10px; padding: 6px 12px;
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ue-tabs button[aria-selected="true"] { background: var(--color-tinta); color: var(--color-fondo); border-color: var(--color-tinta); }
+.ue-ley { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 12px; color: var(--color-tinta-suave); }
+.ue-ley i { display: inline-block; width: 14px; height: 12px; border-radius: 4px; margin-left: 6px; }
+.ue-ley i.l { background: var(--color-libre); border: 1px solid var(--color-borde); }
+.ue-ley i.o { background: var(--color-evento); }
+.ue-ley i.e { background: var(--color-evento-suave); border: 1px dashed var(--color-evento); }
+.ue-ley i.f { box-shadow: 0 0 0 2px var(--color-aviso); }
+.ue-grilla { display: grid; gap: 14px; }
+.ue-grilla.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.ue-salon { position: relative; border: 1px solid var(--color-borde); border-radius: 16px; overflow: hidden; background: var(--color-superficie); }
+.ue-vista { position: relative; overflow: auto; overscroll-behavior: contain; background-color: var(--pl-papel);
+  background-image: radial-gradient(#d9d2c6 1px, transparent 1px); background-size: 20px 20px; }
+.ue-salon > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--color-borde); }
+.ue-salon > header b { font-size: 14px; }
+.ue-tag { font-size: 11px; font-weight: 700; border-radius: 99px; padding: 1px 8px; background: var(--color-evento-suave); color: var(--color-evento-tinta); }
+.ue-salon-n { font-size: 12px; color: var(--color-tinta-suave); margin-right: auto; }
+.ue-lienzo { position: relative; overflow: visible; max-width: 100%; }
+.ue-mundo { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.ue-mesa { position: absolute; touch-action: none; user-select: none; cursor: pointer; }
+.ue-mesa { cursor: grab; }
+.ue-mesa.arrastrando { cursor: grabbing; z-index: 5; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .22)); }
+.ue-cod.renum, .ue-centro b.renum { text-decoration: underline dashed 1.5px; text-underline-offset: 3px; }
+.ue-zoom { display: inline-flex; align-items: center; border: 1px solid var(--color-borde); border-radius: 9px; overflow: hidden; }
+.ue-zoom button { border: 0; background: var(--color-superficie); color: var(--color-tinta); font: inherit; font-size: 13px; font-weight: 700;
+  min-width: 28px; height: 26px; padding: 0 6px; cursor: pointer; }
+.ue-zoom button:hover:not(:disabled) { background: var(--color-arena-suave); }
+.ue-zoom button:disabled { opacity: .35; cursor: default; }
+.ue-zoom .ue-zoom-n { min-width: 48px; font-size: 12px; font-variant-numeric: tabular-nums; border-inline: 1px solid var(--color-borde); }
+.ue-cambios { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 12px;
+  font-size: 12px; background: var(--color-evento-suave); color: var(--color-evento-tinta); border-bottom: 1px solid var(--color-borde); }
+.ue-cambios em { font-style: normal; opacity: .8; }
+.ue-cambios button { border: 1px solid color-mix(in srgb, var(--color-evento) 45%, transparent); background: var(--color-superficie); color: var(--color-evento-tinta);
+  border-radius: 8px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ue-nueva { position: absolute; right: 10px; top: 48px; z-index: 30; width: 340px; max-width: calc(100% - 20px); display: grid; gap: 10px; padding: 12px; border-radius: 14px;
+  background: var(--color-superficie); color: var(--color-tinta); border: 1px solid var(--color-borde); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .45); font-size: 12.5px; }
+.ue-nueva-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.ue-nueva-campos { display: grid; gap: 9px; }
+.ue-nueva-vista { display: grid; place-items: center; width: 120px; height: 104px; padding: 6px; box-sizing: border-box; border-radius: 12px; background: var(--pl-papel); }
+.ue-nueva-svg { width: 100%; height: 100%; }
+.ue-forma { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.ue-forma button { display: grid; justify-items: center; gap: 2px; border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta-suave);
+  border-radius: 9px; padding: 5px 4px; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.ue-forma button[aria-pressed="true"] { border-color: var(--color-evento); background: var(--color-evento-suave); color: var(--color-evento-tinta); }
+.ue-menu-num { display: flex; align-items: center; gap: 8px; }
+.ue-menu-num span { margin-right: auto; color: var(--color-tinta-suave); }
+.ue-menu-num input { width: 84px; font: inherit; font-size: 13px; font-weight: 700; text-align: center; border: 1px solid var(--color-borde); border-radius: 8px;
+  padding: 4px 6px; background: var(--color-superficie); color: var(--color-tinta); }
+.ue-menu-nota { margin: -3px 0 0; font-size: 11.5px; color: var(--color-evento-tinta); }
+.ue-menu-nota button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.ue-menu-acc button.prim { background: var(--color-evento-tinta); border-color: var(--color-evento-tinta); color: var(--color-superficie); }
+.ue-menu-acc button.prim:hover { background: var(--color-evento-tinta); opacity: .9; }
+.ue-mesa.elegible:hover .ue-centro, .ue-mesa.elegible:hover .ue-cod { text-decoration: underline; }
+.ue-anillo { stroke: var(--color-asistio); stroke-width: 3.5; }
+.ue-anillo-falta { stroke: var(--color-aviso); stroke-width: 3; stroke-dasharray: 4 3; }
+.ue-centro { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.05; pointer-events: none; }
+.ue-centro b { font-size: 13px; }
+.ue-centro small { font-size: 9.5px; opacity: .85; font-weight: 600; }
+.ue-cod, .ue-cap { position: absolute; transform: translate(-50%, -50%); line-height: 1; pointer-events: none; }
+.ue-cod { font-size: 13px; font-weight: 700; }
+.ue-cap { font-size: 10.5px; font-weight: 600; opacity: .85; }
+.ue-chip { position: absolute; transform: translateX(-50%); z-index: 3; max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border: 0; border-radius: 7px; padding: 2px 7px; font: inherit; font-size: 10.5px; font-weight: 700; color: var(--color-evento-tinta);
+  background: var(--color-superficie); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); cursor: grab; touch-action: none; }
+.ue-chip.falta { color: var(--color-aviso); box-shadow: 0 0 0 1.5px var(--color-aviso); }
+.ue-menu-ancla { position: absolute; z-index: 20; width: 0; height: 0; }
+.ue-menu-ancla.abajo .ue-menu { bottom: auto; top: 0; }
+.ue-menu { position: absolute; left: 0; bottom: 0; transform: translate(-50%, 0); z-index: 21; width: 250px; display: grid; gap: 8px; padding: 10px; border-radius: 14px;
+  background: var(--color-superficie); color: var(--color-tinta); border: 1px solid var(--color-borde); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .45); font-size: 12.5px; }
+.ue-menu-cab { display: flex; align-items: baseline; gap: 6px; }
+.ue-menu-cab span { color: var(--color-tinta-suave); font-size: 12px; }
+.ue-menu-cab button { margin-left: auto; border: 0; background: none; font-size: 18px; line-height: 1; color: var(--color-tinta-suave); cursor: pointer; }
+.ue-menu-res { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; align-items: center; }
+.ue-menu-res b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ue-menu-res button, .ue-menu-acc button { grid-column: 1 / -1; border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta);
+  border-radius: 9px; padding: 6px 10px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.ue-menu-res button:hover, .ue-menu-acc button:hover { background: var(--color-arena-suave); }
+.ue-menu-acc { display: flex; gap: 6px; flex-wrap: wrap; }
+.ue-menu-acc button { flex: 1; }
+.ue-menu-acc button.rojo { color: var(--color-ocupada); }
+.ue-menu-cap { display: flex; align-items: center; gap: 8px; }
+.ue-menu-cap span { margin-right: auto; color: var(--color-tinta-suave); }
+.ue-menu-cap button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta); font-weight: 800; cursor: pointer; }
+.ue-fantasma { position: fixed; z-index: 90; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 12px;
+  background: var(--color-superficie); color: var(--color-tinta); font-size: 13px; font-weight: 700; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .45); border: 1px solid var(--color-arena); }
+.ue-fantasma small { font-weight: 600; color: var(--color-asistio-oscuro); }
+.ue-aviso { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 95; border-radius: 12px; background: var(--color-tinta); color: var(--color-fondo);
+  padding: 9px 14px; font-size: 13px; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .5); }
+@media (max-width: 900px) { .ue-cuerpo { grid-template-columns: 1fr; } .ue-lista { position: static; max-height: 340px; } }
+
+/* Croquis del evento (CroquisEvento en UbicacionEvento.tsx): hojas A4
+   apaisadas, una por salón. En pantalla se ven como papel; al imprimir se
+   copian al <body> (#croquis-evento-imp) y se oculta el resto. */
+.ue-croquis { display: grid; justify-content: center; gap: 18px; overflow-x: auto; padding-bottom: 8px; }
+.ue-croquis-av { margin: 0; justify-self: start; border-radius: 10px; padding: 7px 12px; font-size: 13px; background: var(--color-aviso-suave); color: var(--color-aviso); }
+.ue-hoja { --h-t: #1d1c1a; --h-s: #6b6a66; --h-b: #dcd8cf; width: 1050px; height: 715px; box-sizing: border-box; padding: 18px 22px; background: #fff; color: var(--h-t);
+  border-radius: 6px; box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .06); display: flex; flex-direction: column; gap: 12px; overflow: hidden;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; color-scheme: light; }
+.ue-hoja-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 2px solid var(--h-t); padding-bottom: 8px; }
+.ue-hoja-cab b { display: block; font-size: 16px; font-weight: 800; }
+.ue-hoja-cab span { font-size: 12px; color: #3a3936; }
+.ue-hoja-tot { display: flex; gap: 16px; }
+.ue-hoja-tot span { font-size: 11px; color: var(--h-s); }
+.ue-hoja-tot b { display: inline; font-size: 17px; color: var(--h-t); font-variant-numeric: tabular-nums; }
+.ue-hoja-cuerpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 610px minmax(0, 1fr); gap: 18px; }
+.ue-hoja-plano { position: relative; overflow: hidden; border: 1px solid var(--h-b); border-radius: 6px; background: #fbfaf7; align-self: start; max-height: 100%; }
+.ue-hoja-der { min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.ue-hoja-lista { width: 100%; border-collapse: collapse; font-size: 10.5px; line-height: 1.3; }
+.ue-hoja-lista th { text-align: left; font-size: 8.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--h-s); font-weight: 700; padding: 0 5px 4px; border-bottom: 1px solid var(--h-t); }
+.ue-hoja-lista td { padding: 3.5px 5px; border-bottom: 1px solid var(--h-b); vertical-align: middle; }
+.ue-hoja-lista td.m { font-weight: 800; white-space: nowrap; }
+.ue-hoja-lista td.n { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; width: 26px; }
+.ue-hoja-lista td.vacio { color: var(--h-s); text-align: center; padding: 14px; }
+.ue-hoja-lista.chica { font-size: 9px; }
+.ue-hoja-lista.chica td { padding: 2px 5px; }
+.ue-hoja-lista.ancha { font-size: 12px; }
+.ue-notas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; color: #3a3936; }
+.ue-hoja-cocina { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 10.5px; border-top: 1px solid var(--h-t); padding-top: 6px; }
+.ue-hoja-cocina b { font-size: 8.5px; text-transform: uppercase; letter-spacing: .07em; }
+.ue-hoja-cocina span { display: inline-flex; align-items: center; gap: 4px; }
+.ue-hoja-cocina em { font-style: normal; font-weight: 800; }
+.ue-cq-cod { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; font-weight: 800; pointer-events: none; }
+.ue-cq-et { position: absolute; transform: translate(-50%, -50%); line-height: 1; font-weight: 800; pointer-events: none; white-space: nowrap; }
+.ue-cq-cod small { font-weight: 600; opacity: .85; margin-top: 1px; }
+.ue-cq-nom { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: #1d1c1a;
+  background: rgba(255, 255, 255, .85); border-radius: 3px; padding: 0 2px; line-height: 1.15; }
+/* El plano del evento y las hojas del croquis van siempre en claro, como el
+   Mapa del salón (.plano-marco): los colores del evento y de las dietas
+   también. */
+.ue-vista, .ue-nueva-vista, .ue-hoja { --color-evento: #9c7a3c; --color-evento-suave: #f6efdc; --color-evento-tinta: #6e531f; }
+.ue-hoja {
+  --dt-celiaco: #a86a12; --dt-celiaco-s: #fbefd9; --dt-diabetico: #c0392b; --dt-diabetico-s: #fbe3e0;
+  --dt-lactosa: #2f6f9f; --dt-lactosa-s: #e3eef8; --dt-vegano: #2c8a4f; --dt-vegano-s: #dff3e6;
+  --dt-vegetariano: #5f7f1f; --dt-vegetariano-s: #eef4dc; --dt-frutos_secos: #8a5a2b; --dt-frutos_secos-s: #f3e8dc;
+  --dt-sin_sal: #5b6470; --dt-sin_sal-s: #e9ecef; --dt-otra: #7a4fb3; --dt-otra-s: #eee6f8;
+}
+#croquis-evento-imp { display: none; }
+@media print {
+  html.imprimiendo-croquis-ev body > *:not(#croquis-evento-imp) { display: none !important; }
+  html.imprimiendo-croquis-ev, html.imprimiendo-croquis-ev body { padding: 0 !important; margin: 0 !important; background: #fff !important; color-scheme: light !important; }
+  html.imprimiendo-croquis-ev #croquis-evento-imp { display: block; overflow: visible; padding: 0; }
+  #croquis-evento-imp .ue-croquis-av { display: none; }
+  #croquis-evento-imp .ue-hoja { box-shadow: none; border-radius: 0; padding: 0; width: 100%; height: 190mm; break-after: page; page-break-after: always; }
+  #croquis-evento-imp .ue-hoja:last-child { break-after: auto; page-break-after: auto; }
+}
+.ue-nota { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12.5px; color: var(--color-tinta-suave); }
+.ue-guardando { font-weight: 700; color: var(--color-evento-tinta); }
+.ue-mesa.ocupada { cursor: not-allowed; }
+.ue-mesa.fija { cursor: default; }

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ubicación del evento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#62615d;--b:#dcdbd6;--z:#f6f6f4;--ars:#efeeeb;--artx:#7a5630;--ar:#a87a4c;--sombra:0 24px 50px -30px rgba(0,0,0,.4);
+--ev:#9c7a3c;--evs:#f6efdc;--evt:#6e531f;--ok:#1e7a52;--oks:#dcf1e6;--libre:#e8e7e3;--ocup:#111;--av:#8a5a00;--avs:#fbf0d9;--zona:#fbfaf7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--ev:#b08d4a;--evs:#241d10;--evt:#e2c48a;--ok:#6fd39a;--oks:#0f2a1b;--libre:#232321;--ocup:#f2f1ee;--av:#f0c060;--avs:#2b2110;--zona:#101010}}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--z:#181818;--ars:#1f1f1f;--artx:#d2a77c;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);
+--ev:#b08d4a;--evs:#241d10;--evt:#e2c48a;--ok:#6fd39a;--oks:#0f2a1b;--libre:#232321;--ocup:#f2f1ee;--av:#f0c060;--avs:#2b2110;--zona:#101010}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1300px;margin:0 auto;padding-block:24px 70px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:900px}
+.btn{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.btn.ev{background:var(--evs);color:var(--evt);border-color:color-mix(in srgb,var(--ev) 40%,transparent)}
+button:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+h2.sec{margin:26px 0 8px;font-size:15px}
+.analisis{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.an{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.an h3{margin:0 0 6px;font-size:13px}
+.an ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:3px}
+.an b{color:var(--t)}
+.opciones{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 6px}
+.opciones button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:var(--artx);margin-right:6px}
+.opciones button[aria-pressed="true"] b{color:#d4a843}
+.desc{color:var(--s);font-size:13px;margin:0 0 12px;max-width:960px;min-height:38px}
+.desc b{color:var(--t)}
+
+.panel{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:14px;box-shadow:var(--sombra);display:grid;gap:12px}
+.cab{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--evs);border-radius:12px;padding:9px 12px}
+.cab b{color:var(--evt)}.cab span{font-size:12.5px;color:var(--s)}
+.cont{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--s)}
+.cont b{color:var(--t);font-size:15px;font-variant-numeric:tabular-nums}
+.cont .falta b{color:var(--av)}
+.cuerpo{display:grid;grid-template-columns:250px minmax(0,1fr);gap:12px;align-items:start}
+.lista{border:1px solid var(--b);border-radius:14px;padding:8px;display:grid;gap:4px;max-height:560px;overflow:auto}
+.lista h4{margin:2px 4px 4px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--s)}
+.res{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;border:1px solid transparent;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.res:hover{background:var(--z)}
+.res.sel{border-color:var(--ar);background:color-mix(in srgb,var(--ar) 10%,var(--sup))}
+.res .pax{display:inline-grid;place-items:center;min-width:28px;height:26px;border-radius:8px;background:var(--ars);font-weight:800;font-size:13px}
+.res.ok .pax{background:var(--oks);color:var(--ok)}
+.res b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res small{display:block;font-size:11.5px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res .donde{font-size:11px;font-weight:700;color:var(--s)}
+.res.ok .donde{color:var(--ok)}
+
+/* plano */
+.planos{display:grid;gap:10px;min-width:0}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--b);background:var(--sup);color:var(--t);border-radius:10px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.tabs button small{font-weight:500;opacity:.75;margin-left:4px}
+.lienzo{position:relative;overflow:auto;border:1px solid var(--b);border-radius:14px;background:var(--z)}
+.mundo{position:relative}
+.zona{position:absolute;border:1.5px dashed color-mix(in srgb,var(--s) 45%,transparent);border-radius:16px;background:var(--zona)}
+.zona h5{position:absolute;left:12px;top:8px;margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--s)}
+.zona h5 small{text-transform:none;letter-spacing:0;font-weight:500;margin-left:6px}
+.mesa{position:absolute;display:grid;place-items:center;text-align:center;border-radius:12px;background:var(--libre);border:1.5px solid color-mix(in srgb,var(--s) 35%,transparent);cursor:pointer;font:inherit;color:var(--t);padding:2px;line-height:1.1}
+.mesa.red{border-radius:50%}
+.mesa b{font-size:12.5px}
+.mesa small{display:block;font-size:9.5px;color:var(--s);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mesa.extra{border:1.5px dashed var(--ev);background:var(--evs)}
+.mesa.extra b{color:var(--evt)}
+.mesa.ocupada{background:var(--ocup);color:var(--fondo);border-color:var(--ocup)}
+.mesa.ocupada small{color:color-mix(in srgb,var(--fondo) 80%,transparent)}
+.mesa.ocupada.extra{background:var(--evt);border-color:var(--evt)}
+.mesa.ocupada.extra b{color:var(--fondo)}
+.mesa.de-sel{outline:3px solid var(--ar);outline-offset:2px}
+.mesa.sobra small.cap{color:var(--av)}
+.mesa.chica{box-shadow:0 0 0 3px color-mix(in srgb,var(--av) 60%,transparent)}
+.herr{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.herr .ayuda{font-size:12px;color:var(--s)}
+.ley{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--s)}
+.ley i{display:inline-block;width:14px;height:12px;border-radius:4px;vertical-align:-1px;margin-right:5px}
+
+/* C: lista */
+.tabla{width:100%;border-collapse:collapse;font-size:13.5px}
+.tabla th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--s);text-align:left;padding:6px;border-bottom:2px solid var(--b)}
+.tabla td{padding:6px;border-bottom:1px solid var(--b)}
+.tabla select{font:inherit;font-size:13px;border:1px solid var(--b);border-radius:8px;padding:5px 6px;background:var(--sup);color:var(--t);max-width:220px}
+.croq{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.croq .hoja{background:#fff;color:#111;border:1px solid #ccc;border-radius:6px;padding:10px;font-size:12px}
+.croq .hoja h6{margin:0 0 6px;font-size:12px;border-bottom:2px solid #111;padding-bottom:3px;display:flex;justify-content:space-between}
+.croq .hoja div{display:grid;grid-template-columns:minmax(44px,auto) 1fr 28px;gap:8px;padding:3px 0;border-bottom:1px dashed #ccc}
+.croq .hoja div b{border:1.5px solid #111;border-radius:5px;text-align:center;padding:0 5px;white-space:nowrap}
+
+.notas{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.nota h2{margin:0 0 6px;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+@media (max-width:860px){.cuerpo{grid-template-columns:1fr}.lista{max-height:260px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Ubicar un evento grande</h1>
+      <p class="bajada">En un evento con mucho cupo se usan otros salones y hasta mesas que no existen en el salón (alquiladas o armadas para la ocasión). Hay que poder ubicar cada venta en sus mesas y ver todos los cubiertos del restaurant en un mapa o croquis. Primero el análisis; después tres formas de hacerlo. Tocá una reserva y después una mesa para ubicarla. Datos de ejemplo.</p>
+    </div>
+    <button class="btn" id="tema" type="button">Modo oscuro</button>
+  </div>
+
+  <h2 class="sec">Qué hay que resolver</h2>
+  <div class="analisis">
+    <div class="an"><h3>Hoy</h3><ul>
+      <li>El evento es de <b>un solo salón</b>: sus filas solo pueden usar las mesas de ese salón.</li>
+      <li>Las mesas existen para siempre (o se dividen por turno). No hay mesas «de un día».</li>
+      <li>El croquis imprime un salón por vez.</li>
+    </ul></div>
+    <div class="an"><h3>Lo que hace falta</h3><ul>
+      <li>Que el evento sume <b>salones extra</b> (Galería, Lobby bar…) solo para esa fecha y turno.</li>
+      <li><b>Mesas del evento</b>: se agregan para ese día (cantidad, forma, lugares) y desaparecen después, sin tocar el salón de siempre.</li>
+      <li>Ubicar cada venta en una o varias mesas, de cualquiera de esos salones.</li>
+      <li>Ver de un vistazo: <b>vendidos, ubicados y lugares libres</b>, y si una mesa queda chica.</li>
+      <li>Un croquis para imprimir con todos los salones del evento.</li>
+    </ul></div>
+    <div class="an"><h3>A decidir</h3><ul>
+      <li>¿Ubicar en un <b>mapa</b> (arrastrar/tocar mesas) o desde la <b>lista</b>?</li>
+      <li>¿Las mesas del evento se dibujan en el plano o alcanza con una lista?</li>
+      <li>¿Queremos «Ubicar automáticamente» (grupos grandes primero) para arrancar y después ajustar a mano?</li>
+    </ul></div>
+  </div>
+
+  <h2 class="sec">Opciones</h2>
+  <div class="opciones" role="group" aria-label="Opción">
+    <button type="button" data-op="A" aria-pressed="true"><b>A</b>Un mapa con todos los salones</button>
+    <button type="button" data-op="B" aria-pressed="false"><b>B</b>Un mapa por salón</button>
+    <button type="button" data-op="C" aria-pressed="false"><b>C</b>Desde la lista + croquis</button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <div class="panel" id="panel"></div>
+
+  <div class="notas">
+    <div class="nota"><h2>En las tres</h2><ul>
+      <li>En el evento: «+ Salón» suma otro salón solo para ese día; «+ Mesas del evento» agrega mesas (punteadas, caramelo) que existen solo ahí.</li>
+      <li>Una venta grande puede ocupar varias mesas; si la mesa queda chica, se marca en ámbar.</li>
+      <li>La planilla de Reservas del evento muestra la mesa con el salón: «Galería · E3».</li>
+      <li>Imprimir → Croquis del evento: una hoja por salón, con mesa, pax, nombre, dieta y comentarios.</li>
+    </ul></div>
+    <div class="nota"><h2>Para comparar</h2><ul>
+      <li><b>A</b> muestra todo el evento junto: ideal para ver si entra todo; con muchos salones el mapa se hace grande.</li>
+      <li><b>B</b> es más cómoda en pantallas chicas o tablet; se ve un salón por vez.</li>
+      <li><b>C</b> es la más rápida de hacer y sirve sin plano dibujado; se pierde la vista del mapa en pantalla (queda en el croquis).</li>
+    </ul></div>
+    <div class="nota"><h2>Cómo se guarda (resumen)</h2><ul>
+      <li>Evento → salones extra (lista).</li>
+      <li>Mesas del evento: como las temporales que ya usamos al dividir, pero atadas al evento.</li>
+      <li>Las filas del evento pueden tener mesas de cualquiera de sus salones.</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+const SAL=[
+ {id:"r",nombre:"Restaurant",x:16,y:16,w:560,h:360},
+ {id:"g",nombre:"Galería",x:596,y:16,w:400,h:360,extraSalon:true},
+];
+let MESAS=[];
+function grilla(sal,cod0,filas,cols,cap,red){let k=0;for(let f=0;f<filas;f++)for(let c=0;c<cols;c++){MESAS.push({id:`${sal}${cod0+k}`,cod:String(cod0+k),sal,cap,red,x:40+c*(sal==="r"?96:92),y:52+f*92,extra:false});k++;}}
+grilla("r",11,3,5,4,false); // 15 mesas de 4
+MESAS.find(m=>m.id==="r15").cap=6;MESAS.find(m=>m.id==="r25").cap=6;
+grilla("g",61,2,4,8,true); // 8 redondas de 8
+const extras=()=>MESAS.filter(m=>m.extra).length;
+function agregarExtra(sal){const n=extras()+1;const i=MESAS.filter(m=>m.sal===sal&&m.extra).length;MESAS.push({id:`E${n}`,cod:`E${n}`,sal,cap:10,red:true,x:40+(i%4)*92,y:240+Math.floor(i/4)*84,extra:true});}
+agregarExtra("g");agregarExtra("g");
+const RES=[
+ {n:"Familia Ruiz",pax:12,m:[]},{n:"Gómez, Laura",pax:8,m:[]},{n:"Acosta, Mariela",pax:2,m:[]},{n:"Benítez, Carolina",pax:4,m:[]},
+ {n:"Castro, Lucía",pax:4,m:[]},{n:"Empresa Delta",pax:16,m:[]},{n:"Díaz, Federico",pax:2,m:[]},{n:"Herrera, Paula",pax:6,m:[]},
+ {n:"Ibarra, Tomás",pax:3,m:[]},{n:"López, Valentina",pax:5,m:[]},{n:"Méndez, Florencia",pax:10,m:[]},{n:"Navarro, Gustavo",pax:2,m:[]},
+];
+const DESC={
+ A:'<b>A · Un mapa con todos los salones.</b> El evento tiene su propio mapa con todos sus salones juntos, uno al lado del otro. A la izquierda, las reservas sin ubicar. Tocás una reserva y después la mesa (o varias, si es un grupo grande). Las mesas del evento se ven punteadas en caramelo.',
+ B:'<b>B · Un mapa por salón.</b> Igual que A, pero con pestañas: un salón por vez, con sus cubiertos libres en la pestaña. La lista de reservas queda siempre a la izquierda, así se puede ubicar en un salón y después en otro.',
+ C:'<b>C · Desde la lista + croquis.</b> Sin mapa en pantalla: cada reserva elige sus mesas en un desplegable agrupado por salón (incluye las mesas del evento). El mapa aparece en el croquis para imprimir, armado solo.'
+};
+let op="A", sel=null, salTab="r";
+const mesaDe=id=>MESAS.find(m=>m.id===id);
+const duenio=id=>RES.find(r=>r.m.includes(id));
+const capRes=r=>r.m.reduce((a,id)=>a+mesaDe(id).cap,0);
+const salNom=id=>SAL.find(s=>s.id===id).nombre;
+const dondeTxt=r=>{if(!r.m.length)return "Sin ubicar";const por={};r.m.forEach(id=>{const m=mesaDe(id);(por[m.sal]=por[m.sal]||[]).push(m.cod);});return Object.entries(por).map(([k,v])=>`${salNom(k)} · ${v.join(" + ")}`).join(" / ");};
+function contadores(){
+  const vend=RES.reduce((a,r)=>a+r.pax,0), ubic=RES.filter(r=>r.m.length).reduce((a,r)=>a+r.pax,0);
+  const lug=MESAS.reduce((a,m)=>a+m.cap,0), libres=MESAS.filter(m=>!duenio(m.id)).reduce((a,m)=>a+m.cap,0);
+  return `<div class="cont"><span>Vendidos <b>${vend}</b></span><span>Ubicados <b>${ubic}</b></span><span class="falta">Faltan ubicar <b>${vend-ubic}</b></span><span>Lugares en mesas <b>${lug}</b></span><span>Libres <b>${libres}</b></span><span>Mesas del evento <b>${extras()}</b></span></div>`;
+}
+function lista(){
+  const sin=RES.filter(r=>!r.m.length), con=RES.filter(r=>r.m.length);
+  const item=r=>{const i=RES.indexOf(r);const chica=r.m.length&&capRes(r)<r.pax;return `<button type="button" class="res ${r.m.length?"ok":""} ${sel===i?"sel":""}" data-res="${i}"><span class="pax">${r.pax}</span><span><b>${r.n}</b><small>${dondeTxt(r)}${chica?" · faltan lugares":""}</small></span></button>`;};
+  return `<div class="lista"><h4>Sin ubicar · ${sin.length}</h4>${sin.map(item).join("")||'<small style="padding:4px 8px;color:var(--s)">Todos ubicados</small>'}<h4 style="margin-top:8px">Ubicados · ${con.length}</h4>${con.map(item).join("")}</div>`;
+}
+function mesaHtml(m,dx=0,dy=0){
+  const d=duenio(m.id);const w=m.red?Math.max(58,38+m.cap*4):76,h=m.red?w:56;
+  const ri=d?RES.indexOf(d):-1;const chica=d&&capRes(d)<d.pax;
+  return `<button type="button" class="mesa ${m.red?"red":""} ${m.extra?"extra":""} ${d?"ocupada":""} ${ri===sel&&sel!==null?"de-sel":""} ${chica?"chica":""}" style="left:${m.x+dx}px;top:${m.y+dy}px;width:${w}px;height:${h}px" data-mesa="${m.id}" title="${salNom(m.sal)} · mesa ${m.cod} · ${m.cap} lugares${d?" · "+d.n:""}"><span><b>${m.cod}</b><small class="cap">${d?d.pax+"/"+m.cap:m.cap+" lug."}</small>${d?`<small>${d.n.split(",")[0]}</small>`:""}</span></button>`;
+}
+function herramientas(salId){
+  return `<div class="herr"><button type="button" class="btn ev" data-extra="${salId||"g"}">+ Mesas del evento${salId?"":" (Galería)"}</button><button type="button" class="btn" data-auto>Ubicar automáticamente</button><button type="button" class="btn" data-limpiar>Desubicar todo</button><span class="ayuda">${sel===null?"Tocá una reserva de la lista y después las mesas.":"Tocá una o más mesas para «"+RES[sel].n+"» ("+RES[sel].pax+" pax). Tocá de nuevo para sacarla."}</span></div>
+  <div class="ley"><span><i style="background:var(--libre);border:1px solid var(--b)"></i>Libre</span><span><i style="background:var(--ocup)"></i>Ubicada</span><span><i style="background:var(--evs);border:1px dashed var(--ev)"></i>Mesa del evento</span><span><i style="box-shadow:0 0 0 2px var(--av)"></i>Le faltan lugares</span></div>`;
+}
+function zonaHtml(s,dx=0,dy=0,w,h){
+  const lug=MESAS.filter(m=>m.sal===s.id&&!duenio(m.id)).reduce((a,m)=>a+m.cap,0);
+  return `<div class="zona" style="left:${(dx||s.x)}px;top:${(dy||s.y)}px;width:${w||s.w}px;height:${h||s.h}px"><h5>${s.nombre}${s.extraSalon?'<small>(sumado al evento)</small>':""}<small>· ${lug} libres</small></h5></div>`;
+}
+function pintar(){
+  document.querySelectorAll(".opciones button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.op===op));
+  document.getElementById("desc").innerHTML=DESC[op];
+  const cab=`<div class="cab"><div><b>Fiesta de Año Nuevo</b> <span>· jue 31/12 · Cena · Restaurant + Galería</span></div><button type="button" class="btn" data-salon>+ Salón al evento</button></div>${contadores()}`;
+  let cuerpo="";
+  if(op==="A"){
+    const W=1012,H=392;
+    cuerpo=`<div class="cuerpo">${lista()}<div class="planos">${herramientas()}<div class="lienzo"><div class="mundo" style="width:${W}px;height:${H}px">${SAL.map(s=>zonaHtml(s)).join("")}${MESAS.map(m=>mesaHtml(m,SAL.find(s=>s.id===m.sal).x,SAL.find(s=>s.id===m.sal).y)).join("")}</div></div></div></div>`;
+  } else if(op==="B"){
+    const s=SAL.find(x=>x.id===salTab);
+    const tabs=SAL.map(x=>{const lib=MESAS.filter(m=>m.sal===x.id&&!duenio(m.id)).reduce((a,m)=>a+m.cap,0);return `<button type="button" data-tab="${x.id}" aria-pressed="${x.id===salTab}">${x.nombre}<small>${lib} libres</small></button>`}).join("");
+    cuerpo=`<div class="cuerpo">${lista()}<div class="planos"><div class="tabs">${tabs}</div>${herramientas(salTab)}<div class="lienzo"><div class="mundo" style="width:${s.w+32}px;height:${s.h+32}px">${zonaHtml(s,16,16)}${MESAS.filter(m=>m.sal===salTab).map(m=>mesaHtml(m,16,16)).join("")}</div></div></div></div>`;
+  } else {
+    const opcionesMesa=r=>SAL.map(s=>`<optgroup label="${s.nombre}">${MESAS.filter(m=>m.sal===s.id).map(m=>{const d=duenio(m.id);return `<option value="${m.id}" ${r.m[0]===m.id?"selected":""} ${d&&d!==r?"disabled":""}>${m.cod} · ${m.cap} lug.${m.extra?" (evento)":""}${d&&d!==r?" · "+d.n.split(",")[0]:""}</option>`}).join("")}</optgroup>`).join("");
+    cuerpo=`<div style="overflow-x:auto"><table class="tabla"><thead><tr><th>Pax</th><th>Reserva</th><th>Mesa</th><th>Ubicación</th></tr></thead><tbody>${RES.map((r,i)=>`<tr><td><b>${r.pax}</b></td><td>${r.n}</td><td><select data-sel="${i}"><option value="">Sin mesa</option>${opcionesMesa(r)}</select></td><td style="color:var(--s);font-size:12.5px">${dondeTxt(r)}${r.m.length&&capRes(r)<r.pax?' · <b style="color:var(--av)">faltan lugares</b>':""}</td></tr>`).join("")}</tbody></table></div>
+    <div class="herr"><button type="button" class="btn ev" data-extra="g">+ Mesas del evento</button><button type="button" class="btn" data-auto>Ubicar automáticamente</button><span class="ayuda">Vista previa del croquis para imprimir (una hoja por salón):</span></div>
+    <div class="croq">${SAL.map(s=>`<div class="hoja"><h6><span>${s.nombre}</span><span>${RES.filter(r=>r.m.some(id=>mesaDe(id).sal===s.id)).reduce((a,r)=>a+r.pax,0)} pax</span></h6>${RES.filter(r=>r.m.some(id=>mesaDe(id).sal===s.id)).map(r=>`<div><b>${r.m.map(id=>mesaDe(id).cod).join("+")}</b><span>${r.n}</span><span>${r.pax}</span></div>`).join("")||'<p style="margin:6px 0;color:#666">Sin reservas ubicadas.</p>'}</div>`).join("")}</div>`;
+  }
+  document.getElementById("panel").innerHTML=cab+cuerpo;
+}
+function auto(){
+  RES.forEach(r=>r.m=[]);
+  const orden=[...RES].sort((a,b)=>b.pax-a.pax);
+  for(const r of orden){
+    const libres=MESAS.filter(m=>!duenio(m.id)).sort((a,b)=>a.cap-b.cap);
+    const una=libres.find(m=>m.cap>=r.pax);
+    if(una){r.m=[una.id];continue;}
+    // juntar mesas del mismo salón, las más grandes primero
+    for(const s of SAL){const ms=libres.filter(m=>m.sal===s.id).sort((a,b)=>b.cap-a.cap);let tot=0,el=[];for(const m of ms){if(tot>=r.pax)break;el.push(m.id);tot+=m.cap;}if(tot>=r.pax){r.m=el;break;}}
+  }
+}
+document.querySelector(".opciones").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;op=b.dataset.op;sel=null;pintar();});
+document.getElementById("panel").addEventListener("click",e=>{
+  const r=e.target.closest("[data-res]");if(r){const i=+r.dataset.res;sel=sel===i?null:i;pintar();return;}
+  const m=e.target.closest("[data-mesa]");if(m){const id=m.dataset.mesa;const d=duenio(id);
+    if(sel===null){if(d){sel=RES.indexOf(d);}pintar();return;}
+    const res=RES[sel];if(d===res){res.m=res.m.filter(x=>x!==id);}else if(!d){res.m.push(id);}pintar();return;}
+  const t=e.target.closest("[data-tab]");if(t){salTab=t.dataset.tab;pintar();return;}
+  const x=e.target.closest("[data-extra]");if(x){agregarExtra(x.dataset.extra);pintar();return;}
+  if(e.target.closest("[data-auto]")){auto();sel=null;pintar();return;}
+  if(e.target.closest("[data-limpiar]")){RES.forEach(r=>r.m=[]);sel=null;pintar();return;}
+  if(e.target.closest("[data-salon]")){alertaSalon();}
+});
+function alertaSalon(){const b=document.querySelector("[data-salon]");b.textContent="En el sistema: elegís un salón y queda sumado solo para este evento";setTimeout(pintar,2200);}
+document.getElementById("panel").addEventListener("change",e=>{const s=e.target.closest("[data-sel]");if(!s)return;const r=RES[+s.dataset.sel];r.m=s.value?[s.value]:[];pintar();});
+const tb=document.getElementById("tema");
+const oscuro=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+tb.textContent=oscuro()?"Modo claro":"Modo oscuro";
+tb.addEventListener("click",()=>{const d=oscuro();document.documentElement.dataset.theme=d?"light":"dark";tb.textContent=d?"Modo oscuro":"Modo claro";});
+pintar();
+</script>
+</body>
+</html>

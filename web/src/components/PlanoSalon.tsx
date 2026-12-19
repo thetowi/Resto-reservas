@@ -141,14 +141,14 @@ function posicionPorDefecto(orden: number) {
 // unidas, 6 pax = 3 unidas, 8 pax = 4 unidas, etc.), así que se dibujan como
 // N cuadrados pegados en vez de uno solo agrandado (esPar=true; ladoPar es
 // el lado de cada cuadrado individual, numCuadrados cuántos hay en la fila).
-const GAP_PAR = 4;
+export const GAP_PAR = 4;
 
 // Dónde van el número y los pax en una mesa de cuadrados pegados: el
 // número en el centro del primer cuadrado (el de la izquierda, o el de
 // arriba si está girada) y los pax en el del lado, para que el texto no
 // quede cortado por la unión de las mesas. Devuelve los centros relativos
 // al centro de la mesa, ya girados. Null si no es una mesa de cuadrados.
-function etiquetasPar(dim: Dimensiones, rotacion: number) {
+export function etiquetasPar(dim: Dimensiones, rotacion: number) {
   if (!dim.esPar || dim.numCuadrados < 2) return null;
   const a = (rotacion * Math.PI) / 180;
   const centros = Array.from({ length: dim.numCuadrados }, (_, i) => {
@@ -158,7 +158,7 @@ function etiquetasPar(dim: Dimensiones, rotacion: number) {
   return { codigo: centros[0], pax: centros[1] };
 }
 
-interface Dimensiones {
+export interface Dimensiones {
   ancho: number;
   alto: number;
   esPar: boolean;
@@ -175,7 +175,7 @@ function ladoDeCapacidad(capacidad: number) {
   return Math.min(84, Math.max(46, 30 + capacidad * 5));
 }
 
-function dimensionesPorCapacidad(capacidad: number, forma: "redonda" | "cuadrada"): Dimensiones {
+export function dimensionesPorCapacidad(capacidad: number, forma: "redonda" | "cuadrada"): Dimensiones {
   if (forma === "cuadrada" && capacidad > 2) {
     const lado = ladoDeCapacidad(2);
     // Impar (3, 5, 7...): el último cuadrado de la fila queda con una sola
@@ -219,9 +219,9 @@ const SILLA_RADIO_EXTRA = 8; // separación mesa→silla, redonda
 // (ancho x alto): define el margen del <svg> que dibuja mesa+sillas, y
 // cuánto hay que correr para abajo el cartel con el nombre de la reserva
 // para que no le queden las sillas de abajo encima.
-const MARGEN_SILLAS = 26;
+export const MARGEN_SILLAS = 26;
 
-function sillasRedonda(radioMesa: number, n: number): Silla[] {
+export function sillasRedonda(radioMesa: number, n: number): Silla[] {
   const sillas: Silla[] = [];
   const dist = radioMesa + SILLA_RADIO_EXTRA;
   for (let i = 0; i < n; i++) {
@@ -259,7 +259,7 @@ function distribuirSillasRectangulo(w: number, h: number, n: number) {
   return { arriba, abajo, izquierda, derecha };
 }
 
-function sillasRectangulo(w: number, h: number, n: number): Silla[] {
+export function sillasRectangulo(w: number, h: number, n: number): Silla[] {
   const { arriba, abajo, izquierda, derecha } = distribuirSillasRectangulo(w, h, n);
   const sillas: Silla[] = [];
   const fraccion = (j: number, k: number) => -0.5 + (j + 0.5) / k;
@@ -284,7 +284,7 @@ function sillasRectangulo(w: number, h: number, n: number): Silla[] {
 // mesas) — generaliza el caso original de 2 cuadrados (4 pax) a cualquier
 // cantidad. Si la capacidad es impar, el último cuadrado se queda sin la
 // silla de abajo (ver comentario de dimensionesPorCapacidad).
-function sillasParUnido(w: number, ladoPar: number, capacidad: number): Silla[] {
+export function sillasParUnido(w: number, ladoPar: number, capacidad: number): Silla[] {
   const sillas: Silla[] = [];
   const centroCuadrado = (i: number) => -w / 2 + ladoPar / 2 + i * (ladoPar + GAP_PAR);
   const arriba = Math.ceil(capacidad / 2);
@@ -298,7 +298,7 @@ function sillasParUnido(w: number, ladoPar: number, capacidad: number): Silla[] 
   return sillas;
 }
 
-function SillaSvg({ silla }: { silla: Silla }) {
+export function SillaSvg({ silla }: { silla: Silla }) {
   const w = SILLA_ANCHO;
   const h = SILLA_ALTO;
   return (

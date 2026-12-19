@@ -518,6 +518,41 @@ namespace Barrancas.Api.Migrations
                     b.ToTable("Mesas");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.MesaAgregadaTurno", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<int>("MesaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SalonId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Turno")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MesaId")
+                        .IsUnique();
+
+                    b.HasIndex("SalonId");
+
+                    b.HasIndex("Fecha", "Turno", "SalonId");
+
+                    b.ToTable("MesasAgregadasTurno");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.MesaReducida", b =>
                 {
                     b.Property<int>("Id")
@@ -584,6 +619,39 @@ namespace Barrancas.Api.Migrations
                     b.HasIndex("VentaEventoId");
 
                     b.ToTable("PagosVenta");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.PosicionMesaTurno", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<int>("MesaId")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("PosX")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("PosY")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Turno")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MesaId");
+
+                    b.HasIndex("Fecha", "Turno", "MesaId")
+                        .IsUnique();
+
+                    b.ToTable("PosicionesMesaTurno");
                 });
 
             modelBuilder.Entity("Barrancas.Api.Models.RenombreMesaTurno", b =>
@@ -891,6 +959,30 @@ namespace Barrancas.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Salones");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.SalonEvento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EventoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SalonId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SalonId");
+
+                    b.HasIndex("EventoId", "SalonId")
+                        .IsUnique();
+
+                    b.ToTable("SalonesEvento");
                 });
 
             modelBuilder.Entity("Barrancas.Api.Models.Sector", b =>
@@ -1377,6 +1469,25 @@ namespace Barrancas.Api.Migrations
                     b.Navigation("Sector");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.MesaAgregadaTurno", b =>
+                {
+                    b.HasOne("Barrancas.Api.Models.Mesa", "Mesa")
+                        .WithMany()
+                        .HasForeignKey("MesaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Barrancas.Api.Models.Salon", "Salon")
+                        .WithMany()
+                        .HasForeignKey("SalonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Mesa");
+
+                    b.Navigation("Salon");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.MesaReducida", b =>
                 {
                     b.HasOne("Barrancas.Api.Models.Mesa", "Mesa")
@@ -1405,6 +1516,17 @@ namespace Barrancas.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("VentaEvento");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.PosicionMesaTurno", b =>
+                {
+                    b.HasOne("Barrancas.Api.Models.Mesa", "Mesa")
+                        .WithMany()
+                        .HasForeignKey("MesaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Mesa");
                 });
 
             modelBuilder.Entity("Barrancas.Api.Models.RenombreMesaTurno", b =>
@@ -1470,6 +1592,25 @@ namespace Barrancas.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Reserva");
+
+                    b.Navigation("Salon");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.SalonEvento", b =>
+                {
+                    b.HasOne("Barrancas.Api.Models.Evento", "Evento")
+                        .WithMany()
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Barrancas.Api.Models.Salon", "Salon")
+                        .WithMany()
+                        .HasForeignKey("SalonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Evento");
 
                     b.Navigation("Salon");
                 });
