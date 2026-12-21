@@ -332,6 +332,72 @@ namespace Barrancas.Api.Migrations
                     b.ToTable("Esperas");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.EstadiaCochera", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly?>("CheckOut")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("Egreso")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("EgresoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Habitacion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Huesped")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTime>("Ingreso")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("IngresoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("LlaveEnTablero")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Lugar")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Modelo")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Patente")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Egreso");
+
+                    b.HasIndex("Lugar")
+                        .IsUnique()
+                        .HasFilter("\"Egreso\" IS NULL");
+
+                    b.ToTable("EstadiasCochera");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.Evento", b =>
                 {
                     b.Property<int>("Id")
@@ -586,6 +652,58 @@ namespace Barrancas.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("MesasReducidas");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.MovimientoCochera", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EstadiaCocheraId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Habitacion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("LlaveEnTablero")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Lugar")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("LugarAnterior")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Patente")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UsuarioNombre")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstadiaCocheraId");
+
+                    b.HasIndex("Fecha");
+
+                    b.ToTable("MovimientosCochera");
                 });
 
             modelBuilder.Entity("Barrancas.Api.Models.PagoVenta", b =>
@@ -1505,6 +1623,17 @@ namespace Barrancas.Api.Migrations
                     b.Navigation("Mesa");
 
                     b.Navigation("Salon");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.MovimientoCochera", b =>
+                {
+                    b.HasOne("Barrancas.Api.Models.EstadiaCochera", "EstadiaCochera")
+                        .WithMany()
+                        .HasForeignKey("EstadiaCocheraId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EstadiaCochera");
                 });
 
             modelBuilder.Entity("Barrancas.Api.Models.PagoVenta", b =>

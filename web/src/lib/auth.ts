@@ -43,6 +43,12 @@ export function esAdmin(): boolean {
   return getRol() === "admin";
 }
 
+// Recepción: tiene lo mismo que Staff (todo lo que no es admin queda
+// limitado igual) y además la Cochera, que es solo suya.
+export function esRecepcion(): boolean {
+  return getRol() === "recepcion";
+}
+
 // El Id del usuario conectado, del token (claim «sub», ver
 // api/Services/TokenService.cs): para saber qué reservas cargó él.
 export function getUsuarioId(): number | null {

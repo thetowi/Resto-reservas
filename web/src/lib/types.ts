@@ -6,7 +6,9 @@ export type Turno = "almuerzo" | "cena" | "merienda";
 
 // admin: administra mesas/plano y cuentas de login, y ve los reportes.
 // staff: carga reservas, lista de espera, y ve el plano en modo lectura.
-export type Rol = "admin" | "staff";
+// recepcion: lo mismo que staff y además la Cochera de huéspedes, que es solo
+// suya (ver api/Models/Rol.cs).
+export type Rol = "admin" | "staff" | "recepcion";
 
 // Un salón del restaurante (Restaurant, Bar, Aqua Bar, etc): una sección con
 // sus propias mesas, plano y reservas independientes. Ver el selector en
@@ -600,4 +602,54 @@ export interface UbicacionEvento {
   salones: number[];
   mesas: MesaUbicacion[];
   reservas: ReservaUbicacion[];
+}
+
+// ---- Cochera de huéspedes (solo el rol recepcion; api/Controllers/CocheraController.cs)
+export type TipoVehiculo = "hatchback" | "sedan" | "suv" | "pickup" | "moto";
+
+export interface VehiculoCochera {
+  id: number;
+  lugar: number;
+  patente: string;
+  tipo: TipoVehiculo;
+  color: string; // id de lib/cochera/disposicion.ts → COLORES
+  modelo: string | null;
+  habitacion: string;
+  huesped: string | null;
+  checkOut: string | null; // yyyy-mm-dd
+  // true: la llave está en el tablero de recepción; false: la tiene el huésped.
+  llaveEnTablero: boolean;
+  ingreso: string; // ISO (UTC)
+}
+
+export type TipoMovimientoCochera = "ingreso" | "salida" | "llaveEntregada" | "llaveRecibida" | "mudanza";
+
+export interface MovimientoCochera {
+  id: number;
+  fecha: string; // ISO (UTC)
+  tipo: TipoMovimientoCochera;
+  estadiaId: number;
+  patente: string;
+  habitacion: string;
+  lugar: number;
+  lugarAnterior: number | null;
+  llaveEnTablero: boolean;
+  usuario: string | null;
+}
+
+export interface Cochera {
+  lugares: number;
+  hoy: string; // yyyy-mm-dd, hora de Argentina
+  vehiculos: VehiculoCochera[];
+  movimientos: MovimientoCochera[]; // los de hoy, el más nuevo primero
+}
+
+export interface DatosVehiculoCochera {
+  patente: string;
+  tipo: TipoVehiculo;
+  color: string;
+  modelo: string | null;
+  habitacion: string;
+  huesped: string | null;
+  checkOut: string | null;
 }

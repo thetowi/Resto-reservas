@@ -8,8 +8,12 @@ namespace Barrancas.Api.Models;
 // hora, tildes, filas, lista de espera ni la configuración. En ventas de
 // eventos carga nuevas y edita solo las suyas; Reservas web y el plano los
 // ve en modo lectura. Ver ReservasController y EventosController.
+// Recepcion (21/12/2026): lo mismo que Staff (todo lo que no es Admin queda
+// limitado igual) y además la Cochera de huéspedes, que es solo suya: ni
+// Admin ni Staff la ven (CocheraController).
 public enum Rol
 {
     Staff = 0,
     Admin = 1,
+    Recepcion = 2,
 }

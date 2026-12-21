@@ -2,6 +2,8 @@ import { getLlave, getToken, cerrarSesion, setToken } from "./auth";
 import type { Dieta } from "./dieta";
 import type {
   CalendarioDia,
+  Cochera,
+  DatosVehiculoCochera,
   DispositivoSesion,
   ChequeoSolicitud,
   DatosRestaurante,
@@ -19,6 +21,7 @@ import type {
   Reserva,
   ReservaWeb,
   ResumenReservasWeb,
+  Rol,
   Salon,
   Sector,
   Turno,
@@ -584,7 +587,7 @@ export function getUsuarios() {
   return request<UsuarioCuenta[]>("/api/usuarios");
 }
 
-export function crearUsuario(nombre: string, username: string, password: string, rol: "admin" | "staff") {
+export function crearUsuario(nombre: string, username: string, password: string, rol: Rol) {
   return request<UsuarioCuenta[]>("/api/usuarios", {
     method: "POST",
     body: JSON.stringify({ nombre, username, password, rol }),
@@ -593,7 +596,7 @@ export function crearUsuario(nombre: string, username: string, password: string,
 
 export function patchUsuario(
   id: number,
-  payload: Partial<{ nombre: string; rol: "admin" | "staff"; activo: boolean; password: string }>,
+  payload: Partial<{ nombre: string; rol: Rol; activo: boolean; password: string }>,
 ) {
   return request<UsuarioCuenta[]>(`/api/usuarios/${id}`, {
     method: "PATCH",
@@ -884,4 +887,31 @@ export function cambiarMesaUbicacion(
 
 export function quitarMesaUbicacion(eventoId: number, mesaId: number) {
   return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/mesas/${mesaId}`, { method: "DELETE" });
+}
+
+// --- Cochera de huéspedes (solo el rol recepcion) ---
+// Todas devuelven la cochera entera (vehículos adentro y movimientos de hoy).
+
+export function getCochera() {
+  return request<Cochera>("/api/cochera");
+}
+
+export function ingresarCochera(datos: DatosVehiculoCochera & { lugar: number; llaveEnTablero: boolean }) {
+  return request<Cochera>("/api/cochera/ingresos", { method: "POST", body: JSON.stringify(datos) });
+}
+
+export function salidaCochera(vehiculoId: number) {
+  return request<Cochera>(`/api/cochera/vehiculos/${vehiculoId}/salida`, { method: "POST" });
+}
+
+export function corregirCochera(vehiculoId: number, datos: DatosVehiculoCochera) {
+  return request<Cochera>(`/api/cochera/vehiculos/${vehiculoId}/datos`, { method: "PUT", body: JSON.stringify(datos) });
+}
+
+export function moverCochera(vehiculoId: number, lugar: number) {
+  return request<Cochera>(`/api/cochera/vehiculos/${vehiculoId}/lugar`, { method: "PUT", body: JSON.stringify({ lugar }) });
+}
+
+export function llaveCochera(vehiculoId: number, enTablero: boolean) {
+  return request<Cochera>(`/api/cochera/vehiculos/${vehiculoId}/llave`, { method: "PUT", body: JSON.stringify({ enTablero }) });
 }

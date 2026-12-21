@@ -37,6 +37,8 @@ public class BarrancasDbContext : DbContext
     public DbSet<SalonEvento> SalonesEvento => Set<SalonEvento>();
     public DbSet<MesaAgregadaTurno> MesasAgregadasTurno => Set<MesaAgregadaTurno>();
     public DbSet<PosicionMesaTurno> PosicionesMesaTurno => Set<PosicionMesaTurno>();
+    public DbSet<EstadiaCochera> EstadiasCochera => Set<EstadiaCochera>();
+    public DbSet<MovimientoCochera> MovimientosCochera => Set<MovimientoCochera>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -288,6 +290,31 @@ public class BarrancasDbContext : DbContext
             e.HasOne(x => x.Mesa)
                 .WithMany()
                 .HasForeignKey(x => x.MesaId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Cochera de huéspedes (ver Models/EstadiaCochera.cs): un solo
+        // vehículo adentro por lugar (los que ya salieron no cuentan).
+        modelBuilder.Entity<EstadiaCochera>(e =>
+        {
+            e.HasIndex(x => x.Lugar).IsUnique().HasFilter("\"Egreso\" IS NULL");
+            e.HasIndex(x => x.Egreso);
+            e.Property(x => x.Patente).HasMaxLength(12);
+            e.Property(x => x.Color).HasMaxLength(20);
+            e.Property(x => x.Modelo).HasMaxLength(60);
+            e.Property(x => x.Habitacion).HasMaxLength(20);
+            e.Property(x => x.Huesped).HasMaxLength(80);
+        });
+
+        modelBuilder.Entity<MovimientoCochera>(e =>
+        {
+            e.HasIndex(x => x.Fecha);
+            e.Property(x => x.Patente).HasMaxLength(12);
+            e.Property(x => x.Habitacion).HasMaxLength(20);
+            e.Property(x => x.UsuarioNombre).HasMaxLength(80);
+            e.HasOne(x => x.EstadiaCochera)
+                .WithMany()
+                .HasForeignKey(x => x.EstadiaCocheraId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

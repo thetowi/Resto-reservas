@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ResumenDieta } from "./Dieta";
 import TurnoCerrado, { Persiana } from "./TurnoCerrado";
 import { ApiError, crearReserva, reducirSalonPorTurno, toggleCierre } from "@/lib/api";
+import { getRol } from "@/lib/auth";
 import type { Espera, FechaCerradaWeb, Mesa, Salon, Turno, TurnoData } from "@/lib/types";
 import { excedioTolerancia, toleranciaDe } from "@/lib/tolerancia";
 import EsperaPanel from "./EsperaPanel";
@@ -320,7 +321,7 @@ export default function ShiftSection({
                 <path d="M8 11V8a4 4 0 0 1 8 0v3" />
               </svg>
               <span>
-                <b>Usuario Staff.</b> Podés cargar reservas en las filas vacías y cambiar o vaciar las que cargaste vos (las marcadas «Tuya»).
+                <b>Usuario {getRol() === "recepcion" ? "Recepción" : "Staff"}.</b> Podés cargar reservas en las filas vacías y cambiar o vaciar las que cargaste vos (las marcadas «Tuya»).
                 Las reservas de otros usuarios quedan en gris y bloqueadas: para cambiarlas, o para mesas y tildes, pedíselo a un administrador.
               </span>
             </div>

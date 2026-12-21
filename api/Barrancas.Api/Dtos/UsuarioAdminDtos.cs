@@ -4,7 +4,7 @@ namespace Barrancas.Api.Dtos;
 
 // Administracion de cuentas de login (ver Models/Usuario.cs), exclusiva del
 // rol Admin (UsuariosController): quien puede entrar a la app y con que
-// permisos (Admin o Staff).
+// permisos (Admin, Staff o Recepcion).
 
 public record UsuarioDto(int Id, string Nombre, string Username, Rol Rol, bool Activo, int Orden);
 

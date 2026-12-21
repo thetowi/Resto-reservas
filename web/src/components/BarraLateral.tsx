@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { getResumenReservasWeb, salirEnServidor } from "@/lib/api";
-import { cerrarSesion, esAdmin, getLlave, getNombre, haySesion } from "@/lib/auth";
+import { cerrarSesion, esAdmin, esRecepcion, getLlave, getNombre, haySesion } from "@/lib/auth";
 import { apagarAvisosLocal, endpointLocal, sincronizarAvisos } from "@/lib/push";
 import { guardarVistoWeb, leerVistoWeb, textoAvisosWeb } from "@/lib/avisosWeb";
 import { NOMBRE_CLIENTE, RUBRO_CLIENTE, introMarcaVista, marcarIntroMarcaVista } from "@/lib/marca";
@@ -55,9 +55,19 @@ function contextoPlano() {
   }
 }
 
-type Icono = "campana" | "reloj" | "reservas" | "web" | "mapa" | "reportes" | "imprimir" | "mesas" | "salones" | "eventos" | "fechas" | "restaurante" | "usuarios" | "chinche" | "llave" | "luna" | "sol" | "salir";
+// La Cochera no aparece en el menú por ahora: se entra con el link /cochera.
+const MOSTRAR_COCHERA = false;
+
+type Icono = "auto" | "campana" | "reloj" | "reservas" | "web" | "mapa" | "reportes" | "imprimir" | "mesas" | "salones" | "eventos" | "fechas" | "restaurante" | "usuarios" | "chinche" | "llave" | "luna" | "sol" | "salir";
 
 const TRAZOS: Record<Icono, React.ReactNode> = {
+  auto: (
+    <>
+      <path d="M5 17H3v-4.5L5.3 7.8A2 2 0 0 1 7.1 7h9.8a2 2 0 0 1 1.8.8L21 12.5V17h-2M9 17h6M3 12.5h18" />
+      <circle cx="7" cy="17" r="2" />
+      <circle cx="17" cy="17" r="2" />
+    </>
+  ),
   reloj: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -182,6 +192,7 @@ export default function BarraLateral() {
   const pathname = usePathname();
   const raiz = useRef<HTMLElement>(null);
   const [admin, setAdmin] = useState(false);
+  const [recepcion, setRecepcion] = useState(false);
   const [nombre, setNombre] = useState<string | null>(null);
   const [fija, setFija] = useState(false);
   const [tocada, setTocada] = useState(false);
@@ -199,6 +210,7 @@ export default function BarraLateral() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setAdmin(esAdmin());
+    setRecepcion(esRecepcion());
     setNombre(getNombre());
     setFija(leerFija());
     setTema(temaActual());
@@ -362,6 +374,10 @@ export default function BarraLateral() {
       },
     },
   ];
+  // Recepción: la Cochera de huéspedes, que es solo de ese rol (app/cochera).
+  // Oculta por ahora (pedido del 21/12/2026): se entra solo con el link
+  // /cochera. Para volver a mostrarla, poner MOSTRAR_COCHERA en true.
+  if (MOSTRAR_COCHERA && recepcion) hoy.splice(1, 0, { icono: "auto", texto: "Cochera", href: "/cochera", activo: pathname.startsWith("/cochera") });
   // Staff: Eventos para llegar rápido a las ventas (app/eventos; el admin los
   // arma desde Configuración → Eventos).
   if (!admin) hoy.push({ icono: "eventos", texto: "Eventos", href: "/eventos", activo: pathname.startsWith("/eventos") });
@@ -395,8 +411,9 @@ export default function BarraLateral() {
     if (enPanel) window.dispatchEvent(new CustomEvent(EVENTO_VISTA, { detail: v }));
     else router.push(v === "mesas" ? "/?vista=mesas" : "/");
   }
-  // En el celular, Eventos del Staff va en «Más» (la barra de abajo no tiene lugar).
-  const eventosStaff = hoy.filter((it) => it.icono === "eventos");
+  // En el celular, la Cochera y Eventos del Staff van en «Más» (la barra de
+  // abajo no tiene lugar).
+  const eventosStaff = hoy.filter((it) => it.icono === "auto" || it.icono === "eventos");
   const enMas = [...eventosStaff, ...informes, ...configuracion].some((it) => it.activo) || pathname.startsWith("/cambiar-password") || pathname.startsWith("/dispositivos");
 
   return (
@@ -446,7 +463,7 @@ export default function BarraLateral() {
             <span className="bl-avatar">{(nombre ?? "?").trim().charAt(0).toUpperCase()}</span>
             <span>
               <b>{nombre ?? "Usuario"}</b>
-              <small>{admin ? "Admin" : "Equipo"}</small>
+              <small>{admin ? "Admin" : recepcion ? "Recepción" : "Equipo"}</small>
             </span>
           </div>
           <AvisosDispositivo />
@@ -591,7 +608,7 @@ export default function BarraLateral() {
           <span className="bl-avatar">{(nombre ?? "?").trim().charAt(0).toUpperCase()}</span>
           <span className="bl-texto">
             {nombre ?? "Usuario"}
-            <small>{admin ? "Admin" : "Equipo"}</small>
+            <small>{admin ? "Admin" : recepcion ? "Recepción" : "Equipo"}</small>
           </span>
         </button>
       </div>
