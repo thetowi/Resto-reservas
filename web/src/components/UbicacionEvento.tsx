@@ -122,10 +122,10 @@ function cajaVisible(m: MesaU, x = m.x, y = m.y) {
   const h = parada ? d.ancho : d.alto;
   return { x: x + (d.ancho - w) / 2, y: y + (d.alto - h) / 2, w, h };
 }
-// Pegar mesas: a cuántos px del borde de otra mesa se pega sola, y cuáles
-// se pueden pegar (las redondas, las mitades de una dividida y las que
-// tiene otra reserva del salón, no).
-const IMAN = 18;
+// Pegar mesas: a cuántos px del borde de otra mesa se pega sola (soltada
+// encima de otra, también), y cuáles se pueden pegar (las redondas, las
+// mitades de una dividida y las que tiene otra reserva del salón, no).
+const IMAN = 30;
 const pegable = (m: MesaU) => m.forma === "cuadrada" && !m.ocupada && !m.base;
 type Lado = "h" | "v";
 
@@ -528,9 +528,10 @@ export default function UbicacionEvento({
   }
 
   // La mesa pegable más cerca de la que se arrastra (con la caja de la
-  // arrastrada en p): si algún borde queda a menos de IMAN, dónde tiene que
-  // quedar para estar pegada (con la misma separación que los cuadrados de
-  // una mesa) y de qué lado ("h": a la izquierda o derecha; "v": arriba o abajo).
+  // arrastrada en p): si algún borde queda a menos de IMAN, o si quedó
+  // encima de otra, dónde tiene que quedar para estar pegada (con la misma
+  // separación que los cuadrados de una mesa, del lado que menos la corra)
+  // y de qué lado ("h": a la izquierda o derecha; "v": arriba o abajo).
   function buscarIman(mesaId: string, p: { x: number; y: number }) {
     const m = porId.get(mesaId);
     if (!m || !pegable(m)) return null;
@@ -539,20 +540,26 @@ export default function UbicacionEvento({
     for (const q of mesas) {
       if (q.id === mesaId || q.salonId !== m.salonId || !pegable(q)) continue;
       const T = cajaVisible(q);
-      const enFila = Math.min(D.y + D.h, T.y + T.h) - Math.max(D.y, T.y) > 16;
-      const enColumna = Math.min(D.x + D.w, T.x + T.w) - Math.max(D.x, T.x) > 16;
+      const cruceX = Math.min(D.x + D.w, T.x + T.w) - Math.max(D.x, T.x);
+      const cruceY = Math.min(D.y + D.h, T.y + T.h) - Math.max(D.y, T.y);
+      const encima = cruceX > 0 && cruceY > 0;
+      // Soltada encima: se pega a lo largo de la mesa quieta (punta con
+      // punta), que es como se arma una mesa larga.
+      const acostada = T.w >= T.h;
+      const enFila = encima ? acostada : cruceY > 16;
+      const enColumna = encima ? !acostada : cruceX > 16;
       const casos: { g: number; vx: number; vy: number; lado: Lado }[] = [];
       if (enFila) {
-        const vy = Math.abs(D.y - T.y) < 16 ? T.y : D.y;
+        const vy = encima || Math.abs(D.y - T.y) < 24 ? T.y : D.y;
         casos.push({ g: Math.abs(T.x - GAP_PAR - D.w - D.x), vx: T.x - GAP_PAR - D.w, vy, lado: "h" });
         casos.push({ g: Math.abs(T.x + T.w + GAP_PAR - D.x), vx: T.x + T.w + GAP_PAR, vy, lado: "h" });
       }
       if (enColumna) {
-        const vx = Math.abs(D.x - T.x) < 16 ? T.x : D.x;
+        const vx = encima || Math.abs(D.x - T.x) < 24 ? T.x : D.x;
         casos.push({ g: Math.abs(T.y - GAP_PAR - D.h - D.y), vx, vy: T.y - GAP_PAR - D.h, lado: "v" });
         casos.push({ g: Math.abs(T.y + T.h + GAP_PAR - D.y), vx, vy: T.y + T.h + GAP_PAR, lado: "v" });
       }
-      for (const c of casos) if (c.g < IMAN && (!mejor || c.g < mejor.g)) mejor = { ...c, quieta: q.id };
+      for (const c of casos) if ((c.g < IMAN || encima) && (!mejor || c.g < mejor.g)) mejor = { ...c, quieta: q.id };
     }
     if (!mejor) return null;
     return { quieta: mejor.quieta, lado: mejor.lado, p: { x: Math.round(mejor.vx - (D.x - p.x)), y: Math.round(mejor.vy - (D.y - p.y)) } };
@@ -1418,7 +1425,11 @@ function MenuMesa({
           </button>
         </div>
       )}
-      {m.unida && <p className="ue-menu-nota">Unida con {conY(m.unida.split(" + ").slice(1))}. Para sumar otra, arrastrala hasta que quede pegada.</p>}
+      {m.unida ? (
+        <p className="ue-menu-nota">Unida con {conY(m.unida.split(" + ").slice(1))}. Para sumar otra, arrastrala hasta que quede pegada.</p>
+      ) : (
+        pegable(m) && <p className="ue-menu-nota">Para unirla con otra, arrastrala hasta que quede pegada.</p>
+      )}
       <div className="ue-menu-acc">
         {onSeparar ? (
           <button type="button" className="rojo" onClick={onSeparar}>
