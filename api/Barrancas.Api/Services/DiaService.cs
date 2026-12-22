@@ -165,6 +165,16 @@ public class DiaService
             .Select(a => a.MesaId)
             .ToListAsync()).ToHashSet();
 
+        // Mesas pegadas para un evento en este turno (ver Models/
+        // UnionMesaTurno.cs): se ve la mesa larga y se ocultan las piezas.
+        var uniones = await _db.UnionesMesaTurno
+            .AsNoTracking()
+            .Include(u => u.Piezas)
+            .Where(u => u.Fecha == fecha && u.Turno == turno && u.SalonId == salonId)
+            .ToListAsync();
+        var unidas = uniones.Select(u => u.MesaUnidaId).ToHashSet();
+        var piezasOcultas = uniones.SelectMany(u => u.Piezas.Select(p => p.MesaId)).ToHashSet();
+
         // Renombres activos para este turno puntual (ver Models/
         // RenombreMesaTurno.cs): mesaId -> codigo nuevo a mostrar. No ocultan
         // ni crean ninguna mesa (a diferencia de divisiones): solo cambian
@@ -175,8 +185,8 @@ public class DiaService
 
         var mesas = await _db.Mesas
             .Where(m => m.SalonId == salonId)
-            .Where(m => !m.EsTemporal || hijasActivas.Contains(m.Id) || agregadas.Contains(m.Id))
-            .Where(m => !basesDivididas.Contains(m.Id))
+            .Where(m => !m.EsTemporal || hijasActivas.Contains(m.Id) || agregadas.Contains(m.Id) || unidas.Contains(m.Id))
+            .Where(m => !basesDivididas.Contains(m.Id) && !piezasOcultas.Contains(m.Id))
             .OrderBy(m => m.Orden)
             .Select(m => new MesaDto(
                 m.Id,
@@ -206,6 +216,19 @@ public class DiaService
                 ? m with { Codigo = codigoNuevo, CodigoOriginal = m.Codigo }
                 : m)
             .ToList();
+
+        // Una mesa larga dice qué mesas la forman (la principal primero), con
+        // el número que tienen en este turno.
+        if (uniones.Count > 0)
+        {
+            var idsPiezas = piezasOcultas.ToList();
+            var codigos = await _db.Mesas.Where(m => idsPiezas.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Codigo);
+            var texto = uniones.ToDictionary(
+                u => u.MesaUnidaId,
+                u => string.Join(" + ", UnionesMesa.PiezasEnOrden(u)
+                    .Select(id => renombres.GetValueOrDefault(id) ?? codigos.GetValueOrDefault(id) ?? "?")));
+            mesas = mesas.Select(m => texto.TryGetValue(m.Id, out var t) ? m with { UnidaCon = t } : m).ToList();
+        }
 
         // Mesas reducidas para este turno puntual (ver "Reducir salón" /
         // ReduccionesController, Models/MesaReducida.cs): no se ocultan ni

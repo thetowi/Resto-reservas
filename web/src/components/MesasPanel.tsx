@@ -11,6 +11,7 @@ import {
   unirMesaPorTurno,
 } from "@/lib/api";
 import type { Mesa, Reserva, SectorTurno, Turno } from "@/lib/types";
+import { etiquetaLugares, punterasDelTurno, sumaPunteras, textoPunteras } from "@/lib/punteras";
 import { useConfirm } from "./ConfirmProvider";
 
 interface Props {
@@ -80,7 +81,10 @@ export default function MesasPanel({
   // y mitades, temporales o permanentes) salvo las reducidas: la lista que
   // llega por props ya viene filtrada por turno desde el backend, asi que
   // sumar el resto es correcto sin duplicar nada.
-  const totalPax = mesasDisponibles.reduce((acc, m) => acc + m.capacidad, 0);
+  // Las punteras que se sumaron solas este turno (ver lib/punteras.ts) son
+  // lugares de verdad: también cuentan.
+  const punteras = punterasDelTurno(reservas, mesasDisponibles);
+  const totalPax = mesasDisponibles.reduce((acc, m) => acc + m.capacidad, 0) + sumaPunteras(punteras);
 
   // El panel se muestra ordenado de menor a mayor por número de mesa (no por
   // el orden estructural de /admin/mesas, que puede no coincidir — por
@@ -270,16 +274,19 @@ export default function MesasPanel({
     const colorGrupo = colorDeGrupo.get(m.id);
     const pedida = pedidas.has(m.id) && !colorGrupo;
     const reserva = reservas.find((r) => r.mesaIds.includes(m.id));
-    const puedeDividir = m.mesaPadreId === null && m.capacidad >= 2;
+    // Una mesa larga de un evento se separa desde Ubicaciones, no se divide.
+    const puedeDividir = m.mesaPadreId === null && m.capacidad >= 2 && !m.unidaCon;
     // Solo una mitad TEMPORAL (creada por esta misma feature) ofrece
     // "Unir" — una division permanente de /admin/mesas no se deshace
     // desde acá.
     const puedeUnir = m.esTemporal && m.mesaPadreId !== null;
+    const enPunta = punteras.get(m.id) ?? 0;
+    const unida = m.unidaCon ? ` (unida: ${m.unidaCon})` : "";
     const titulo = ocupada
-      ? `Mesa ${m.codigo} — ${m.capacidad} pax — ocupada (${reserva?.nombre || "reserva"})${pedida ? ", pedida puntualmente" : ""}`
+      ? `Mesa ${m.codigo}${unida} — ${m.capacidad} pax${enPunta ? ` + ${textoPunteras(enPunta)}` : ""} — ocupada (${reserva?.nombre || "reserva"})${pedida ? ", pedida puntualmente" : ""}`
       : walkIn
-        ? `Mesa ${m.codigo} — ${m.capacidad} pax — ocupada por un walk-in: tocá para liberarla`
-        : `Mesa ${m.codigo} — ${m.capacidad} pax — libre`;
+        ? `Mesa ${m.codigo}${unida} — ${m.capacidad} pax — ocupada por un walk-in: tocá para liberarla`
+        : `Mesa ${m.codigo}${unida} — ${m.capacidad} pax — libre`;
     return (
       <div key={m.id} className="relative">
         <button
@@ -297,7 +304,7 @@ export default function MesasPanel({
           } ${pedida ? "mesa-pedida-oro" : ""}`}
         >
           {m.codigo}
-          <span className="block text-[9px] font-normal opacity-75">{m.capacidad}p</span>
+          <span className="block text-[9px] font-normal opacity-75">{etiquetaLugares(m.capacidad, enPunta)}</span>
         </button>
         {pedida && (
           <span className="sello-pedida" aria-hidden="true">
@@ -333,7 +340,7 @@ export default function MesasPanel({
                 <button
                   type="button"
                   disabled={!puedeDividir}
-                  title={puedeDividir ? undefined : "No hay pax suficientes para dividir esta mesa"}
+                  title={puedeDividir ? undefined : m.unidaCon ? "Es una mesa unida del evento: se separa desde Ubicaciones" : "No hay pax suficientes para dividir esta mesa"}
                   onClick={() => onAbrirDividir(m)}
                   className="block w-full rounded-md px-2.5 py-1.5 text-left text-xs text-tinta hover:bg-arena-suave disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                 >

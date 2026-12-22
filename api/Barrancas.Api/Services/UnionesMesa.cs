@@ -1,0 +1,54 @@
+using Barrancas.Api.Data;
+using Barrancas.Api.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Barrancas.Api.Services;
+
+/// <summary>
+/// Mesas pegadas para un evento (ver Models/UnionMesaTurno.cs): lo que
+/// comparten la pestaña Ubicaciones (separar, «Restaurar plano») y el
+/// borrado de un evento.
+/// </summary>
+public static class UnionesMesa
+{
+    public static Task<List<UnionMesaTurno>> DelTurnoAsync(BarrancasDbContext db, DateOnly fecha, Turno turno, IEnumerable<int> salones)
+    {
+        var ids = salones.ToList();
+        return db.UnionesMesaTurno
+            .Include(u => u.Piezas)
+            .Where(u => u.Fecha == fecha && u.Turno == turno && ids.Contains(u.SalonId))
+            .ToListAsync();
+    }
+
+    /// <summary>Las piezas de una mesa larga, la principal primero.</summary>
+    public static List<int> PiezasEnOrden(UnionMesaTurno u) =>
+        u.Piezas.OrderBy(p => p.MesaId == u.MesaPrincipalId ? 0 : 1).ThenBy(p => p.Id).Select(p => p.MesaId).ToList();
+
+    /// <summary>
+    /// Separa una mesa larga: la reserva sentada ahí queda en todas sus
+    /// piezas (así no pierde lugar), un walk-in pasa a la principal y se
+    /// borra la mesa larga con su unión. No guarda: lo hace quien llama.
+    /// </summary>
+    public static async Task SepararAsync(BarrancasDbContext db, UnionMesaTurno u)
+    {
+        var piezas = PiezasEnOrden(u);
+        var sentadas = await db.ReservaMesas.Where(rm => rm.MesaId == u.MesaUnidaId).ToListAsync();
+        foreach (var rm in sentadas)
+        {
+            var ya = await db.ReservaMesas.Where(x => x.ReservaId == rm.ReservaId).Select(x => x.MesaId).ToListAsync();
+            db.ReservaMesas.Remove(rm);
+            foreach (var p in piezas.Where(p => !ya.Contains(p)))
+            {
+                db.ReservaMesas.Add(new ReservaMesa { ReservaId = rm.ReservaId, MesaId = p });
+            }
+        }
+        foreach (var w in await db.WalkIns.Where(w => w.MesaId == u.MesaUnidaId).ToListAsync())
+        {
+            w.MesaId = u.MesaPrincipalId;
+        }
+        db.PiezasUnionMesa.RemoveRange(u.Piezas);
+        db.UnionesMesaTurno.Remove(u);
+        var mesa = await db.Mesas.FirstOrDefaultAsync(m => m.Id == u.MesaUnidaId);
+        if (mesa is not null) db.Mesas.Remove(mesa);
+    }
+}

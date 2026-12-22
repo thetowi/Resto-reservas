@@ -99,7 +99,9 @@ public record DiaDto(DateOnly Fecha, TurnoDataDto Almuerzo, TurnoDataDto Cena, T
 // MesaReducida): el frontend la saca de "Mesas disponibles" sin tocar el
 // resto (sigue en Meta.mesas y en el plano normalmente).
 // SectorId: el sector del salón en el que está la mesa (ver Models/Sector.cs).
-public record MesaDto(int Id, string Codigo, int Capacidad, int? MesaPadreId, int Orden, double? PosX, double? PosY, int SalonId, bool EsTemporal, FormaMesa Forma, bool Fijada, int Rotacion, string? CodigoOriginal = null, bool Reducida = false, int? SectorId = null);
+// UnidaCon: si es una mesa larga de un evento (ver Models/UnionMesaTurno.cs),
+// las mesas que la forman, «45 + 46 + 47».
+public record MesaDto(int Id, string Codigo, int Capacidad, int? MesaPadreId, int Orden, double? PosX, double? PosY, int SalonId, bool EsTemporal, FormaMesa Forma, bool Fijada, int Rotacion, string? CodigoOriginal = null, bool Reducida = false, int? SectorId = null, string? UnidaCon = null);
 
 // Trae TODAS las mesas de TODOS los salones (no solo el elegido en
 // pantalla): el frontend las filtra por SalonId donde haga falta, igual

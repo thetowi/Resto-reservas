@@ -889,6 +889,22 @@ export function quitarMesaUbicacion(eventoId: number, mesaId: number) {
   return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/mesas/${mesaId}`, { method: "DELETE" });
 }
 
+// Pegar mesas: mesaIds (la arrastrada) a mesaQuietaId (la que pone el número).
+// La mesa larga queda en posX/posY, acostada (0) o parada (90).
+export function unirMesasUbicacion(
+  eventoId: number,
+  union: { mesaQuietaId: number; mesaIds: number[]; posX: number; posY: number; rotacion: 0 | 90 },
+) {
+  return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/uniones`, {
+    method: "POST",
+    body: JSON.stringify(union),
+  });
+}
+
+export function separarMesasUbicacion(eventoId: number, mesaId: number) {
+  return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/uniones/${mesaId}`, { method: "DELETE" });
+}
+
 // --- Cochera de huéspedes (solo el rol recepcion) ---
 // Todas devuelven la cochera entera (vehículos adentro y movimientos de hoy).
 

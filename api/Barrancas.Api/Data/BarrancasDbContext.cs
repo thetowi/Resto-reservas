@@ -37,6 +37,8 @@ public class BarrancasDbContext : DbContext
     public DbSet<SalonEvento> SalonesEvento => Set<SalonEvento>();
     public DbSet<MesaAgregadaTurno> MesasAgregadasTurno => Set<MesaAgregadaTurno>();
     public DbSet<PosicionMesaTurno> PosicionesMesaTurno => Set<PosicionMesaTurno>();
+    public DbSet<UnionMesaTurno> UnionesMesaTurno => Set<UnionMesaTurno>();
+    public DbSet<PiezaUnionMesa> PiezasUnionMesa => Set<PiezaUnionMesa>();
     public DbSet<EstadiaCochera> EstadiasCochera => Set<EstadiaCochera>();
     public DbSet<MovimientoCochera> MovimientosCochera => Set<MovimientoCochera>();
 
@@ -291,6 +293,41 @@ public class BarrancasDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(x => x.MesaId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Mesas pegadas para un evento (ver Models/UnionMesaTurno.cs): al
+        // borrar la mesa larga se van la unión y sus piezas; una mesa que es
+        // pieza de una unión no se puede borrar mientras esté unida.
+        modelBuilder.Entity<UnionMesaTurno>(e =>
+        {
+            e.HasIndex(x => x.MesaUnidaId).IsUnique();
+            e.HasIndex(x => new { x.Fecha, x.Turno, x.SalonId });
+            e.HasOne(x => x.Salon)
+                .WithMany()
+                .HasForeignKey(x => x.SalonId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.MesaUnida)
+                .WithMany()
+                .HasForeignKey(x => x.MesaUnidaId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.MesaPrincipal)
+                .WithMany()
+                .HasForeignKey(x => x.MesaPrincipalId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Piezas)
+                .WithOne(x => x.Union)
+                .HasForeignKey(x => x.UnionMesaTurnoId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PiezaUnionMesa>(e =>
+        {
+            e.HasIndex(x => new { x.UnionMesaTurnoId, x.MesaId }).IsUnique();
+            e.HasIndex(x => x.MesaId);
+            e.HasOne(x => x.Mesa)
+                .WithMany()
+                .HasForeignKey(x => x.MesaId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // Cochera de huéspedes (ver Models/EstadiaCochera.cs): un solo

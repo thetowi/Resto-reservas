@@ -14,6 +14,7 @@ import { useConfirm } from "./ConfirmProvider";
 import BorrarReserva, { filaConDatos } from "./BorrarReserva";
 import { AsaArrastre, type Arrastre } from "./ArrastreReservas";
 import { cuandoLlego, quienLaCargo, tieneReserva } from "@/lib/llegada";
+import { repartirPunteras, textoPunteras, totalPunteras } from "@/lib/punteras";
 import { MOTIVO_BLOQUEO, MOTIVO_SOLO_ADMIN, esMia, puedeEditarFila, usePermisos } from "@/lib/permisos";
 
 interface Props {
@@ -603,9 +604,11 @@ interface MesaSelectorProps {
 // Selector de mesas de una reserva: antes era un <select> de una sola
 // opcion, ahora una reserva puede ocupar varias mesas (grupos grandes), asi
 // que el trigger muestra los codigos elegidos como chips ("11, 12") y abre
-// un popover con un checkbox por mesa. Si la capacidad sumada de lo elegido
-// no alcanza para los pax cargados, se ve un aviso (⚠, en rojo) sin
-// bloquear la carga — es solo una ayuda visual para el mozo/host.
+// un popover con un checkbox por mesa. Si a lo elegido le faltan 1 o 2
+// lugares, se suman punteras solas (ver lib/punteras.ts) y se ve
+// «+1» en dorado al lado del número. Si ni con punteras alcanza para los
+// pax cargados, se ve un aviso (⚠, en rojo) sin bloquear la carga — es
+// solo una ayuda visual para el mozo/host.
 function MesaSelector({
   mesas,
   seleccionadas,
@@ -654,7 +657,13 @@ function MesaSelector({
   const elegidas = mesasUsables.filter((m) => seleccionadasSet.has(m.id));
   const codigos = [...elegidas.map((m) => m.codigo), ...codigosFuera];
   const capacidadTotal = elegidas.reduce((acc, m) => acc + m.capacidad, 0);
-  const capacidadInsuficiente = pax !== null && elegidas.length > 0 && codigosFuera.length === 0 && capacidadTotal < pax;
+  // Punteras en el orden en que se eligieron las mesas (igual que
+  // punterasDelTurno, que es lo que ven el panel de mesas y el plano).
+  const cuenta = elegidas.length > 0 && codigosFuera.length === 0;
+  const capacidadesEnOrden = seleccionadas.flatMap((id) => elegidas.find((m) => m.id === id)?.capacidad ?? []);
+  const reparto = cuenta ? repartirPunteras(pax, capacidadesEnOrden) : null;
+  const punteras = totalPunteras(reparto);
+  const capacidadInsuficiente = pax !== null && cuenta && reparto === null;
 
   const tituloBase = codigos.length > 0 ? `Mesas: ${codigos.join(", ")}` : "Elegir mesa(s)";
   const titulo = retirada
@@ -662,8 +671,10 @@ function MesaSelector({
     : bloqueada
       ? "Mesa bloqueada: destildá \"Pidió mesa\" para poder cambiarla"
       : capacidadInsuficiente
-        ? `${tituloBase} — capacidad ${capacidadTotal}p, no alcanza para ${pax} pax`
-        : tituloBase;
+        ? `${tituloBase} — capacidad ${capacidadTotal}p, no alcanza para ${pax} pax ni con punteras`
+        : punteras > 0
+          ? `${tituloBase} — ${capacidadTotal} lugares + ${textoPunteras(punteras)} para ${pax} pax`
+          : tituloBase;
 
   function toggle(id: number) {
     const nuevas = seleccionadasSet.has(id)
@@ -726,6 +737,11 @@ function MesaSelector({
                 ? codigos.join(", ")
                 : `${codigos.slice(0, 2).join(", ")} +${codigos.length - 2}`}
         </span>
+        {punteras > 0 && !retirada && (
+          <span className="puntera-chip" aria-label={`más ${textoPunteras(punteras)}`}>
+            +{punteras}
+          </span>
+        )}
         {capacidadInsuficiente && <span aria-hidden="true">⚠</span>}
       </button>
       {vibrando && (
@@ -779,6 +795,17 @@ function MesaSelector({
                 </label>
               ))}
             </div>
+            {cuenta && pax !== null && (
+              <div className={`puntera-pie ${capacidadInsuficiente ? "falta" : ""}`}>
+                {capacidadInsuficiente ? (
+                  <>No alcanza para {pax}, ni con punteras</>
+                ) : (
+                  <>
+                    {capacidadTotal} lugares{punteras > 0 && <b> + {textoPunteras(punteras)}</b>}
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

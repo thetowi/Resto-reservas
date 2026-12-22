@@ -10,12 +10,14 @@ import {
   SillaSvg,
   dimensionesPorCapacidad,
   etiquetasPar,
+  sillasDeMesa,
   sillasParUnido,
   sillasRectangulo,
   sillasRedonda,
 } from "./PlanoSalon";
 import { ordenarPiezas } from "@/lib/piezasPlano";
 import { compararCodigos } from "@/lib/croquis";
+import { alcanza, avisoPunteras, ladosPunteras, punterasPorMesa, repartirPunteras, sumaPunteras, textoPunteras, totalPunteras, type LadoPuntera } from "@/lib/punteras";
 import { nombreDieta, type TipoDieta } from "@/lib/dieta";
 import type { ElementoPlano, Salon } from "@/lib/types";
 
@@ -55,6 +57,8 @@ export interface MesaU {
   // La tiene alguien que no es del evento (otra reserva del salón o un
   // walk-in): no se le puede sentar a nadie.
   ocupada?: boolean;
+  // Mesa larga (mesas pegadas para el evento): las que la forman, «45 + 46 + 47».
+  unida?: string;
 }
 
 export interface ReservaU {
@@ -76,6 +80,10 @@ export interface AccionesUbicacion {
   renombrar: (m: MesaU, codigo: string) => Promise<void>;
   cambiarMesa: (m: MesaU, cambios: { capacidad?: number; forma?: "redonda" | "cuadrada" }) => Promise<void>;
   quitar: (m: MesaU) => Promise<void>;
+  // Pegar `arrastrada` a `quieta` (que pone el número): queda una mesa larga
+  // en (x, y), acostada (0) o parada (90). `separar` la deshace.
+  unirMesas: (quieta: MesaU, arrastrada: MesaU, x: number, y: number, rotacion: 0 | 90) => Promise<void>;
+  separar: (m: MesaU) => Promise<void>;
   salones: (ids: number[]) => Promise<void>;
   restaurar: (salonId: number) => Promise<void>;
 }
@@ -104,8 +112,42 @@ const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 // Lugar libre a la derecha y abajo del plano, para poder correr mesas.
 const AIRE = 90;
 
+// Caja que se ve de una mesa: una mesa parada (rotada 90°) es más alta que
+// ancha. x/y de la mesa son los de la caja acostada (la rotación se aplica
+// sobre su centro).
+function cajaVisible(m: MesaU, x = m.x, y = m.y) {
+  const d = dimensionesPorCapacidad(m.capacidad, m.forma);
+  const parada = Math.abs(m.rotacion % 180) === 90;
+  const w = parada ? d.alto : d.ancho;
+  const h = parada ? d.ancho : d.alto;
+  return { x: x + (d.ancho - w) / 2, y: y + (d.alto - h) / 2, w, h };
+}
+// Pegar mesas: a cuántos px del borde de otra mesa se pega sola, y cuáles
+// se pueden pegar (las redondas, las mitades de una dividida y las que
+// tiene otra reserva del salón, no).
+const IMAN = 18;
+const pegable = (m: MesaU) => m.forma === "cuadrada" && !m.ocupada && !m.base;
+type Lado = "h" | "v";
+
 const capDe = (r: ReservaU, mesas: Map<string, MesaU>) => r.mesas.reduce((t, id) => t + (mesas.get(id)?.capacidad ?? 0), 0);
+const capsDe = (ids: string[], mesas: Map<string, MesaU>) => ids.map((id) => mesas.get(id)?.capacidad ?? 0);
+// Una reserva está ubicada si sus mesas alcanzan para todos sus pax,
+// contando las punteras que se suman solas (hasta 2 por mesa armada, ver
+// lib/punteras.ts).
+const ubicada = (r: ReservaU, mesas: Map<string, MesaU>) => alcanza(r.pax, capsDe(r.mesas, mesas));
+// Punteras de cada mesa del evento, según quién está sentado, y en qué
+// punta va la puntera de una reserva con varias mesas (la de afuera).
+const punterasDeEvento = (reservas: ReservaU[], mesas: Map<string, MesaU>) => punterasPorMesa(reservas, (id) => mesas.get(id)?.capacidad);
+const ladosDeEvento = (reservas: ReservaU[], punteras: Map<string, number>, mesas: Map<string, MesaU>) =>
+  ladosPunteras(reservas, punteras, (id) => {
+    const m = mesas.get(id);
+    if (!m) return undefined;
+    const c = cajaVisible(m);
+    return { x: c.x + c.w / 2, y: c.y + c.h / 2, rotacion: m.rotacion };
+  });
 const apellido = (n: string) => n.split(",")[0];
+// «46, 47 y 60»
+const conY = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
 const mensajeError = (e: unknown) => (e instanceof Error && e.message ? e.message : "No se pudo guardar el cambio");
 
 export default function UbicacionEvento({
@@ -148,6 +190,11 @@ export default function UbicacionEvento({
   const [escalas, setEscalas] = useState<Record<number, number>>({});
   const [nuevaEn, setNuevaEn] = useState<number | null>(null);
   const [modo, setModo] = useState<"ubicar" | "croquis">("ubicar");
+  // Pegar mesas: la quieta que se marca mientras se arrastra una mesa cerca
+  // (iman) y, al soltarla pegada, la pregunta «Unir a la 45» (pegar).
+  const [iman, setIman] = useState<{ quieta: string; lado: Lado } | null>(null);
+  const imanRef = useRef<{ quieta: string; lado: Lado } | null>(null);
+  const [pegar, setPegar] = useState<{ arrastrada: string; quieta: string; x: number; y: number; lado: Lado } | null>(null);
   const raiz = useRef<HTMLDivElement>(null);
   const contenedor = useRef<HTMLDivElement>(null);
   const [anchoCont, setAnchoCont] = useState(900);
@@ -207,15 +254,17 @@ export default function UbicacionEvento({
   const salonesEvento = enEvento.map((id) => salones.find((s) => s.id === id)).filter((s): s is Salon => !!s);
   const mesasEvento = mesas.filter((m) => enEvento.includes(m.salonId));
 
-  // Una reserva está ubicada si sus mesas alcanzan para todos sus pax.
-  const completa = (r: ReservaU) => r.mesas.length > 0 && capDe(r, porId) >= r.pax;
+  const completa = (r: ReservaU) => ubicada(r, porId);
+  const punteras = useMemo(() => punterasDeEvento(reservas, porId), [reservas, porId]);
+  const ladoPuntera = useMemo(() => ladosDeEvento(reservas, punteras, porId), [reservas, punteras, porId]);
   const pendientes = reservas
     .filter((r) => !completa(r))
     .filter((r) => !buscar.trim() || r.nombre.toLowerCase().includes(buscar.trim().toLowerCase()))
     .sort((a, b) => (orden === "pax" ? b.pax - a.pax || a.nombre.localeCompare(b.nombre) : a.nombre.localeCompare(b.nombre)));
   const vendidos = reservas.reduce((t, r) => t + r.pax, 0);
   const ubicados = reservas.filter(completa).reduce((t, r) => t + r.pax, 0);
-  const lugares = mesasEvento.filter((m) => !m.ocupada).reduce((t, m) => t + m.capacidad, 0);
+  const lugares = mesasEvento.filter((m) => !m.ocupada).reduce((t, m) => t + m.capacidad + (punteras.get(m.id) ?? 0), 0);
+  const cantPunteras = sumaPunteras(punteras);
   const libres = mesasEvento.filter((m) => !m.ocupada && !duenio.has(m.id)).reduce((t, m) => t + m.capacidad, 0);
   const cantExtras = mesas.filter((m) => m.extra).length;
 
@@ -278,7 +327,20 @@ export default function UbicacionEvento({
       return;
     }
     if (ocupante?.id === resId) return;
-    void guardarAsignaciones([{ id: resId, mesas: desdeMesa ? r.mesas.map((id) => (id === desdeMesa ? mesaId : id)) : [...r.mesas, mesaId] }]);
+    const nuevas = desdeMesa ? r.mesas.map((id) => (id === desdeMesa ? mesaId : id)) : [...r.mesas, mesaId];
+    const punta = punterasAlSentar(r, nuevas);
+    if (punta) setAviso(punta);
+    void guardarAsignaciones([{ id: resId, mesas: nuevas }]);
+  }
+
+  // «Se agregó 1 puntera a la 12» si con esas mesas la reserva suma
+  // punteras que antes no tenía; si no, null.
+  function punterasAlSentar(r: ReservaU, nuevas: string[]) {
+    const antes = totalPunteras(repartirPunteras(r.pax, capsDe(r.mesas, porId)));
+    const reparto = repartirPunteras(r.pax, capsDe(nuevas, porId));
+    const despues = totalPunteras(reparto);
+    if (!reparto || despues <= antes) return null;
+    return avisoPunteras(despues, nuevas.filter((_, i) => reparto[i] > 0).map((id) => porId.get(id)?.codigo ?? "?"));
   }
 
   function sacar(resId: number, mesaId: string) {
@@ -403,9 +465,11 @@ export default function UbicacionEvento({
     setAviso("Todas las reservas volvieron a la lista");
   }
 
-  // Ubicar automáticamente: primero los grupos grandes; a cada uno la mesa
-  // libre más chica en la que entra y, si ninguna alcanza, mesas libres
-  // cercanas del mismo salón hasta sumar sus pax.
+  // Ubicar automáticamente: primero los grupos grandes. A cada uno, en este
+  // orden: la mesa libre más chica en la que entra; si no hay, la mesa en la
+  // que entra con 1 o 2 punteras (la que necesite menos); si no, mesas
+  // libres cercanas del mismo salón hasta sumar sus pax, y por último esas
+  // mismas mesas contando punteras.
   function ubicarAuto() {
     const asig = new Map<number, string[]>();
     const usadas = new Set<string>();
@@ -414,38 +478,41 @@ export default function UbicacionEvento({
     const orden = reservas.filter((r) => !completa(r)).sort((a, b) => b.pax - a.pax);
     // Las mesas de las que quedan incompletas se vuelven a repartir.
     for (const r of orden) r.mesas.forEach((id) => usadas.delete(id));
-    for (const r of orden) {
-      const lib = libresDe().sort((a, b) => a.capacidad - b.capacidad);
-      const una = lib.find((m) => m.capacidad >= r.pax);
-      if (una) {
-        asig.set(r.id, [una.id]);
-        usadas.add(una.id);
-        continue;
-      }
+    const juntar = (r: ReservaU, lib: MesaU[], conPunteras: boolean) => {
       let mejor: string[] | null = null;
       for (const s of enEvento) {
         const ms = lib.filter((m) => m.salonId === s);
         if (ms.length === 0) continue;
         const ancla = [...ms].sort((a, b) => b.capacidad - a.capacidad)[0];
         const cerca = [...ms].sort((a, b) => Math.hypot(a.x - ancla.x, a.y - ancla.y) - Math.hypot(b.x - ancla.x, b.y - ancla.y));
-        const el: string[] = [];
-        let tot = 0;
+        const el: MesaU[] = [];
+        const entra = () => {
+          const caps = el.map((m) => m.capacidad);
+          return conPunteras ? alcanza(r.pax, caps) : el.length > 0 && caps.reduce((t, c) => t + c, 0) >= r.pax;
+        };
         for (const m of cerca) {
-          if (tot >= r.pax) break;
-          el.push(m.id);
-          tot += m.capacidad;
+          if (entra()) break;
+          el.push(m);
         }
-        if (tot >= r.pax && (!mejor || el.length < mejor.length)) mejor = el;
+        if (entra() && (!mejor || el.length < mejor.length)) mejor = el.map((m) => m.id);
       }
-      if (mejor) {
-        asig.set(r.id, mejor);
-        mejor.forEach((id) => usadas.add(id));
+      return mejor;
+    };
+    for (const r of orden) {
+      const lib = libresDe().sort((a, b) => a.capacidad - b.capacidad);
+      const una = lib.find((m) => m.capacidad >= r.pax) ?? [...lib].reverse().find((m) => alcanza(r.pax, [m.capacidad]));
+      const elegidas = una ? [una.id] : (juntar(r, lib, false) ?? juntar(r, lib, true));
+      if (elegidas) {
+        asig.set(r.id, elegidas);
+        elegidas.forEach((id) => usadas.add(id));
       }
     }
     const cambios = orden.filter((r) => asig.has(r.id)).map((r) => ({ id: r.id, mesas: asig.get(r.id)! }));
     void guardarAsignaciones(cambios);
     const sinLugar = orden.filter((r) => !asig.has(r.id)).length;
-    setAviso(sinLugar ? `Quedaron ${sinLugar} sin lugar: sumá un salón o mesas del evento` : "Listo: todas las reservas tienen mesa");
+    const conPunta = cambios.reduce((t, c) => t + totalPunteras(repartirPunteras(reservas.find((r) => r.id === c.id)?.pax, capsDe(c.mesas, porId))), 0);
+    const yPunteras = conPunta ? ` (se agregaron ${textoPunteras(conPunta)})` : "";
+    setAviso(sinLugar ? `Quedaron ${sinLugar} sin lugar: sumá un salón o mesas del evento${yPunteras}` : `Listo: todas las reservas tienen mesa${yPunteras}`);
   }
 
   function tocarMesa(mesaId: string) {
@@ -454,10 +521,41 @@ export default function UbicacionEvento({
       asignar(elegida, mesaId);
       const r = reservas.find((x) => x.id === elegida);
       const m = porId.get(mesaId);
-      if (r && m && capDe(r, porId) + m.capacidad >= r.pax) setElegida(null);
+      if (r && m && alcanza(r.pax, [...capsDe(r.mesas, porId), m.capacidad])) setElegida(null);
       return;
     }
     setMenu((x) => (x === mesaId ? null : mesaId));
+  }
+
+  // La mesa pegable más cerca de la que se arrastra (con la caja de la
+  // arrastrada en p): si algún borde queda a menos de IMAN, dónde tiene que
+  // quedar para estar pegada (con la misma separación que los cuadrados de
+  // una mesa) y de qué lado ("h": a la izquierda o derecha; "v": arriba o abajo).
+  function buscarIman(mesaId: string, p: { x: number; y: number }) {
+    const m = porId.get(mesaId);
+    if (!m || !pegable(m)) return null;
+    const D = cajaVisible(m, p.x, p.y);
+    let mejor: { g: number; vx: number; vy: number; lado: Lado; quieta: string } | null = null;
+    for (const q of mesas) {
+      if (q.id === mesaId || q.salonId !== m.salonId || !pegable(q)) continue;
+      const T = cajaVisible(q);
+      const enFila = Math.min(D.y + D.h, T.y + T.h) - Math.max(D.y, T.y) > 16;
+      const enColumna = Math.min(D.x + D.w, T.x + T.w) - Math.max(D.x, T.x) > 16;
+      const casos: { g: number; vx: number; vy: number; lado: Lado }[] = [];
+      if (enFila) {
+        const vy = Math.abs(D.y - T.y) < 16 ? T.y : D.y;
+        casos.push({ g: Math.abs(T.x - GAP_PAR - D.w - D.x), vx: T.x - GAP_PAR - D.w, vy, lado: "h" });
+        casos.push({ g: Math.abs(T.x + T.w + GAP_PAR - D.x), vx: T.x + T.w + GAP_PAR, vy, lado: "h" });
+      }
+      if (enColumna) {
+        const vx = Math.abs(D.x - T.x) < 16 ? T.x : D.x;
+        casos.push({ g: Math.abs(T.y - GAP_PAR - D.h - D.y), vx, vy: T.y - GAP_PAR - D.h, lado: "v" });
+        casos.push({ g: Math.abs(T.y + T.h + GAP_PAR - D.y), vx, vy: T.y + T.h + GAP_PAR, lado: "v" });
+      }
+      for (const c of casos) if (c.g < IMAN && (!mejor || c.g < mejor.g)) mejor = { ...c, quieta: q.id };
+    }
+    if (!mejor) return null;
+    return { quieta: mejor.quieta, lado: mejor.lado, p: { x: Math.round(mejor.vx - (D.x - p.x)), y: Math.round(mejor.vy - (D.y - p.y)) } };
   }
 
   // ---------------------------------------------------------------- arrastre
@@ -478,19 +576,28 @@ export default function UbicacionEvento({
       } else {
         const a = arrastre as Extract<Arrastre, { tipo: "mesa" }>;
         const p = posicionArrastre(a, e);
-        if (p) setPosLocal((x) => ({ ...x, [a.mesaId]: p }));
+        if (!p) return;
+        // Cerca de otra mesa, se pega a su borde y la marca.
+        const pegada = buscarIman(a.mesaId, p);
+        const nuevo = pegada ? { quieta: pegada.quieta, lado: pegada.lado } : null;
+        if (imanRef.current?.quieta !== nuevo?.quieta || imanRef.current?.lado !== nuevo?.lado) {
+          imanRef.current = nuevo;
+          setIman(nuevo);
+        }
+        setPosLocal((x) => ({ ...x, [a.mesaId]: pegada?.p ?? p }));
       }
     }
-    // Dónde queda la mesa arrastrada (de a 5 y dentro del lienzo).
+    // Dónde queda la mesa arrastrada (de a 5 y con lo que se ve de ella
+    // adentro del lienzo, aunque esté parada).
     function posicionArrastre(a: Extract<Arrastre, { tipo: "mesa" }>, e: PointerEvent) {
       const m = porId.get(a.mesaId);
       if (!m) return null;
-      const d = dimensionesPorCapacidad(m.capacidad, m.forma);
+      const c = cajaVisible(m, 0, 0);
       const dx = (e.clientX - a.x0) / a.escala;
       const dy = (e.clientY - a.y0) / a.escala;
       return {
-        x: Math.min(a.w - d.ancho - 8, Math.max(0, Math.round((a.mx + dx) / 5) * 5)),
-        y: Math.min(a.h - d.alto - 8, Math.max(0, Math.round((a.my + dy) / 5) * 5)),
+        x: Math.min(a.w - c.w - 8, Math.max(0, Math.round((a.mx + c.x + dx) / 5) * 5)) - c.x,
+        y: Math.min(a.h - c.h - 8, Math.max(0, Math.round((a.my + c.y + dy) / 5) * 5)) - c.y,
       };
     }
     function soltar(e: PointerEvent) {
@@ -511,8 +618,17 @@ export default function UbicacionEvento({
       } else {
         const m = porId.get(a.mesaId);
         const p = posicionArrastre(a, e);
-        if (m && p && (p.x !== a.mx || p.y !== a.my)) void guardarPosicion(m, p.x, p.y);
+        const pegada = m && p && imanRef.current ? buscarIman(m.id, p) : null;
+        if (m && pegada) {
+          // Quedó pegada a otra: se pregunta si unirlas (ver pegar).
+          setPosLocal((x) => ({ ...x, [m.id]: pegada.p }));
+          setPegar({ arrastrada: m.id, quieta: pegada.quieta, x: pegada.p.x, y: pegada.p.y, lado: pegada.lado });
+        } else if (m && p && (p.x !== a.mx || p.y !== a.my)) {
+          void guardarPosicion(m, p.x, p.y);
+        }
       }
+      imanRef.current = null;
+      setIman(null);
       setArrastre(null);
       setDestino(null);
     }
@@ -525,9 +641,64 @@ export default function UbicacionEvento({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arrastre?.tipo, arrastre?.tipo === "reserva" ? arrastre.resId : arrastre?.mesaId, destino]);
 
+  // La mesa larga que queda al unir: una fila de cuadrados con la suma de
+  // los lugares, acostada si se pegaron de costado y parada si se pegaron
+  // arriba o abajo, en el lugar de las dos.
+  function mesaLarga(q: MesaU, m: MesaU, pg: { x: number; y: number; lado: Lado }) {
+    const d = dimensionesPorCapacidad(q.capacidad + m.capacidad, "cuadrada");
+    const Q = cajaVisible(q);
+    const D = cajaVisible(m, pg.x, pg.y);
+    if (pg.lado === "h") return { x: Math.round(Math.min(Q.x, D.x)), y: Math.round(Q.y + Q.h / 2 - d.alto / 2), rotacion: 0 as const };
+    // Parada: x/y son los de la caja acostada, girada sobre su centro.
+    const cx = Q.x + Q.w / 2;
+    const cy = Math.min(Q.y, D.y) + d.ancho / 2;
+    return { x: Math.round(cx - d.ancho / 2), y: Math.round(cy - d.alto / 2), rotacion: 90 as const };
+  }
+
+  // «Solo dejarla acá»: la mesa queda donde se soltó, sin unir.
+  function dejarPegada() {
+    const pg = pegar;
+    if (!pg) return;
+    setPegar(null);
+    const m = porId.get(pg.arrastrada);
+    if (m) void guardarPosicion(m, pg.x, pg.y);
+  }
+
+  async function unirPegada() {
+    const pg = pegar;
+    if (!pg) return;
+    const q = porId.get(pg.quieta);
+    const m = porId.get(pg.arrastrada);
+    if (!q || !m) return;
+    const rq = duenio.get(q.id);
+    const rm = duenio.get(m.id);
+    if (rm && rq && rm.id !== rq.id) {
+      const quien = `${apellido(rm.nombre)} (${rm.pax})`;
+      if (!(await confirmar(`La ${m.codigo} tiene a ${quien} y la ${q.codigo} a ${apellido(rq.nombre)}. Si las unís, ${apellido(rm.nombre)} vuelve a la lista. ¿Unir igual?`))) return;
+    }
+    setPegar(null);
+    const { x, y, rotacion } = mesaLarga(q, m, pg);
+    const ok = await correr(() => acciones.unirMesas(q, m, x, y, rotacion));
+    setPosLocal((p) => {
+      const n = { ...p };
+      delete n[m.id];
+      return n;
+    });
+    if (ok) setAviso(`Listo: la ${q.codigo} quedó de ${q.capacidad + m.capacidad} lugares`);
+  }
+
+  function separar(m: MesaU) {
+    setMenu(null);
+    void correr(async () => {
+      await acciones.separar(m);
+      setAviso(`La ${m.codigo} se separó: cada mesa vuelve a donde estaba`);
+    });
+  }
+
   function empezarReserva(e: React.PointerEvent, resId: number, desdeMesa?: string) {
     e.preventDefault();
     if (soloLeer) return;
+    if (pegar) dejarPegada();
     e.stopPropagation();
     setMenu(null);
     setArrastre({ tipo: "reserva", resId, desdeMesa, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, movio: false });
@@ -536,6 +707,7 @@ export default function UbicacionEvento({
   function empezarMesa(e: React.PointerEvent, m: MesaU, escala: number) {
     e.preventDefault();
     if (soloLeer) return;
+    if (pegar) dejarPegada();
     // Cualquier mesa se puede correr, solo para este evento.
     const { w, h } = medidas(m.salonId);
     setArrastre({ tipo: "mesa", mesaId: m.id, x0: e.clientX, y0: e.clientY, mx: m.x, my: m.y, escala, movio: false, w, h });
@@ -573,9 +745,9 @@ export default function UbicacionEvento({
     let w = 400;
     let h = 260;
     for (const m of ms) {
-      const d = dimensionesPorCapacidad(m.capacidad, m.forma);
-      w = Math.max(w, m.x + d.ancho + MARGEN_SILLAS + AIRE);
-      h = Math.max(h, m.y + d.alto + MARGEN_SILLAS + AIRE);
+      const c = cajaVisible(m);
+      w = Math.max(w, c.x + c.w + MARGEN_SILLAS + AIRE);
+      h = Math.max(h, c.y + c.h + MARGEN_SILLAS + AIRE);
     }
     for (const e of els) {
       w = Math.max(w, e.posX + e.ancho + 20);
@@ -685,9 +857,12 @@ export default function UbicacionEvento({
                     key={m.id}
                     m={m}
                     reserva={duenio.get(m.id)}
+                    punteras={punteras.get(m.id) ?? 0}
+                    ladoPuntera={ladoPuntera.get(m.id)}
+                    iman={iman?.quieta === m.id || pegar?.quieta === m.id}
                     falta={(() => {
                       const r = duenio.get(m.id);
-                      return r ? Math.max(0, r.pax - capDe(r, porId)) : 0;
+                      return r && !completa(r) ? Math.max(0, r.pax - capDe(r, porId)) : 0;
                     })()}
                     renumerada={!!o && o.codigo !== m.codigo}
                     soloLeer={soloLeer}
@@ -703,13 +878,56 @@ export default function UbicacionEvento({
               })}
             </div>
             {(() => {
+              // Mientras se arrastra una mesa cerca de otra.
+              const q = iman ? porId.get(iman.quieta) : undefined;
+              if (!q || q.salonId !== salon.id) return null;
+              const c = cajaVisible(q);
+              const abajo = (c.y - MARGEN_SILLAS) * escala < 40;
+              return (
+                <div
+                  className={`ue-pista ${abajo ? "abajo" : ""}`}
+                  style={{ left: (c.x + c.w / 2) * escala, top: abajo ? (c.y + c.h + MARGEN_SILLAS) * escala + 6 : (c.y - MARGEN_SILLAS) * escala - 6 }}
+                >
+                  Soltá para unir a la {q.codigo}
+                </div>
+              );
+            })()}
+            {(() => {
+              // Soltada pegada a otra: ¿unirlas?
+              const q = pegar ? porId.get(pegar.quieta) : undefined;
+              const a = pegar ? porId.get(pegar.arrastrada) : undefined;
+              if (!q || !a || q.salonId !== salon.id) return null;
+              const c = cajaVisible(q);
+              const W = w * escala;
+              const cx = Math.min(Math.max((c.x + c.w / 2) * escala, 130), Math.max(130, W - 130));
+              const arriba = c.y * escala > 200;
+              const top = arriba ? (c.y - MARGEN_SILLAS) * escala - 6 : (c.y + c.h + MARGEN_SILLAS) * escala + 6;
+              return (
+                <div className={`ue-menu-ancla ${arriba ? "" : "abajo"}`} style={{ left: cx, top }}>
+                  <div className="ue-menu ue-pegar" role="dialog" aria-label="Unir mesas" onPointerDown={(e) => e.stopPropagation()}>
+                    <p>
+                      {a.unida ? `La mesa unida ${a.codigo}` : `La ${a.codigo}`} quedó pegada a la <b>{q.codigo}</b>.
+                    </p>
+                    <div className="ue-menu-acc">
+                      <button type="button" className="prim" onClick={() => void unirPegada()}>
+                        Unir a la {q.codigo} · {q.capacidad + a.capacidad} lugares
+                      </button>
+                      <button type="button" onClick={dejarPegada}>
+                        Solo dejarla acá
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+            {(() => {
               const m = menu ? porId.get(menu) : undefined;
               if (!m || m.salonId !== salon.id) return null;
-              const d = dimensionesPorCapacidad(m.capacidad, m.forma);
+              const c = cajaVisible(m);
               const W = w * escala;
-              const cx = Math.min(Math.max((m.x + d.ancho / 2) * escala, 130), Math.max(130, W - 130));
-              const arriba = m.y * escala > 250;
-              const top = arriba ? m.y * escala - 6 : (m.y + d.alto + MARGEN_SILLAS) * escala + 6;
+              const cx = Math.min(Math.max((c.x + c.w / 2) * escala, 130), Math.max(130, W - 130));
+              const arriba = c.y * escala > 250;
+              const top = arriba ? c.y * escala - 6 : (c.y + c.h + MARGEN_SILLAS) * escala + 6;
               const o = m.orig;
               return (
                 <div className={`ue-menu-ancla ${arriba ? "" : "abajo"}`} style={{ left: cx, top }}>
@@ -727,6 +945,7 @@ export default function UbicacionEvento({
                     onVolver={() => volverAlLugar(m)}
                     onDividir={() => dividir(m)}
                     onUnir={m.base ? () => unir(m.base!) : undefined}
+                    onSeparar={m.unida ? () => separar(m) : undefined}
                     onCapacidad={m.extra ? (dd) => cambiarCapacidad(m, dd) : undefined}
                     onForma={m.extra ? (f) => cambiarForma(m, f) : undefined}
                     onQuitar={m.extra ? () => quitarMesa(m) : undefined}
@@ -789,8 +1008,9 @@ export default function UbicacionEvento({
         <span>
           Faltan ubicar <b className={vendidos - ubicados > 0 ? "av" : "ok"}>{vendidos - ubicados}</b>
         </span>
-        <span>
+        <span title={cantPunteras ? `Incluye ${textoPunteras(cantPunteras)}` : undefined}>
           Lugares en mesas <b>{lugares}</b>
+          {cantPunteras > 0 && <em className="ue-punt">con {textoPunteras(cantPunteras)}</em>}
         </span>
         <span>
           Libres <b>{libres}</b>
@@ -917,7 +1137,13 @@ export default function UbicacionEvento({
           {arrastrada.nombre}
           {destino && destino !== "lista" && porId.get(destino) && (
             <small>
-              → mesa {porId.get(destino)!.codigo} ({porId.get(destino)!.capacidad} lug.)
+              → mesa {porId.get(destino)!.codigo} ({porId.get(destino)!.capacidad} lug.
+              {(() => {
+                const nuevas = arrastre.desdeMesa ? arrastrada.mesas.map((id) => (id === arrastre.desdeMesa ? destino : id)) : [...arrastrada.mesas, destino];
+                const n = totalPunteras(repartirPunteras(arrastrada.pax, capsDe(nuevas, porId)));
+                return n ? ` + ${textoPunteras(n)}` : "";
+              })()}
+              )
             </small>
           )}
           {destino === "lista" && arrastre.desdeMesa && <small>→ sacar de la mesa</small>}
@@ -935,6 +1161,9 @@ export default function UbicacionEvento({
 function MesaPlano({
   m,
   reserva,
+  punteras,
+  ladoPuntera,
+  iman,
   falta,
   destino,
   elegida,
@@ -948,6 +1177,11 @@ function MesaPlano({
 }: {
   m: MesaU;
   reserva?: ReservaU;
+  // Punteras que lleva (lib/punteras.ts): sillas doradas en las puntas.
+  punteras: number;
+  ladoPuntera?: LadoPuntera;
+  // Se está pegando otra mesa a esta (ver buscarIman).
+  iman: boolean;
   falta: number;
   destino: boolean;
   elegida: boolean;
@@ -962,7 +1196,11 @@ function MesaPlano({
   const dim = dimensionesPorCapacidad(m.capacidad, m.forma);
   const { ancho, alto, esPar, ladoPar, numCuadrados } = dim;
   const etiquetas = etiquetasPar(dim, m.rotacion);
-  const sillas = esPar ? sillasParUnido(ancho, ladoPar, m.capacidad) : m.forma === "redonda" ? sillasRedonda(ancho / 2, m.capacidad) : sillasRectangulo(ancho, alto, m.capacidad);
+  const sillas = sillasDeMesa(dim, m.forma, m.capacidad, punteras, ladoPuntera);
+  // La caja que se ve (parada si está rotada 90°): es la que se toca y
+  // arrastra; el dibujo gira sobre su centro.
+  const caja = cajaVisible(m);
+  const lugares = punteras ? `${m.capacidad}+${punteras}` : String(m.capacidad);
   const color = m.ocupada
     ? { fill: "#e4e0d8", stroke: "#b9b2a6", texto: "#8a857c" }
     : reserva
@@ -1017,38 +1255,39 @@ function MesaPlano({
         data-mesa={m.id}
         onPointerDown={onPointerDown}
         className={`ue-mesa ${destino ? "destino" : ""} ${modoElegir && !reserva ? "elegible" : ""} ${abierta ? "abierta" : ""} ${arrastrando ? "arrastrando" : ""} ${m.ocupada ? "ocupada" : ""} ${soloLeer ? "fija" : ""}`}
-        style={{ left: m.x, top: m.y, width: ancho, height: alto }}
-        title={`Mesa ${m.codigo} · ${m.capacidad} lugares${reserva ? ` · ${reserva.nombre} (${reserva.pax})` : ""}${m.extra ? " · mesa del evento" : ""}${m.ocupada ? " · ocupada por otra reserva del salón" : soloLeer ? "" : " · arrastrala para moverla"}`}
+        style={{ left: caja.x, top: caja.y, width: caja.w, height: caja.h }}
+        title={`Mesa ${m.codigo} · ${m.capacidad} lugares${punteras ? ` + ${textoPunteras(punteras)}` : ""}${m.unida ? ` · unida: ${m.unida}` : ""}${reserva ? ` · ${reserva.nombre} (${reserva.pax})` : ""}${m.extra ? " · mesa del evento" : ""}${m.ocupada ? " · ocupada por otra reserva del salón" : soloLeer ? "" : " · arrastrala para moverla"}`}
       >
         <svg
           aria-hidden="true"
           className="pointer-events-none absolute overflow-visible"
           style={{ left: -MARGEN_SILLAS, top: -MARGEN_SILLAS }}
-          width={ancho + MARGEN_SILLAS * 2}
-          height={alto + MARGEN_SILLAS * 2}
+          width={caja.w + MARGEN_SILLAS * 2}
+          height={caja.h + MARGEN_SILLAS * 2}
         >
-          <g transform={`translate(${ancho / 2 + MARGEN_SILLAS}, ${alto / 2 + MARGEN_SILLAS}) rotate(${m.rotacion})`}>
+          <g transform={`translate(${caja.w / 2 + MARGEN_SILLAS}, ${caja.h / 2 + MARGEN_SILLAS}) rotate(${m.rotacion})`}>
             {sillas.map((s, i) => (
               <SillaSvg key={i} silla={s} />
             ))}
             {forma()}
+            {iman && forma(8, "ue-anillo-iman")}
             {(destino || elegida) && forma(5, "ue-anillo")}
             {falta > 0 && !destino && forma(5, "ue-anillo-falta")}
           </g>
         </svg>
         {etiquetas ? (
           <>
-            <span className={`ue-cod ${renumerada ? "renum" : ""}`} style={{ left: ancho / 2 + etiquetas.codigo.x, top: alto / 2 + etiquetas.codigo.y, color: color.texto }}>
+            <span className={`ue-cod ${renumerada ? "renum" : ""}`} style={{ left: caja.w / 2 + etiquetas.codigo.x, top: caja.h / 2 + etiquetas.codigo.y, color: color.texto }}>
               {m.codigo}
             </span>
-            <span className="ue-cap" style={{ left: ancho / 2 + etiquetas.pax.x, top: alto / 2 + etiquetas.pax.y, color: color.texto }}>
-              {reserva ? `${reserva.pax}/${m.capacidad}` : `${m.capacidad}p`}
+            <span className="ue-cap" style={{ left: caja.w / 2 + etiquetas.pax.x, top: caja.h / 2 + etiquetas.pax.y, color: color.texto }}>
+              {reserva ? `${reserva.pax}/${lugares}` : `${m.capacidad}p`}
             </span>
           </>
         ) : (
           <span className="ue-centro" style={{ color: color.texto }}>
             <b className={renumerada ? "renum" : undefined}>{m.codigo}</b>
-            <small>{m.ocupada ? "ocup." : reserva ? `${reserva.pax}/${m.capacidad}` : `${m.capacidad}p`}</small>
+            <small>{m.ocupada ? "ocup." : reserva ? `${reserva.pax}/${lugares}` : `${m.capacidad}p`}</small>
           </span>
         )}
       </div>
@@ -1056,7 +1295,7 @@ function MesaPlano({
         <button
           type="button"
           className={`ue-chip ${falta > 0 ? "falta" : ""}`}
-          style={{ left: m.x + ancho / 2, top: m.y + alto + MARGEN_SILLAS - 6 }}
+          style={{ left: caja.x + caja.w / 2, top: caja.y + caja.h + MARGEN_SILLAS - 6 }}
           onPointerDown={(e) => onChip(e, reserva)}
           title="Arrastrá para mover a otra mesa, o a la lista para sacarla"
         >
@@ -1078,6 +1317,7 @@ function MenuMesa({
   onVolver,
   onDividir,
   onUnir,
+  onSeparar,
   onCapacidad,
   onForma,
   onQuitar,
@@ -1092,6 +1332,7 @@ function MenuMesa({
   onVolver: () => void;
   onDividir: () => void;
   onUnir?: () => void;
+  onSeparar?: () => void;
   onCapacidad?: (delta: number) => void;
   onForma?: (forma: "redonda" | "cuadrada") => void;
   onQuitar?: () => void;
@@ -1102,7 +1343,7 @@ function MenuMesa({
       <div className="ue-menu-cab">
         <b>Mesa {m.codigo}</b>
         <span>
-          {m.capacidad} lugares{m.extra ? " · del evento" : m.base ? " · dividida" : ""}
+          {m.capacidad} lugares{m.extra ? " · del evento" : m.base ? " · dividida" : m.unida ? " · unida" : ""}
         </span>
         <button type="button" onClick={onCerrar} aria-label="Cerrar">
           ×
@@ -1177,8 +1418,13 @@ function MenuMesa({
           </button>
         </div>
       )}
+      {m.unida && <p className="ue-menu-nota">Unida con {conY(m.unida.split(" + ").slice(1))}. Para sumar otra, arrastrala hasta que quede pegada.</p>}
       <div className="ue-menu-acc">
-        {onUnir ? (
+        {onSeparar ? (
+          <button type="button" className="rojo" onClick={onSeparar}>
+            Separar mesas
+          </button>
+        ) : onUnir ? (
           <button type="button" onClick={onUnir}>
             Unir de nuevo
           </button>
@@ -1348,7 +1594,9 @@ function CroquisEvento({
   reservas: ReservaU[];
 }) {
   const porId = new Map(mesas.map((m) => [m.id, m]));
-  const sinUbicar = reservas.filter((r) => r.mesas.length === 0 || capDe(r, porId) < r.pax);
+  const sinUbicar = reservas.filter((r) => !ubicada(r, porId));
+  const punteras = punterasDeEvento(reservas, porId);
+  const lados = ladosDeEvento(reservas, punteras, porId);
   return (
     <div className="ue-croquis">
       {sinUbicar.length > 0 && (
@@ -1365,6 +1613,8 @@ function CroquisEvento({
           elementos={elementos.filter((e) => e.salonId === s.id)}
           reservas={reservas}
           porId={porId}
+          punteras={punteras}
+          lados={lados}
         />
       ))}
       {sinUbicar.length > 0 && (
@@ -1432,6 +1682,8 @@ function HojaSalon({
   elementos,
   reservas,
   porId,
+  punteras,
+  lados,
 }: {
   nombreEvento: string;
   salon: Salon;
@@ -1439,6 +1691,8 @@ function HojaSalon({
   elementos: ElementoPlano[];
   reservas: ReservaU[];
   porId: Map<string, MesaU>;
+  punteras: Map<string, number>;
+  lados: Map<string, LadoPuntera>;
 }) {
   const duenio = new Map<string, ReservaU>();
   for (const r of reservas) for (const id of r.mesas) duenio.set(id, r);
@@ -1449,11 +1703,11 @@ function HojaSalon({
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (const m of mesas) {
-    const d = dimensionesPorCapacidad(m.capacidad, m.forma);
-    x0 = Math.min(x0, m.x - 30);
-    y0 = Math.min(y0, m.y - 20);
-    x1 = Math.max(x1, m.x + d.ancho + 30);
-    y1 = Math.max(y1, m.y + d.alto + 34);
+    const c = cajaVisible(m);
+    x0 = Math.min(x0, c.x - 30);
+    y0 = Math.min(y0, c.y - 20);
+    x1 = Math.max(x1, c.x + c.w + 30);
+    y1 = Math.max(y1, c.y + c.h + 34);
   }
   for (const e of elementos) {
     x0 = Math.min(x0, e.posX);
@@ -1515,7 +1769,7 @@ function HojaSalon({
                 </div>
               ))}
               {mesas.map((m) => (
-                <MesaCroquis key={m.id} m={m} reserva={duenio.get(m.id)} conPax={primera.has(m.id)} k={k} />
+                <MesaCroquis key={m.id} m={m} reserva={duenio.get(m.id)} conPax={primera.has(m.id)} punteras={punteras.get(m.id) ?? 0} lado={lados.get(m.id)} k={k} />
               ))}
             </div>
           </div>
@@ -1533,7 +1787,13 @@ function HojaSalon({
             <tbody>
               {filas.map((f) => (
                 <tr key={f.r.id}>
-                  <td className="m">{f.codigos.join(" + ")}</td>
+                  <td className="m">
+                    {f.codigos.join(" + ")}
+                    {(() => {
+                      const n = f.ms.reduce((t, m) => t + (punteras.get(m.id) ?? 0), 0);
+                      return n > 0 ? <small className="ue-hoja-punt">+ {textoPunteras(n)}</small> : null;
+                    })()}
+                  </td>
                   <td className="n">{f.r.pax}</td>
                   <td>{f.r.nombre}</td>
                   <td>
@@ -1566,7 +1826,21 @@ function HojaSalon({
   );
 }
 
-function MesaCroquis({ m, reserva, conPax, k }: { m: MesaU; reserva?: ReservaU; conPax: boolean; k: number }) {
+function MesaCroquis({
+  m,
+  reserva,
+  conPax,
+  punteras,
+  lado,
+  k,
+}: {
+  m: MesaU;
+  reserva?: ReservaU;
+  conPax: boolean;
+  punteras: number;
+  lado?: LadoPuntera;
+  k: number;
+}) {
   const dim = dimensionesPorCapacidad(m.capacidad, m.forma);
   const etiquetas = etiquetasPar(dim, m.rotacion);
   const tinta = reserva ? "#fff" : "#55534e";
@@ -1577,10 +1851,17 @@ function MesaCroquis({ m, reserva, conPax, k }: { m: MesaU; reserva?: ReservaU; 
   const fill = ocupada ? "#2a2a28" : m.ocupada ? "#dedad2" : "#ffffff";
   const stroke = ocupada ? "#2a2a28" : "#a39c90";
   const dash = m.extra ? "5 4" : undefined;
+  // La caja que se ve (parada si está rotada 90°); el dibujo gira sobre su centro.
+  const caja = cajaVisible(m);
   return (
-    <div className="absolute" style={{ left: m.x, top: m.y, width: ancho, height: alto }}>
-      <svg aria-hidden="true" className="absolute overflow-visible" style={{ left: 0, top: 0 }} width={ancho} height={alto}>
-        <g transform={`translate(${ancho / 2}, ${alto / 2}) rotate(${m.rotacion})`}>
+    <div className="absolute" style={{ left: caja.x, top: caja.y, width: caja.w, height: caja.h }}>
+      <svg aria-hidden="true" className="absolute overflow-visible" style={{ left: 0, top: 0 }} width={caja.w} height={caja.h}>
+        <g transform={`translate(${caja.w / 2}, ${caja.h / 2}) rotate(${m.rotacion})`}>
+          {/* El croquis no dibuja sillas: solo las punteras, para que el salón sepa dónde ponerlas. */}
+          {punteras > 0 &&
+            sillasDeMesa(dim, m.forma, m.capacidad, punteras, lado)
+              .filter((sl) => sl.puntera)
+              .map((sl, i) => <SillaSvg key={`p${i}`} silla={sl} />)}
           {esPar ? (
             Array.from({ length: numCuadrados }, (_, i) => (
               <rect
@@ -1605,11 +1886,11 @@ function MesaCroquis({ m, reserva, conPax, k }: { m: MesaU; reserva?: ReservaU; 
       </svg>
       {etiquetas ? (
         <>
-          <span className="ue-cq-et" style={{ left: ancho / 2 + etiquetas.codigo.x, top: alto / 2 + etiquetas.codigo.y, color: tinta, fontSize: 12 * k }}>
+          <span className="ue-cq-et" style={{ left: caja.w / 2 + etiquetas.codigo.x, top: caja.h / 2 + etiquetas.codigo.y, color: tinta, fontSize: 12 * k }}>
             {m.codigo}
           </span>
           {pax && (
-            <span className="ue-cq-et" style={{ left: ancho / 2 + etiquetas.pax.x, top: alto / 2 + etiquetas.pax.y, color: tinta, fontSize: 9 * k, fontWeight: 600 }}>
+            <span className="ue-cq-et" style={{ left: caja.w / 2 + etiquetas.pax.x, top: caja.h / 2 + etiquetas.pax.y, color: tinta, fontSize: 9 * k, fontWeight: 600 }}>
               {pax}p
             </span>
           )}
@@ -1621,7 +1902,7 @@ function MesaCroquis({ m, reserva, conPax, k }: { m: MesaU; reserva?: ReservaU; 
         </span>
       )}
       {reserva && (
-        <span className="ue-cq-nom" style={{ top: alto + 3 * k, fontSize: 8.5 * k, maxWidth: Math.max(ancho + 40, 70 * k) }}>
+        <span className="ue-cq-nom" style={{ top: caja.h + 3 * k, fontSize: 8.5 * k, maxWidth: Math.max(caja.w + 40, 70 * k) }}>
           {apellido(reserva.nombre)}
         </span>
       )}

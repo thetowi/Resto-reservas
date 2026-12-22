@@ -19,6 +19,7 @@ import { CabeceraEvento, PanelVentas, SinPagarEnReservas, useVentasEvento, type 
 import { todayISO } from "@/lib/date";
 import { claveTurnoVentas, tomarPedidoVentas } from "@/lib/irAVentas";
 import { totalesDesglose } from "@/lib/desglose";
+import { punterasDelTurno, sumaPunteras } from "@/lib/punteras";
 import UbicacionesEvento from "./UbicacionesEvento";
 
 interface Props {
@@ -181,9 +182,11 @@ export default function ShiftSection({
   // las mesas reducidas (ver más arriba): si se achicó el salón a propósito
   // por poco personal, el techo real para este turno es ese, no el de
   // siempre.
-  const capacidadSalon = mesas
-    .filter((m) => !m.reducida)
-    .reduce((acc, m) => acc + m.capacidad, 0);
+  // Las punteras que se sumaron solas (ver lib/punteras.ts) también son
+  // lugares: si no, una reserva de 5 en una mesa de 4 la haría pasar del 100%.
+  const mesasEnCirculacion = mesas.filter((m) => !m.reducida);
+  const capacidadSalon =
+    mesasEnCirculacion.reduce((acc, m) => acc + m.capacidad, 0) + sumaPunteras(punterasDelTurno(reservas, mesasEnCirculacion));
   const porcentajeOcupacion = capacidadSalon > 0 ? Math.round((totalPax / capacidadSalon) * 100) : 0;
   const cercaDeLlenarse = capacidadSalon > 0 && totalPax / capacidadSalon >= 0.8;
 

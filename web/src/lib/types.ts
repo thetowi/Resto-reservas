@@ -96,6 +96,9 @@ export interface Mesa {
   // y ShiftSection.tsx no la cuenta en la capacidad del salón, hasta que
   // termine el turno (o se la vuelva a tildar en el mismo modal).
   reducida: boolean;
+  // Mesa larga de un evento (mesas pegadas en Ubicaciones, solo para ese
+  // turno): las mesas que la forman, «45 + 46 + 47». No se divide.
+  unidaCon?: string | null;
   // Sector del salón en el que está (Bodega, Terraza...), ver Sector.
   sectorId?: number | null;
 }
@@ -580,6 +583,8 @@ export interface MesaUbicacion {
   agregada: boolean;
   ocupada: boolean;
   reducida: boolean;
+  // Mesa larga (mesas pegadas para el evento): las que la forman, «45 + 46 + 47».
+  unidaCon?: string | null;
 }
 
 export interface ReservaUbicacion {

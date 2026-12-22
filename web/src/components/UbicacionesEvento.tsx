@@ -16,7 +16,9 @@ import {
   restaurarUbicacion,
   revertirNombreMesaPorTurno,
   salonesUbicacion,
+  separarMesasUbicacion,
   unirMesaPorTurno,
+  unirMesasUbicacion,
 } from "@/lib/api";
 import { partesFecha } from "@/lib/date";
 import type { ElementoPlano, EventoTurno, MesaUbicacion, Salon, Turno, TurnoData, UbicacionEvento as Ubicacion } from "@/lib/types";
@@ -59,6 +61,7 @@ function aMesasU(mesas: MesaUbicacion[]): MesaU[] {
           base: m.esTemporal && m.mesaPadreId ? idMesa(m.mesaPadreId) : undefined,
           orig: m.esTemporal ? undefined : { x: m.posXOriginal ?? gx, y: m.posYOriginal ?? gy, codigo: m.codigoOriginal ?? m.codigo },
           ocupada: m.ocupada,
+          unida: m.unidaCon ?? undefined,
         });
       });
   }
@@ -149,6 +152,9 @@ export default function UbicacionesEvento({
     },
     cambiarMesa: async (m, cambios) => setUbicacion(await cambiarMesaUbicacion(id, m.realId, cambios)),
     quitar: async (m) => setUbicacion(await quitarMesaUbicacion(id, m.realId)),
+    unirMesas: async (quieta, arrastrada, x, y, rotacion) =>
+      setUbicacion(await unirMesasUbicacion(id, { mesaQuietaId: quieta.realId, mesaIds: [arrastrada.realId], posX: x, posY: y, rotacion })),
+    separar: async (m) => setUbicacion(await separarMesasUbicacion(id, m.realId)),
     salones: async (ids) => setUbicacion(await salonesUbicacion(id, ids)),
     restaurar: async (salonId) => setUbicacion(await restaurarUbicacion(id, salonId)),
   };

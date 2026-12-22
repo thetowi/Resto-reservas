@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unir mesas en Ubicaciones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#62615d;--b:#dcdbd6;--bs:#ebeae6;--z:#f6f6f4;--ar:#a87a4c;--sombra:0 24px 50px -30px rgba(0,0,0,.35);
+--ev:#9c7a3c;--evs:#f6efdc;--evt:#6e531f;--ok:#1e7a52;--oks:#dcf1e6;--ocu:#c63a32;
+/* el plano siempre en claro, como .plano-marco */
+--papel:#f7f4ee;--punto:#e3ddd2;--libre:#f4f1ec;--borde-m:#cbc3b6;--tinta-m:#2a2a28;--silla:#ddd6ca;--silla-b:#bdb4a5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--bs:#202020;--z:#181818;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);--ev:#b08d4a;--evs:#1f1a10;--evt:#e2c48a;--ok:#6fd39a;--oks:#0f2a1b;--ocu:#f07a72}}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--bs:#202020;--z:#181818;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);--ev:#b08d4a;--evs:#1f1a10;--evt:#e2c48a;--ok:#6fd39a;--oks:#0f2a1b;--ocu:#f07a72}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1180px;margin:0 auto;padding-block:24px 70px;display:grid;gap:18px}
+button{font:inherit;color:inherit}
+button:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px;text-wrap:balance}
+h2{margin:0 0 4px;font-size:16px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:860px}
+.sub{margin:0 0 12px;color:var(--s);font-size:13px;max-width:900px}
+.sub b{color:var(--t)}
+.btn{border:1px solid var(--b);background:var(--sup);border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.panel{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:18px;box-shadow:var(--sombra)}
+.filas-op{display:grid;gap:8px;margin:4px 0 14px}
+.op-fila{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.op-fila>span{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--s);min-width:110px}
+.opciones{display:flex;gap:6px;flex-wrap:wrap}
+.opciones button{border:1px solid var(--b);background:var(--sup);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:600;cursor:pointer}
+.opciones button[aria-pressed="true"]{background:var(--t);color:var(--fondo);border-color:var(--t)}
+.opciones button b{color:var(--ar);margin-right:6px}
+.opciones button[aria-pressed="true"] b{color:inherit}
+.desc{font-size:13px;color:var(--s);margin:0 0 12px;max-width:900px}
+.desc b{color:var(--t)}
+.demo{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:start}
+.marco{border:1px solid var(--b);border-radius:14px;overflow:auto;background:var(--papel)}
+.plano{position:relative;width:760px;height:420px;background-image:radial-gradient(var(--punto) 1.2px,transparent 1.3px);background-size:20px 20px;touch-action:none;user-select:none;-webkit-user-select:none}
+.mesa{position:absolute;cursor:grab}
+.mesa.arrastrando{cursor:grabbing;z-index:5}
+.mesa svg{position:absolute;overflow:visible;pointer-events:none}
+.mesa .cod{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.05;font-weight:800;font-size:14px;color:var(--tinta-m);pointer-events:none}
+.mesa .cod small{display:block;font-size:10.5px;font-weight:600;opacity:.7}
+.mesa.fija{cursor:default}
+.grupo{position:absolute;pointer-events:none;border-radius:14px}
+.grupo .anillo{position:absolute;inset:-7px;border-radius:16px;border:2px solid color-mix(in srgb,var(--ev) 70%,transparent)}
+.grupo .cod{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.05}
+.pill{display:grid;justify-items:center;background:#fffdf8;border:1.5px solid #a9946c;border-radius:10px;padding:3px 10px 4px;box-shadow:0 4px 10px -6px rgba(0,0,0,.3)}
+.pill b{font-size:17px;font-weight:800;color:var(--tinta-m);line-height:1.1}
+.pill small{display:block;font-size:11px;font-weight:700;color:#6e531f;opacity:1}
+.iman{position:absolute;pointer-events:none;border-radius:16px;border:2px dashed var(--ev);background:color-mix(in srgb,var(--ev) 10%,transparent);animation:latido 1s ease-in-out infinite}
+@keyframes latido{50%{background:color-mix(in srgb,var(--ev) 18%,transparent)}}
+.pista{position:absolute;transform:translate(-50%,-100%);pointer-events:none;background:#2a2a28;color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:5px 9px;white-space:nowrap}
+.pop{position:absolute;transform:translate(-50%,calc(-100% - 10px));background:#fff;color:#2a2a28;border:1px solid #d9d2c5;border-radius:12px;box-shadow:0 16px 30px -14px rgba(0,0,0,.45);padding:10px;display:grid;gap:6px;min-width:210px;z-index:10}
+.pop.abajo{transform:translate(-50%,10px)}
+.pop p{margin:0 2px 2px;font-size:12.5px;color:#5c5b57}
+.pop p b{color:#2a2a28}
+.pop button{border:1px solid #d9d2c5;background:#fff;border-radius:9px;padding:7px 10px;font-size:13px;font-weight:700;cursor:pointer;text-align:left;color:#2a2a28}
+.pop button.pri{background:#2a2a28;color:#fff;border-color:#2a2a28}
+.pop .sep{color:#b3261e}
+.toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#2a2a28;color:#fff;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600;display:flex;gap:10px;align-items:center;white-space:nowrap;z-index:10}
+.toast button{border:0;background:none;color:#f3d77a;font-weight:800;cursor:pointer;padding:0}
+.reset{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.reset small{color:var(--s);font-size:12.5px}
+
+.lado{display:grid;gap:12px}
+.caja{border:1px solid var(--bs);border-radius:14px;padding:12px;display:grid;gap:8px;background:var(--sup)}
+.caja h3{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--s)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tile{border:1px solid var(--b);border-radius:10px;background:var(--z);text-align:center;padding:6px 2px;font-weight:700;font-size:13px;line-height:1.15}
+.tile small{display:block;font-size:10px;font-weight:600;color:var(--s)}
+.tile.unida{background:var(--evs);border-color:color-mix(in srgb,var(--ev) 45%,transparent);color:var(--evt)}
+.tile.unida small{color:var(--evt)}
+.fila{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:13px;border-top:1px solid var(--bs);padding-top:8px}
+.fila .n{font-weight:800}
+.mesa-sel{border:1px solid var(--b);border-radius:8px;padding:2px 8px;font-weight:800;white-space:nowrap}
+.mesa-sel.mal{color:var(--ocu);border-color:color-mix(in srgb,var(--ocu) 45%,transparent)}
+.caja p{margin:0;font-size:12.5px;color:var(--s)}
+
+.notas{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.nota h2{margin:0 0 6px;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+.wrap>*,.demo>*{min-width:0}
+@media (max-width:980px){.demo{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.iman{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Unir mesas en Ubicaciones</h1>
+      <p class="bajada">En la pestaña Ubicaciones de un evento, arrastrás una mesa hasta que quede pegada a otra y la unís. La mesa unida suma los lugares y lleva el número de la mesa que quedó quieta. Vale solo para ese evento, como mover o dividir. Datos de ejemplo.</p>
+    </div>
+    <button class="btn" id="tema" type="button">Modo oscuro</button>
+  </div>
+
+  <section class="panel">
+    <h2>Probalo: armá la mesa de 16</h2>
+    <p class="sub">Arrastrá la <b>46</b> hasta que toque la <b>45</b>: la 45 se marca y al soltar te ofrece unirla. Después hacé lo mismo con la 47, la 48 y la 60. Tocá la mesa unida para ver su menú y <b>Separar</b>.</p>
+    <div class="filas-op">
+      <div class="op-fila"><span>Al soltar</span>
+        <div class="opciones" role="group" aria-label="Al soltar">
+          <button type="button" data-soltar="A" aria-pressed="true"><b>A</b>Pregunta «Unir a la 45»</button>
+          <button type="button" data-soltar="B" aria-pressed="false"><b>B</b>Se une sola, con Deshacer</button>
+        </div></div>
+      <div class="op-fila"><span>Cómo queda</span>
+        <div class="opciones" role="group" aria-label="Cómo queda">
+          <button type="button" data-vista="1" aria-pressed="true"><b>1</b>Como la armaste</button>
+          <button type="button" data-vista="2" aria-pressed="false"><b>2</b>Una mesa larga</button>
+        </div></div>
+    </div>
+    <p class="desc" id="desc"></p>
+    <div class="demo">
+      <div>
+        <div class="marco"><div class="plano" id="plano"></div></div>
+        <div class="reset"><button class="btn" type="button" id="reset">Empezar de nuevo</button><button class="btn" type="button" id="armar">Ver la de 16 armada</button><small>En el sistema el plano es el de siempre del salón, con zoom.</small></div>
+      </div>
+      <aside class="lado">
+        <div class="caja">
+          <h3>En la planilla del evento</h3>
+          <p>Al elegir mesa, la unida aparece como una sola:</p>
+          <div class="tiles" id="tiles"></div>
+          <div class="fila"><span class="n">16</span><span>Familia Ruiz</span><span class="mesa-sel" id="sel"></span></div>
+        </div>
+        <div class="caja">
+          <h3>Croquis impreso</h3>
+          <p id="croq"></p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <div class="notas">
+    <div class="nota"><h2>Reglas</h2><ul>
+      <li>La mesa que <b>queda quieta</b> pone el número. Si arrastrás una mesa unida hasta otra, gana la quieta.</li>
+      <li>Los lugares se suman: 45 (6) + 46 + 47 + 48 (2 c/u) + 60 (4) = <b>16</b>.</li>
+      <li>Las <b>redondas</b> no se pegan (la 14 de ejemplo no se une).</li>
+      <li>Vale solo para el evento: el Mapa del salón de todos los días no cambia. «Restaurar plano» también separa.</li>
+      <li>Las punteras van en las puntas de la mesa unida (16 + 2 = 18).</li>
+    </ul></div>
+    <div class="nota"><h2>Reservas</h2><ul>
+      <li>Si la mesa quieta ya tenía una reserva, queda sentada en la mesa unida.</li>
+      <li>Si la que pegás tenía otra reserva, antes te pregunta: esa reserva vuelve a la lista.</li>
+      <li>Al <b>separar</b>, la reserva sentada sigue en todas esas mesas (45 + 46 + 47 + 48 + 60), así no pierde lugar.</li>
+      <li>En la planilla y en el croquis dice <b>Mesa 45</b>, no la lista de las cinco.</li>
+    </ul></div>
+    <div class="nota"><h2>Para decidir</h2><ul>
+      <li>Al soltar: ¿<b>A</b> (pregunta) o <b>B</b> (se une sola, con Deshacer)?</li>
+      <li>Cómo se ve: ¿<b>1</b> (las mesas como las pegaste, con un solo número) o <b>2</b> (una mesa larga)?</li>
+      <li>¿Lo querés también en la planilla de todos los días, o solo en eventos?</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const L=46,GAP=4,SEP=9,SW=15,SH=11,M=26,IMAN=18;
+const INICIO=[
+  {id:"45",cap:6,f:"c",x:60,y:70},{id:"46",cap:2,f:"c",x:250,y:70},{id:"47",cap:2,f:"c",x:330,y:70},
+  {id:"48",cap:2,f:"c",x:410,y:70},{id:"60",cap:4,f:"c",x:520,y:70},
+  {id:"42",cap:4,f:"c",x:80,y:250},{id:"52",cap:4,f:"c",x:250,y:250},{id:"14",cap:6,f:"r",x:470,y:240}
+];
+let mesas,grupoDe,orden,soltar="A",vista="1",pend=null,toast=null,menu=null,arr=null,iman=null,historial=null;
+function reset(){mesas=INICIO.map(m=>({...m}));grupoDe={};pend=null;toast=null;menu=null;iman=null;historial=null;pintar();}
+const dim=m=>m.f==="r"?{w:60,h:60}:m.cap>2?{w:Math.ceil(m.cap/2)*L+(Math.ceil(m.cap/2)-1)*GAP,h:L}:{w:L,h:L};
+const porId=id=>mesas.find(m=>m.id===id);
+// grupo: la principal es la clave; grupoDe[id] = principal
+const principal=id=>grupoDe[id]??id;
+const piezas=p=>mesas.filter(m=>principal(m.id)===p);
+const unidades=()=>[...new Set(mesas.map(m=>principal(m.id)))];
+const capU=p=>piezas(p).reduce((t,m)=>t+m.cap,0);
+function caja(p){const ps=piezas(p);if(vista==="2"&&ps.length>1)return larga(p);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const m of ps){const d=dim(m);x0=Math.min(x0,m.x);y0=Math.min(y0,m.y);x1=Math.max(x1,m.x+d.w);y1=Math.max(y1,m.y+d.h);}return {x:x0,y:y0,w:x1-x0,h:y1-y0};}
+// vista 2: una mesa larga de cuadrados, en el lugar de la principal, para el lado en que se armó
+function larga(p){const ps=piezas(p);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const m of ps){const d=dim(m);x0=Math.min(x0,m.x);y0=Math.min(y0,m.y);x1=Math.max(x1,m.x+d.w);y1=Math.max(y1,m.y+d.h);}
+  const n=Math.ceil(capU(p)/2),lg=n*L+(n-1)*GAP,hor=(x1-x0)>=(y1-y0);return hor?{x:x0,y:y0,w:lg,h:L,hor:true,n}:{x:x0,y:y0,w:L,h:lg,hor:false,n};}
+function silla(x,y,rot){return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot})"><rect x="${-SW/2}" y="${-SH/2}" width="${SW}" height="${SH}" rx="4" fill="var(--silla)" stroke="var(--silla-b)"/><rect x="${-SW/2}" y="${-SH/2-3.7}" width="${SW}" height="3.6" rx="1.8" fill="var(--silla-b)"/></g>`;}
+function cuadrados(n,hor,fill,stroke,cap){let s="";const lg=n*L+(n-1)*GAP;const W=hor?lg:L,H=hor?L:lg;
+  for(let i=0;i<n;i++){const o=-lg/2+i*(L+GAP);s+=hor?`<rect x="${o}" y="${-L/2}" width="${L}" height="${L}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`:`<rect x="${-L/2}" y="${o}" width="${L}" height="${L}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;}
+  let ch="";const arriba=Math.ceil(cap/2),abajo=Math.floor(cap/2);
+  for(let i=0;i<arriba;i++){const o=-lg/2+L/2+i*(L+GAP);ch+=hor?silla(o,-L/2-SEP,0):silla(-L/2-SEP,o,270);}
+  for(let i=0;i<abajo;i++){const o=-lg/2+L/2+i*(L+GAP);ch+=hor?silla(o,L/2+SEP,180):silla(L/2+SEP,o,90);}
+  return {svg:ch+s,W,H};}
+function svgMesa(m,fill,stroke){const d=dim(m);let body;
+  if(m.f==="r"){let ch="";for(let i=0;i<m.cap;i++){const a=-90+360/m.cap*i,r=a*Math.PI/180;ch+=silla(38*Math.cos(r),38*Math.sin(r),a+90);}body=ch+`<circle r="30" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;}
+  else{const n=d.w>L?Math.ceil(m.cap/2):1;if(n>1)body=cuadrados(n,true,fill,stroke,m.cap).svg;else body=silla(0,-L/2-SEP,0)+silla(0,L/2+SEP,180)+`<rect x="${-L/2}" y="${-L/2}" width="${L}" height="${L}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;}
+  return `<svg width="${d.w+M*2}" height="${d.h+M*2}" style="left:${-M}px;top:${-M}px" viewBox="${-d.w/2-M} ${-d.h/2-M} ${d.w+M*2} ${d.h+M*2}">${body}</svg>`;}
+// Lugar del cartel: arriba de la mesa, o abajo si no entra.
+const lugarPop=c=>c.y>150?{cls:"",st:`left:${c.x+c.w/2}px;top:${c.y-28}px`}:{cls:"abajo",st:`left:${c.x+c.w/2}px;top:${c.y+c.h+26}px`};
+function pintar(){
+  for(const b of document.querySelectorAll("[data-soltar]"))b.setAttribute("aria-pressed",String(b.dataset.soltar===soltar));
+  for(const b of document.querySelectorAll("[data-vista]"))b.setAttribute("aria-pressed",String(b.dataset.vista===vista));
+  document.getElementById("desc").innerHTML=(soltar==="A"?"<b>A · Pregunta.</b> Al soltar pegada, aparece «Unir a la 45» o «Solo dejarla acá». Si la soltás lejos, se mueve como hoy.":"<b>B · Se une sola.</b> Al soltar pegada se une directo y aparece «La 46 se unió a la 45 · Deshacer».")+" "+(vista==="1"?"<b>1 · Como la armaste:</b> se ven las mesas tal cual las pegaste, con un solo número y un borde que las abraza.":"<b>2 · Una mesa larga:</b> se redibuja como una mesa recta de cuadrados (como una de 16 del salón), en el lugar de la mesa quieta. Si la armás en L, en la 1 se ve en L y en la 2 queda recta.");
+  const pl=document.getElementById("plano");let h="";
+  if(iman){const c=caja(iman.p);h+=`<div class="iman" style="left:${c.x-8}px;top:${c.y-8}px;width:${c.w+16}px;height:${c.h+16}px"></div>`;}
+  for(const p of unidades()){const ps=piezas(p);const unida=ps.length>1;const arrastrando=arr&&arr.p===p;
+    if(unida&&vista==="2"){const c=larga(p);const q=cuadrados(c.n,c.hor,"var(--libre)","#a9946c",capU(p));
+      h+=`<div class="mesa ${arrastrando?"arrastrando":""}" data-u="${p}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><svg width="${c.w+M*2}" height="${c.h+M*2}" style="left:${-M}px;top:${-M}px" viewBox="${-c.w/2-M} ${-c.h/2-M} ${c.w+M*2} ${c.h+M*2}">${q.svg}</svg><span class="cod"><span class="pill"><b>${p}</b><small>${capU(p)}p · unida</small></span></span></div>`;continue;}
+    for(const m of ps){const d=dim(m);
+      h+=`<div class="mesa ${arrastrando?"arrastrando":""} ${m.f==="r"?"":""}" data-u="${p}" style="left:${m.x}px;top:${m.y}px;width:${d.w}px;height:${d.h}px">${svgMesa(m,"var(--libre)",unida?"#a9946c":"var(--borde-m)")}${unida?"":`<span class="cod">${m.id}<small>${m.cap}p</small></span>`}</div>`;}
+    if(unida){const c=caja(p);h+=`<div class="grupo" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><span class="anillo"></span><span class="cod"><span class="pill"><b>${p}</b><small>${capU(p)}p · ${ps.length} mesas</small></span></span></div>`;}
+  }
+  if(iman&&arr){const c=caja(iman.p);h+=`<div class="pista" style="left:${c.x+c.w/2}px;top:${c.y-34}px">Soltá para unir a la ${iman.p}</div>`;}
+  if(pend){const c=caja(pend.a),lp=lugarPop(c);h+=`<div class="pop ${lp.cls}" style="${lp.st}"><p>${pend.de.length>1?`La mesa unida ${pend.de[0]}`:`La ${pend.de[0]}`} quedó pegada a la <b>${pend.a}</b>.</p><button type="button" class="pri" data-acc="unir">Unir a la ${pend.a} · ${capU(pend.a)+pend.de.reduce((t,p)=>t+capU(p),0)} lugares</button><button type="button" data-acc="dejar">Solo dejarla acá</button></div>`;}
+  if(menu){const c=caja(menu),lp=lugarPop(c);const ps=piezas(menu);const unida=ps.length>1;h+=`<div class="pop ${lp.cls}" style="${lp.st}"><p><b>Mesa ${menu}</b> · ${capU(menu)} lugares${unida?`<br>Unida con ${ps.filter(m=>m.id!==menu).map(m=>m.id).join(", ").replace(/, ([^,]*)$/," y $1")}`:""}</p>${unida?`<button type="button" class="sep" data-acc="separar">Separar mesas</button>`:`<p style="margin:0">Para unirla, arrastrala hasta que toque otra mesa.</p>`}<button type="button" data-acc="cerrar">Cerrar</button></div>`;}
+  if(toast){h+=`<div class="toast">${toast.txt}<button type="button" data-acc="deshacer">Deshacer</button></div>`;}
+  pl.innerHTML=h;
+  // planilla
+  const us=unidades().sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  document.getElementById("tiles").innerHTML=us.map(p=>`<span class="tile ${piezas(p).length>1?"unida":""}">${p}<small>${capU(p)}p</small></span>`).join("");
+  const mejor=us.filter(p=>capU(p)>=16)[0];
+  document.getElementById("sel").outerHTML=mejor?`<span class="mesa-sel" id="sel">${mejor}</span>`:`<span class="mesa-sel mal" id="sel" title="Ninguna mesa llega a 16">45, 46, 47… ⚠</span>`;
+  const g=us.filter(p=>piezas(p).length>1);
+  document.getElementById("croq").innerHTML=g.length?g.map(p=>`<b style="color:var(--t)">Mesa ${p}</b> · ${capU(p)} lugares, dibujada ${vista==="1"?"como quedó armada":"como mesa larga"}, con un solo número.`).join("<br>"):"Cada mesa con su número, como hoy.";
+}
+// ---- arrastre
+const pl=document.getElementById("plano");
+pl.addEventListener("pointerdown",e=>{
+  if(e.target.closest(".pop,.toast"))return;
+  const el=e.target.closest("[data-u]");if(!el){menu=null;pend&&cancelarPend();pintar();return;}
+  if(pend)cancelarPend();
+  const p=el.dataset.u;const r=pl.getBoundingClientRect();
+  arr={p,x0:e.clientX,y0:e.clientY,orig:piezas(p).map(m=>({id:m.id,x:m.x,y:m.y})),movio:false};
+  pl.setPointerCapture(e.pointerId);menu=null;toast=null;pintar();
+});
+pl.addEventListener("pointermove",e=>{
+  if(!arr)return;const dx=e.clientX-arr.x0,dy=e.clientY-arr.y0;if(!arr.movio&&Math.hypot(dx,dy)<5)return;arr.movio=true;
+  for(const o of arr.orig){const m=porId(o.id);m.x=Math.max(0,Math.min(700,o.x+dx));m.y=Math.max(0,Math.min(370,o.y+dy));}
+  // imán: la unidad quieta más cercana con un lado a menos de IMAN px
+  iman=null;const esRedonda=piezas(arr.p).some(m=>m.f==="r");
+  if(!esRedonda){const D=caja(arr.p);let mejor=null;
+    for(const q of unidades()){if(q===arr.p||piezas(q).some(m=>m.f==="r"))continue;const T=caja(q);
+      const solV=Math.min(D.y+D.h,T.y+T.h)-Math.max(D.y,T.y),solH=Math.min(D.x+D.w,T.x+T.w)-Math.max(D.x,T.x);
+      const casos=[];
+      if(solV>16){casos.push({g:Math.abs(T.x-(D.x+D.w)-GAP),nx:T.x-GAP-D.w,ny:Math.abs(D.y-T.y)<16?T.y:D.y});casos.push({g:Math.abs(D.x-(T.x+T.w)-GAP),nx:T.x+T.w+GAP,ny:Math.abs(D.y-T.y)<16?T.y:D.y});}
+      if(solH>16){casos.push({g:Math.abs(T.y-(D.y+D.h)-GAP),ny:T.y-GAP-D.h,nx:Math.abs(D.x-T.x)<16?T.x:D.x});casos.push({g:Math.abs(D.y-(T.y+T.h)-GAP),ny:T.y+T.h+GAP,nx:Math.abs(D.x-T.x)<16?T.x:D.x});}
+      for(const c of casos)if(c.g<IMAN&&(!mejor||c.g<mejor.g))mejor={...c,p:q};}
+    if(mejor){const ddx=mejor.nx-D.x,ddy=mejor.ny-D.y;for(const m of piezas(arr.p)){m.x+=ddx;m.y+=ddy;}iman={p:mejor.p};}}
+  pintar();
+});
+pl.addEventListener("pointerup",()=>{
+  if(!arr)return;const a=arr;arr=null;
+  if(!a.movio){menu=a.p;iman=null;pintar();return;}
+  if(iman){const de=[a.p],aa=iman.p;iman=null;
+    if(soltar==="A"){pend={de,a:aa,orig:a.orig};}
+    else{unir(de,aa,a.orig);}
+  }
+  pintar();
+});
+function unir(de,a,orig){historial={grupoDe:{...grupoDe},pos:orig};for(const p of de)for(const m of piezas(p))grupoDe[m.id]=a;for(const m of piezas(a))if(m.id!==a)grupoDe[m.id]=a;
+  if(soltar==="B")toast={txt:`La ${de[0]} se unió a la ${a}: ${capU(a)} lugares`};pend=null;}
+function cancelarPend(){pend=null;}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.soltar){soltar=b.dataset.soltar;pend=null;toast=null;pintar();return;}
+  if(b.dataset.vista){vista=b.dataset.vista;pintar();return;}
+  const acc=b.dataset.acc;
+  if(acc==="unir"&&pend){unir(pend.de,pend.a,pend.orig);pintar();return;}
+  if(acc==="dejar"){pend=null;pintar();return;}
+  if(acc==="separar"&&menu){for(const m of piezas(menu))delete grupoDe[m.id];menu=null;pintar();return;}
+  if(acc==="cerrar"){menu=null;pintar();return;}
+  if(acc==="deshacer"&&historial){grupoDe=historial.grupoDe;for(const o of historial.pos){const m=porId(o.id);m.x=o.x;m.y=o.y;}historial=null;toast=null;pintar();return;}
+});
+document.getElementById("reset").addEventListener("click",reset);
+document.getElementById("armar").addEventListener("click",()=>{reset();const p=porId("45");let x=p.x+dim(p).w+GAP;for(const id of ["46","47","48","60"]){const m=porId(id);m.x=x;m.y=p.y;x+=dim(m).w+GAP;grupoDe[id]="45";}pintar();});
+const bt=document.getElementById("tema");
+const osc=()=>{const t=document.documentElement.dataset.theme;return t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;};
+bt.addEventListener("click",()=>{document.documentElement.dataset.theme=osc()?"light":"dark";bt.textContent=osc()?"Modo claro":"Modo oscuro";});
+bt.textContent=osc()?"Modo claro":"Modo oscuro";
+reset();
+})();
+</script>
+</body>
+</html>

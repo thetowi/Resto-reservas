@@ -176,4 +176,66 @@ public class UbicacionesEventoTests : IClassFixture<BarrancasWebApplicationFacto
         Assert.DoesNotContain(u.Mesas, m => m.Id == vip.Id);
         Assert.Empty(u.Reservas.Single(r => r.Id == ruiz.Id).MesaIds);
     }
+
+    [Fact]
+    public async Task Pegar_mesas_arma_una_mesa_larga_con_el_numero_de_la_quieta()
+    {
+        var admin = await ClienteAsync();
+        var (id, fecha, salonId) = await EventoAsync(admin, 64);
+        var u = await LeerAsync(await admin.GetAsync($"/api/eventos/{id}/ubicacion"));
+        var cuadradas = u.Mesas
+            .Where(m => m.SalonId == salonId && m.Forma == FormaMesa.Cuadrada && m.MesaPadreId == null && !m.EsTemporal && !m.Ocupada)
+            .Take(3)
+            .ToList();
+        var (a, b, c) = (cuadradas[0], cuadradas[1], cuadradas[2]);
+        var ruiz = u.Reservas.Single(r => r.Nombre == "Ruiz, Ana");
+
+        // Ruiz está sentada en la que se arrastra: pasa a la mesa larga.
+        await LeerAsync(await admin.PutAsJsonAsync($"/api/eventos/{id}/ubicacion/asignaciones",
+            new AsignacionesRequest([new(ruiz.Id, [b.Id])]), Json));
+        u = await LeerAsync(await admin.PostAsJsonAsync($"/api/eventos/{id}/ubicacion/uniones",
+            new UnirMesasRequest(a.Id, [b.Id], 120, 60, 0), Json));
+        var larga = u.Mesas.Single(m => m.UnidaCon != null);
+        Assert.Equal(a.Codigo, larga.Codigo);
+        Assert.Equal(a.Capacidad + b.Capacidad, larga.Capacidad);
+        Assert.Equal($"{a.Codigo} + {b.Codigo}", larga.UnidaCon);
+        Assert.Equal(120d, larga.PosX);
+        Assert.Equal(60d, larga.PosY);
+        Assert.DoesNotContain(u.Mesas, m => m.Id == a.Id || m.Id == b.Id);
+        Assert.Equal([larga.Id], u.Reservas.Single(r => r.Id == ruiz.Id).MesaIds);
+
+        // La planilla de ese turno ve la mesa larga en vez de las piezas; otro día, nada cambia.
+        var cena = await CenaAsync(admin, fecha, salonId);
+        Assert.Contains(cena.Mesas, m => m.Id == larga.Id && m.UnidaCon == larga.UnidaCon);
+        Assert.DoesNotContain(cena.Mesas, m => m.Id == b.Id);
+        Assert.Contains((await CenaAsync(admin, fecha.AddDays(1), salonId)).Mesas, m => m.Id == b.Id);
+
+        // Pegar otra a la mesa larga: suma sus lugares y sigue con el mismo número.
+        u = await LeerAsync(await admin.PostAsJsonAsync($"/api/eventos/{id}/ubicacion/uniones",
+            new UnirMesasRequest(larga.Id, [c.Id], 120, 60, 0), Json));
+        var larga2 = u.Mesas.Single(m => m.UnidaCon != null);
+        Assert.Equal(larga.Id, larga2.Id);
+        Assert.Equal(a.Capacidad + b.Capacidad + c.Capacidad, larga2.Capacidad);
+        Assert.Equal($"{a.Codigo} + {b.Codigo} + {c.Codigo}", larga2.UnidaCon);
+
+        // No se divide desde la planilla, y no se pega torcida.
+        var dividir = await admin.PostAsJsonAsync($"/api/mesas/{larga.Id}/dividir-turno",
+            new DividirPorTurnoRequest(fecha, Turno.Cena, 2, larga2.Capacidad - 2), Json);
+        Assert.Equal(HttpStatusCode.BadRequest, dividir.StatusCode);
+        var torcida = await admin.PostAsJsonAsync($"/api/eventos/{id}/ubicacion/uniones",
+            new UnirMesasRequest(larga.Id, [cuadradas[0].Id], 0, 0, 45), Json);
+        Assert.Equal(HttpStatusCode.BadRequest, torcida.StatusCode);
+
+        // Staff mira, pero no pega ni separa.
+        var staff = await ClienteAsync("staff");
+        var prohibido = await staff.DeleteAsync($"/api/eventos/{id}/ubicacion/uniones/{larga.Id}");
+        Assert.Equal(HttpStatusCode.Forbidden, prohibido.StatusCode);
+
+        // Separar: vuelven las tres mesas y Ruiz queda en todas, así no pierde lugar.
+        u = await LeerAsync(await admin.DeleteAsync($"/api/eventos/{id}/ubicacion/uniones/{larga.Id}"));
+        Assert.DoesNotContain(u.Mesas, m => m.UnidaCon != null);
+        Assert.Contains(u.Mesas, m => m.Id == a.Id);
+        Assert.Equal(new[] { a.Id, b.Id, c.Id }.OrderBy(x => x), u.Reservas.Single(r => r.Id == ruiz.Id).MesaIds.OrderBy(x => x));
+        Assert.DoesNotContain((await CenaAsync(admin, fecha, salonId)).Mesas, m => m.Id == larga.Id);
+    }
 }

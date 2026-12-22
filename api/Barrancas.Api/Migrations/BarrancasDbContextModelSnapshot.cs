@@ -739,6 +739,30 @@ namespace Barrancas.Api.Migrations
                     b.ToTable("PagosVenta");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.PiezaUnionMesa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("MesaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UnionMesaTurnoId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MesaId");
+
+                    b.HasIndex("UnionMesaTurnoId", "MesaId")
+                        .IsUnique();
+
+                    b.ToTable("PiezasUnionMesa");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.PosicionMesaTurno", b =>
                 {
                     b.Property<int>("Id")
@@ -1267,6 +1291,46 @@ namespace Barrancas.Api.Migrations
                     b.ToTable("SuscripcionesPush");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.UnionMesaTurno", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<int>("MesaPrincipalId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MesaUnidaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SalonId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Turno")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MesaPrincipalId");
+
+                    b.HasIndex("MesaUnidaId")
+                        .IsUnique();
+
+                    b.HasIndex("SalonId");
+
+                    b.HasIndex("Fecha", "Turno", "SalonId");
+
+                    b.ToTable("UnionesMesaTurno");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.Usuario", b =>
                 {
                     b.Property<int>("Id")
@@ -1647,6 +1711,25 @@ namespace Barrancas.Api.Migrations
                     b.Navigation("VentaEvento");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.PiezaUnionMesa", b =>
+                {
+                    b.HasOne("Barrancas.Api.Models.Mesa", "Mesa")
+                        .WithMany()
+                        .HasForeignKey("MesaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Barrancas.Api.Models.UnionMesaTurno", "Union")
+                        .WithMany("Piezas")
+                        .HasForeignKey("UnionMesaTurnoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Mesa");
+
+                    b.Navigation("Union");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.PosicionMesaTurno", b =>
                 {
                     b.HasOne("Barrancas.Api.Models.Mesa", "Mesa")
@@ -1788,6 +1871,33 @@ namespace Barrancas.Api.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("Barrancas.Api.Models.UnionMesaTurno", b =>
+                {
+                    b.HasOne("Barrancas.Api.Models.Mesa", "MesaPrincipal")
+                        .WithMany()
+                        .HasForeignKey("MesaPrincipalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Barrancas.Api.Models.Mesa", "MesaUnida")
+                        .WithMany()
+                        .HasForeignKey("MesaUnidaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Barrancas.Api.Models.Salon", "Salon")
+                        .WithMany()
+                        .HasForeignKey("SalonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("MesaPrincipal");
+
+                    b.Navigation("MesaUnida");
+
+                    b.Navigation("Salon");
+                });
+
             modelBuilder.Entity("Barrancas.Api.Models.VentaEvento", b =>
                 {
                     b.HasOne("Barrancas.Api.Models.Evento", "Evento")
@@ -1840,6 +1950,11 @@ namespace Barrancas.Api.Migrations
             modelBuilder.Entity("Barrancas.Api.Models.Reserva", b =>
                 {
                     b.Navigation("ReservaMesas");
+                });
+
+            modelBuilder.Entity("Barrancas.Api.Models.UnionMesaTurno", b =>
+                {
+                    b.Navigation("Piezas");
                 });
 
             modelBuilder.Entity("Barrancas.Api.Models.VentaEvento", b =>

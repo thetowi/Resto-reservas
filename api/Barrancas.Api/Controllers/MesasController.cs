@@ -296,6 +296,12 @@ public class MesasController : ControllerBase
         {
             return BadRequest(new { error = "una division no se puede volver a dividir" });
         }
+        // Una mesa larga de un evento (ver Models/UnionMesaTurno.cs) se
+        // separa desde Ubicaciones, no se divide.
+        if (await _db.UnionesMesaTurno.AnyAsync(u => u.MesaUnidaId == padre.Id))
+        {
+            return BadRequest(new { error = "es una mesa unida de un evento: separala desde Ubicaciones" });
+        }
         if (req.PaxA < 1 || req.PaxB < 1)
         {
             return BadRequest(new { error = "cada mitad necesita al menos 1 pax" });
@@ -671,6 +677,10 @@ public class MesasController : ControllerBase
         if (mesa.Divisiones.Count > 0)
         {
             return BadRequest(new { error = "esta mesa todavia tiene divisiones: borralas primero" });
+        }
+        if (await _db.PiezasUnionMesa.AnyAsync(p => p.MesaId == id))
+        {
+            return BadRequest(new { error = "esta mesa está unida a otras en un evento: separala primero desde Ubicaciones" });
         }
 
         // Si es una division, sus pax vuelven a la mesa base (son los

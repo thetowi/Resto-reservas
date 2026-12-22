@@ -16,6 +16,7 @@ import SolicitudesTurno from "./SolicitudesTurno";
 import { MOTIVO_SOLO_ADMIN, esMia, puedeEditarCampo, puedeEditarFila, usePermisos, type Permisos } from "@/lib/permisos";
 import { ContadoresPax, TextoDesglose } from "./CeldaPax";
 import { desgloseDe, type Desglose } from "@/lib/desglose";
+import { etiquetaLugares, punterasDelTurno, repartirPunteras, textoPunteras, totalPunteras } from "@/lib/punteras";
 
 // Panel de reservas en el celular (opción A del mockup capax-panel-celular,
 // con los salones en pestañas y el turno en su fila — capax-salon-turno-
@@ -178,6 +179,7 @@ export default function PanelCelular(props: Props) {
   const activas = reservas.filter((r) => !r.retirada);
   const sinMesa = activas.filter((r) => r.mesaIds.length === 0 && (r.pax ?? 0) > 0);
   const libres = mesas.filter((m) => !ocupadas.has(m.id));
+  const punteras = useMemo(() => punterasDelTurno(data?.reservas ?? [], mesas), [data, mesas]);
   const tarde = reservas.filter((r) => excedioTolerancia(r, ahora, tolerancia)).length;
   const esperando = espera.filter((e) => !e.ubicada);
 
@@ -192,7 +194,13 @@ export default function PanelCelular(props: Props) {
   }
 
   async function ponerMesa(r: Reserva, mesa: Mesa | null) {
-    await patch(r, { mesaIds: mesa ? [mesa.id] : [] }, mesa ? `Mesa ${mesa.codigo} para ${r.nombre ?? r.habTel ?? "la reserva"}` : "Sin mesa");
+    // Si le faltan 1 o 2 lugares, la mesa lleva punteras (lib/punteras.ts).
+    const punta = mesa ? totalPunteras(repartirPunteras(r.pax, [mesa.capacidad])) : 0;
+    await patch(
+      r,
+      { mesaIds: mesa ? [mesa.id] : [] },
+      mesa ? `Mesa ${mesa.codigo}${punta ? ` con ${textoPunteras(punta)}` : ""} para ${r.nombre ?? r.habTel ?? "la reserva"}` : "Sin mesa",
+    );
   }
 
   async function nueva(hora: string, pax: Desglose, nombre: string, habTel: string) {
@@ -501,7 +509,7 @@ export default function PanelCelular(props: Props) {
             return (
               <button key={m.id} type="button" className={`pc-m ${cls} ${modo && libre ? "elegible" : ""}`} disabled={!!modo && !libre} onClick={() => tocarMesa(m)}>
                 {m.codigo}
-                <small>{m.capacidad}p</small>
+                <small>{etiquetaLugares(m.capacidad, punteras.get(m.id))}</small>
               </button>
             );
           })}

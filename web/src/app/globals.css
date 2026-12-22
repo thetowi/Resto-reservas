@@ -53,6 +53,11 @@
      asi se distinguen las sillas del cuerpo de la mesa a simple vista. */
   --color-silla: #c9c8c3;
   --color-silla-borde: #a3a29c;
+  /* Puntera: la silla de más en la punta de una mesa (lib/punteras.ts).
+     Dorada para que se distinga de las sillas propias. El plano siempre se
+     ve en claro (.plano-marco), así que no cambia con el modo oscuro. */
+  --color-puntera: #e6c46f;
+  --color-puntera-borde: #a7801f;
 
   /* Colores de fila de la grilla de reservas (ReservaRow.tsx), SEPARADOS a
      proposito de --color-arena-suave/--color-asistio-suave de arriba: esas
@@ -1897,6 +1902,17 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .mesa-vibra-aviso::before { content: ""; position: absolute; top: -4px; left: 14px; width: 8px; height: 8px; background: inherit; transform: rotate(45deg); }
 @keyframes aviso-aparece { 0% { opacity: 0; transform: translateY(-4px); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
+/* Punteras (lib/punteras.ts): «+1» dorado al lado de la mesa en la
+   planilla y el pie del desplegable de mesas con los lugares. */
+.puntera-chip { flex: none; padding: 0 5px; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 16px;
+  color: var(--color-evento-tinta); background: var(--color-evento-suave);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-evento) 45%, transparent);
+  animation: puntera-entra 0.45s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes puntera-entra { from { transform: scale(0.4); opacity: 0; } }
+.puntera-pie { flex: none; border-top: 1px solid var(--color-borde); padding: 6px 8px; font-size: 11px; line-height: 1.3; color: var(--color-tinta-suave); }
+.puntera-pie b { color: var(--color-evento-tinta); font-weight: 700; }
+.puntera-pie.falta { color: var(--color-ocupada); font-weight: 600; }
+
 /* Hoja de venta de evento (HojaVenta en VentasEvento.tsx): entra desde la
    derecha mientras el fondo se oscurece y se desenfoca. */
 .venta-fondo { animation: venta-fondo 0.28s ease-out both; }
@@ -1906,7 +1922,7 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 
 @media (prefers-reduced-motion: reduce) {
   .venta-fondo, .venta-hoja { animation: none; }
-  .mesa-vibra, .mesa-vibra .candado-mesa { animation: none; }
+  .mesa-vibra, .mesa-vibra .candado-mesa, .puntera-chip { animation: none; }
   .mesa-vibra-aviso { animation-duration: 2.4s; }
   .chk.pop, .chk-burbuja, .chk-chispa, .fila-ola > td, .mesa-cierra .candado-mesa, .mesa-cierra::after { animation: none; }
   .chk-burbuja, .chk-chispa { display: none; }
@@ -2249,6 +2265,7 @@ html.con-barra.barra-fija body { padding-left: var(--bl-abierta); }
 .cq-num { display: inline-grid; place-items: center; min-width: 28px; height: 20px; padding: 0 6px; border-radius: 5px; background: #111; color: #fff; font-size: 12.5px;
   font-weight: 800; font-variant-numeric: tabular-nums; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .cq-num.sin { background: #fff; color: #5c5b57; border: 1.5px dashed #bdbbb5; font-size: 10.5px; font-weight: 600; }
+.cq-punta { display: block; margin-top: 2px; font-size: 9.5px; font-weight: 700; color: #7a5a12; }
 .cq-pax { width: 1%; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
 /* Infantiles y sillas altas debajo de los pax (lib/desglose.ts). */
 .cq-desg { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 700; line-height: 1.2; color: #2f5f8f; white-space: nowrap; }
@@ -2453,6 +2470,7 @@ tr:hover .dieta-agregar, .dieta-celda:focus-visible .dieta-agregar, .dieta-celda
 .ue-cont b { font-size: 17px; color: var(--color-tinta); font-variant-numeric: tabular-nums; margin-left: 3px; }
 .ue-cont b.ok { color: var(--color-asistio-oscuro); }
 .ue-cont b.av { color: var(--color-aviso); }
+.ue-cont .ue-punt { margin-left: 6px; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--color-evento-tinta); }
 .ue-acc { margin-left: auto; display: flex; gap: 6px; }
 .ue-btn { border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta); border-radius: 10px; padding: 7px 12px;
   font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
@@ -2538,6 +2556,18 @@ tr:hover .dieta-agregar, .dieta-celda:focus-visible .dieta-agregar, .dieta-celda
 .ue-mesa.elegible:hover .ue-centro, .ue-mesa.elegible:hover .ue-cod { text-decoration: underline; }
 .ue-anillo { stroke: var(--color-asistio); stroke-width: 3.5; }
 .ue-anillo-falta { stroke: var(--color-aviso); stroke-width: 3; stroke-dasharray: 4 3; }
+/* Pegar mesas: la quieta se marca mientras se arrastra otra cerca, con un
+   cartel arriba; al soltar, la pregunta «Unir a la 45». */
+.ue-anillo-iman { stroke: var(--color-evento); stroke-width: 2.5; stroke-dasharray: 6 4; fill: color-mix(in srgb, var(--color-evento) 10%, transparent); animation: ue-iman 1s ease-in-out infinite; }
+@keyframes ue-iman { 50% { stroke-opacity: .45; } }
+.ue-pista { position: absolute; z-index: 20; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; padding: 5px 9px; border-radius: 8px;
+  background: var(--color-tinta); color: var(--color-fondo); font-size: 12px; font-weight: 700; box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .5); }
+.ue-pista.abajo { transform: translate(-50%, 0); }
+.ue-pegar { width: 240px; }
+.ue-pegar p { margin: 0 2px; color: var(--color-tinta-suave); }
+.ue-pegar p b { color: var(--color-tinta); }
+.ue-pegar .ue-menu-acc { flex-direction: column; }
+@media (prefers-reduced-motion: reduce) { .ue-anillo-iman { animation: none; } }
 .ue-centro { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.05; pointer-events: none; }
 .ue-centro b { font-size: 13px; }
 .ue-centro small { font-size: 9.5px; opacity: .85; font-weight: 600; }
@@ -2594,6 +2624,7 @@ tr:hover .dieta-agregar, .dieta-celda:focus-visible .dieta-agregar, .dieta-celda
 .ue-hoja-lista th { text-align: left; font-size: 8.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--h-s); font-weight: 700; padding: 0 5px 4px; border-bottom: 1px solid var(--h-t); }
 .ue-hoja-lista td { padding: 3.5px 5px; border-bottom: 1px solid var(--h-b); vertical-align: middle; }
 .ue-hoja-lista td.m { font-weight: 800; white-space: nowrap; }
+.ue-hoja-lista .ue-hoja-punt { display: block; font-size: 8.5px; font-weight: 700; color: #7a5a12; }
 .ue-hoja-lista td.n { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; width: 26px; }
 .ue-hoja-lista td.vacio { color: var(--h-s); text-align: center; padding: 14px; }
 .ue-hoja-lista.chica { font-size: 9px; }

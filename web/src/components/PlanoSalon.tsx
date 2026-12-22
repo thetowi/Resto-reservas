@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { addDays, formatFechaLarga, todayISO } from "@/lib/date";
 import { crearConexion } from "@/lib/signalr";
+import { etiquetaLugares, ladosPunteras, punterasDelTurno, textoPunteras, type LadoPuntera } from "@/lib/punteras";
 import type { ElementoPlano, Mesa, Reserva, Turno, TurnoData } from "@/lib/types";
 import DateNav from "@/components/DateNav";
 import TurnoToggle from "@/components/TurnoToggle";
@@ -209,6 +210,9 @@ interface Silla {
   // Mesas redondas: respaldo más chico y sutil. Mesas cuadradas/par: el
   // respaldo original, más marcado (así se pidió explícitamente).
   sutil: boolean;
+  // Puntera: silla de más en la punta (ver lib/punteras.ts), en dorado para
+  // que se distinga de las sillas propias de la mesa.
+  puntera?: boolean;
 }
 
 const SILLA_ANCHO = 15;
@@ -298,9 +302,35 @@ export function sillasParUnido(w: number, ladoPar: number, capacidad: number): S
   return sillas;
 }
 
+// Sillas de una mesa con sus punteras (ver lib/punteras.ts). En una mesa
+// rectangular o de cuadrados unidos van en las puntas cortas (la primera a
+// la izquierda, la segunda a la derecha), que es donde la mesa no tiene
+// sillas. En una redonda no hay punta: se reparten todas las sillas
+// parejo alrededor y las últimas quedan marcadas como punteras.
+// Con una sola puntera, `lado` dice en qué punta va (ver ladosPunteras en
+// lib/punteras.ts: en una reserva con varias mesas, la de afuera).
+export function sillasDeMesa(
+  dim: Dimensiones,
+  forma: "redonda" | "cuadrada",
+  capacidad: number,
+  punteras = 0,
+  lado: "izq" | "der" = "izq",
+): Silla[] {
+  if (!dim.esPar && forma === "redonda") {
+    return sillasRedonda(dim.ancho / 2, capacidad + punteras).map((s, i) => (i >= capacidad ? { ...s, puntera: true } : s));
+  }
+  const sillas = dim.esPar ? sillasParUnido(dim.ancho, dim.ladoPar, capacidad) : sillasRectangulo(dim.ancho, dim.alto, capacidad);
+  const x = dim.ancho / 2 + SILLA_SEPARACION;
+  if (punteras >= 2 || (punteras === 1 && lado === "izq")) sillas.push({ x: -x, y: 0, rotacion: 270, sutil: false, puntera: true });
+  if (punteras >= 2 || (punteras === 1 && lado === "der")) sillas.push({ x, y: 0, rotacion: 90, sutil: false, puntera: true });
+  return sillas;
+}
+
 export function SillaSvg({ silla }: { silla: Silla }) {
   const w = SILLA_ANCHO;
   const h = SILLA_ALTO;
+  const relleno = silla.puntera ? "var(--color-puntera)" : "var(--color-silla)";
+  const borde = silla.puntera ? "var(--color-puntera-borde)" : "var(--color-silla-borde)";
   return (
     <g transform={`translate(${silla.x.toFixed(2)}, ${silla.y.toFixed(2)}) rotate(${silla.rotacion})`}>
       <rect
@@ -309,8 +339,8 @@ export function SillaSvg({ silla }: { silla: Silla }) {
         width={w}
         height={h}
         rx={w * 0.28}
-        fill="var(--color-silla)"
-        stroke="var(--color-silla-borde)"
+        fill={relleno}
+        stroke={borde}
         strokeWidth={1}
       />
       {silla.sutil ? (
@@ -320,10 +350,10 @@ export function SillaSvg({ silla }: { silla: Silla }) {
           width={w * 0.86}
           height={h * 0.3}
           rx={w * 0.86 * 0.24}
-          fill="var(--color-silla-borde)"
+          fill={borde}
         />
       ) : (
-        <rect x={-w / 2} y={-h / 2 - h * 0.32} width={w} height={h * 0.34} rx={w * 0.22} fill="var(--color-silla-borde)" />
+        <rect x={-w / 2} y={-h / 2 - h * 0.32} width={w} height={h * 0.34} rx={w * 0.22} fill={borde} />
       )}
     </g>
   );
@@ -345,6 +375,9 @@ export function SillaSvg({ silla }: { silla: Silla }) {
 // (relleno/borde de mesas).
 const COLOR_SILLA = "#b9c3ca";
 const COLOR_SILLA_BORDE = "#8fa0aa";
+// Puntera (ver sillasDeMesa): mismo dorado que --color-puntera.
+const COLOR_PUNTERA = "#e6c46f";
+const COLOR_PUNTERA_BORDE = "#a7801f";
 
 function dibujarRectRedondeado(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radio: number) {
   const r = Math.min(radio, w / 2, h / 2);
@@ -372,18 +405,19 @@ function dibujarSilla(ctx: CanvasRenderingContext2D, silla: Silla) {
   ctx.save();
   ctx.translate(silla.x, silla.y);
   ctx.rotate((silla.rotacion * Math.PI) / 180);
+  const borde = silla.puntera ? COLOR_PUNTERA_BORDE : COLOR_SILLA_BORDE;
   dibujarRectRedondeado(ctx, -w / 2, -h / 2, w, h, w * 0.28);
-  ctx.fillStyle = COLOR_SILLA;
+  ctx.fillStyle = silla.puntera ? COLOR_PUNTERA : COLOR_SILLA;
   ctx.fill();
   ctx.lineWidth = 1;
-  ctx.strokeStyle = COLOR_SILLA_BORDE;
+  ctx.strokeStyle = borde;
   ctx.stroke();
   if (silla.sutil) {
     dibujarRectRedondeado(ctx, -(w * 0.86) / 2, -h / 2 - h * 0.27, w * 0.86, h * 0.3, w * 0.86 * 0.24);
   } else {
     dibujarRectRedondeado(ctx, -w / 2, -h / 2 - h * 0.32, w, h * 0.34, w * 0.22);
   }
-  ctx.fillStyle = COLOR_SILLA_BORDE;
+  ctx.fillStyle = borde;
   ctx.fill();
   ctx.restore();
 }
@@ -887,6 +921,26 @@ export default function PlanoSalon({
     return mapa;
   }, [turnoData]);
 
+  // Punteras que lleva cada mesa este turno (ver lib/punteras.ts): salen
+  // solas de las reservas sentadas.
+  const punterasDe = useMemo(() => punterasDelTurno(turnoData?.reservas ?? [], mesasInternas), [turnoData, mesasInternas]);
+  // En una reserva con varias mesas, la puntera va en la punta de afuera.
+  const ladoDe = useMemo(
+    () =>
+      ladosPunteras(
+        (turnoData?.reservas ?? []).filter((r) => !r.retirada).map((r) => ({ mesas: r.mesaIds })),
+        punterasDe,
+        (id) => {
+          const m = mesasInternas.find((x) => x.id === id);
+          if (!m) return undefined;
+          const p = m.posX !== null && m.posY !== null ? { x: m.posX, y: m.posY } : posicionPorDefecto(m.orden);
+          const d = dimensionesPorCapacidad(m.capacidad, m.forma);
+          return { x: p.x + d.ancho / 2, y: p.y + d.alto / 2, rotacion: m.rotacion };
+        },
+      ),
+    [turnoData, punterasDe, mesasInternas],
+  );
+
   // Pares de mesas divididas (mesa base -> sus dos hijas), para dibujar la
   // línea punteada que las conecta visualmente en el lienzo.
   const paresDivididos = useMemo(() => {
@@ -1251,11 +1305,8 @@ export default function PlanoSalon({
       const colorTexto = ocupada || walkIn ? "#ffffff" : "#13242e";
       const cx = inicial.x + dim.ancho / 2;
       const cy = inicial.y + dim.alto / 2;
-      const sillas = dim.esPar
-        ? sillasParUnido(dim.ancho, dim.ladoPar, mesa.capacidad)
-        : mesa.forma === "redonda"
-          ? sillasRedonda(dim.ancho / 2, mesa.capacidad)
-          : sillasRectangulo(dim.ancho, dim.alto, mesa.capacidad);
+      const punteras = punterasDe.get(mesa.id) ?? 0;
+      const sillas = sillasDeMesa(dim, mesa.forma, mesa.capacidad, punteras, ladoDe.get(mesa.id));
 
       ctx.save();
       ctx.translate(cx, cy);
@@ -1282,12 +1333,12 @@ export default function PlanoSalon({
         ctx.font = "bold 12px sans-serif";
         ctx.fillText(mesa.codigo, cx + enPar.codigo.x, cy + enPar.codigo.y);
         ctx.font = "10px sans-serif";
-        ctx.fillText(`${mesa.capacidad}p`, cx + enPar.pax.x, cy + enPar.pax.y);
+        ctx.fillText(etiquetaLugares(mesa.capacidad, punteras), cx + enPar.pax.x, cy + enPar.pax.y);
       } else {
         ctx.font = "bold 12px sans-serif";
         ctx.fillText(mesa.codigo, inicial.x + dim.ancho / 2, inicial.y + dim.alto / 2 - 6);
         ctx.font = "9px sans-serif";
-        ctx.fillText(`${mesa.capacidad}p`, inicial.x + dim.ancho / 2, inicial.y + dim.alto / 2 + 8);
+        ctx.fillText(etiquetaLugares(mesa.capacidad, punteras), inicial.x + dim.ancho / 2, inicial.y + dim.alto / 2 + 8);
       }
       if (pedida) dibujarPuntoPedida(ctx, inicial.x + dim.ancho - 4, inicial.y + 4);
 
@@ -1848,6 +1899,8 @@ export default function PlanoSalon({
                   seleccionada={mesa.id === mesaSeleccionadaId}
                   resaltada={mesa.id === mesaResaltadaId}
                   reserva={reserva ?? null}
+                  punteras={punterasDe.get(mesa.id) ?? 0}
+                  ladoPuntera={ladoDe.get(mesa.id)}
                   onMover={onMoverMesa}
                   onClickMesa={onClickMesa}
                   onSeleccionar={() => {
@@ -2176,6 +2229,10 @@ interface MesaCajaProps {
   // sin necesariamente seleccionarla para editarla.
   resaltada?: boolean;
   reserva: Reserva | null;
+  // Punteras que lleva este turno (ver lib/punteras.ts) y, si es una sola,
+  // en qué punta va.
+  punteras?: number;
+  ladoPuntera?: LadoPuntera;
   onMover: (mesa: Mesa, posX: number, posY: number) => void;
   onClickMesa: (mesa: Mesa) => void;
   onSeleccionar: () => void;
@@ -2196,6 +2253,8 @@ function MesaCaja({
   seleccionada,
   resaltada = false,
   reserva,
+  punteras = 0,
+  ladoPuntera,
   onMover,
   onClickMesa,
   onSeleccionar,
@@ -2315,11 +2374,10 @@ function MesaCaja({
   // Sillitas alrededor de la mesa (ver bloque "Sillitas alrededor de la
   // mesa" más arriba en este archivo) — geometría fija por forma/capacidad,
   // se recalcula solo si esas dos cambian, no en cada frame de arrastre.
-  const sillas = useMemo(() => {
-    if (esPar) return sillasParUnido(ancho, ladoPar, mesa.capacidad);
-    if (mesa.forma === "redonda") return sillasRedonda(ancho / 2, mesa.capacidad);
-    return sillasRectangulo(ancho, alto, mesa.capacidad);
-  }, [esPar, mesa.forma, mesa.capacidad, ancho, alto, ladoPar]);
+  const sillas = useMemo(
+    () => sillasDeMesa(dimensionesPorCapacidad(mesa.capacidad, mesa.forma), mesa.forma, mesa.capacidad, punteras, ladoPuntera),
+    [mesa.forma, mesa.capacidad, punteras, ladoPuntera],
+  );
 
   return (
     <>
@@ -2333,7 +2391,7 @@ function MesaCaja({
         onClick={() => {
           if (soloLectura) onClickMesa(mesa);
         }}
-        title={`Mesa ${mesa.codigo} — ${mesa.capacidad} pax — ${estado}${mesa.fijada ? " — fijada" : ""}`}
+        title={`Mesa ${mesa.codigo} — ${mesa.capacidad} pax${punteras ? ` + ${textoPunteras(punteras)}` : ""} — ${estado}${mesa.fijada ? " — fijada" : ""}`}
         className={`absolute touch-none flex flex-col items-center justify-center text-xs font-semibold select-none transition-shadow ${
           soloLectura
             ? reserva
@@ -2452,7 +2510,7 @@ function MesaCaja({
               className="absolute -translate-x-1/2 -translate-y-1/2 text-[11px] leading-none font-medium opacity-75"
               style={{ left: ancho / 2 + etiquetas.pax.x, top: alto / 2 + etiquetas.pax.y, color: colorMesa.texto }}
             >
-              {mesa.capacidad}p
+              {etiquetaLugares(mesa.capacidad, punteras)}
             </span>
           </>
         ) : (
@@ -2461,7 +2519,7 @@ function MesaCaja({
               {mesa.codigo}
             </span>
             <span className="relative text-[9px] font-normal opacity-75" style={{ color: colorMesa.texto }}>
-              {mesa.capacidad}p
+              {etiquetaLugares(mesa.capacidad, punteras)}
             </span>
           </>
         )}

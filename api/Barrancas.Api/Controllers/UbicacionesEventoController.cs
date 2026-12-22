@@ -22,6 +22,8 @@ namespace Barrancas.Api.Controllers;
 ///   (MesaAgregadaTurno).
 /// - Dividir, unir y renombrar una mesa usan los mismos endpoints «por
 ///   turno» de MesasController.
+/// - Pegar mesas arma una mesa larga solo para el turno (UnionMesaTurno),
+///   con el número de la que quedó quieta.
 /// Mirar lo puede cualquiera del equipo; cambiar, solo un Admin (como las
 /// mesas en la planilla).
 /// </summary>
@@ -31,6 +33,7 @@ namespace Barrancas.Api.Controllers;
 public class UbicacionesEventoController : ControllerBase
 {
     private const int CapacidadMaxima = 30;
+    private const int LugaresMaximosUnion = 80;
 
     private readonly BarrancasDbContext _db;
     private readonly DiaService _dia;
@@ -183,8 +186,10 @@ public class UbicacionesEventoController : ControllerBase
             var m = mesas[p.MesaId];
             if (m.EsTemporal)
             {
-                m.PosX = x;
-                m.PosY = y;
+                // Una mesa del turno parada (rotada) se guarda como la acostada
+                // girada sobre su centro: su x/y pueden quedar negativos.
+                m.PosX = Math.Round(p.PosX);
+                m.PosY = Math.Round(p.PosY);
                 conTemporales.Add(m.SalonId);
             }
             else if (m.PosX == x && m.PosY == y)
@@ -226,8 +231,153 @@ public class UbicacionesEventoController : ControllerBase
             .ToListAsync();
         _db.PosicionesMesaTurno.RemoveRange(posiciones);
         _db.RenombresMesaTurno.RemoveRange(renombres);
+        // También separa las mesas pegadas de ese salón.
+        foreach (var u in await UnionesMesa.DelTurnoAsync(_db, e.Fecha, e.Turno, [req.SalonId]))
+        {
+            await UnionesMesa.SepararAsync(_db, u);
+        }
         await _db.SaveChangesAsync();
         await AvisarAsync(e, [req.SalonId]);
+        return Ok(await ArmarAsync(e));
+    }
+
+    /// <summary>
+    /// Pega mesas para el evento: las de MesaIds (la que se arrastró; puede
+    /// ser una mesa larga) a MesaQuietaId (la que quedó quieta y pone el
+    /// número). Quedan como una mesa larga con la suma de los lugares, solo
+    /// para este turno. Si alguna tenía una reserva sentada, la de la mesa
+    /// quieta (o, si no tenía, la de la arrastrada) queda en la mesa larga;
+    /// otra reserva que estuviera en la arrastrada vuelve a la lista.
+    /// </summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("uniones")]
+    public async Task<ActionResult<UbicacionEventoDto>> Unir(int id, UnirMesasRequest req)
+    {
+        var e = await _db.Eventos.FirstOrDefaultAsync(x => x.Id == id);
+        if (e is null) return NotFound(new { error = "No existe ese evento." });
+        var arrastradas = (req.MesaIds ?? []).Distinct().Where(m => m != req.MesaQuietaId).ToList();
+        if (arrastradas.Count == 0) return BadRequest(new { error = "Falta la mesa que se pega." });
+        if (req.Rotacion is not (0 or 90)) return BadRequest(new { error = "La mesa larga va acostada (0) o parada (90)." });
+
+        var salones = await SalonesDeAsync(e);
+        var quieta = await _db.Mesas.FirstOrDefaultAsync(m => m.Id == req.MesaQuietaId);
+        if (quieta is null || !salones.Contains(quieta.SalonId)) return BadRequest(new { error = "Esa mesa no es de los salones del evento." });
+        var t = await _dia.GetTurnoAsync(e.Fecha, e.Turno, quieta.SalonId, sembrar: false);
+        var visibles = t.Mesas.ToDictionary(m => m.Id);
+        var ids = arrastradas.Append(quieta.Id).ToList();
+        if (ids.Any(x => !visibles.ContainsKey(x)))
+        {
+            return BadRequest(new { error = "Las mesas tienen que ser del mismo salón y verse en el evento: actualizá la página." });
+        }
+        foreach (var m in ids.Select(x => visibles[x]))
+        {
+            if (m.Forma == FormaMesa.Redonda) return BadRequest(new { error = $"La mesa {m.Codigo} es redonda: las redondas no se unen." });
+            if (m.EsTemporal && m.MesaPadreId is not null) return BadRequest(new { error = $"La {m.Codigo} es la mitad de una mesa dividida: uní primero las mitades." });
+        }
+        var reservasEvento = (await _db.Reservas
+            .Where(r => r.Fecha == e.Fecha && r.Turno == e.Turno && r.SalonId == e.SalonId)
+            .Select(r => r.Id)
+            .ToListAsync()).ToHashSet();
+        var otras = await OcupadasPorOtrosAsync(e, salones, reservasEvento);
+        var ocupada = ids.FirstOrDefault(x => otras.Contains(x));
+        if (ocupada != 0) return Conflict(new { error = $"La mesa {visibles[ocupada].Codigo} la tiene otra reserva del salón o un walk-in." });
+        var total = ids.Sum(x => visibles[x].Capacidad);
+        if (total > LugaresMaximosUnion) return BadRequest(new { error = $"Una mesa unida lleva hasta {LugaresMaximosUnion} lugares." });
+
+        var uniones = (await UnionesMesa.DelTurnoAsync(_db, e.Fecha, e.Turno, [quieta.SalonId])).ToDictionary(u => u.MesaUnidaId);
+        var destino = uniones.GetValueOrDefault(quieta.Id);
+        var absorbidas = arrastradas.Where(x => uniones.ContainsKey(x)).Select(x => uniones[x]).ToList();
+        var piezasNuevas = arrastradas.Where(x => !uniones.ContainsKey(x))
+            .Concat(absorbidas.SelectMany(u => UnionesMesa.PiezasEnOrden(u)))
+            .ToList();
+
+        // Reservas sentadas en esas mesas: una sola queda en la mesa larga.
+        var filas = await _db.ReservaMesas
+            .Include(rm => rm.Reserva)
+            .Where(rm => ids.Contains(rm.MesaId) && rm.Reserva.Fecha == e.Fecha && rm.Reserva.Turno == e.Turno)
+            .ToListAsync();
+        var duenio = filas.Where(rm => rm.MesaId == quieta.Id && !rm.Reserva.Retirada).Select(rm => rm.Reserva).FirstOrDefault()
+            ?? filas.Where(rm => !rm.Reserva.Retirada).OrderBy(rm => rm.Reserva.Orden).Select(rm => rm.Reserva).FirstOrDefault();
+        var pierden = filas.Select(rm => rm.Reserva).Where(r => r.Id != duenio?.Id).DistinctBy(r => r.Id).ToList();
+        var pedida = pierden.FirstOrDefault(r => r.PidioMesa);
+        if (pedida is not null)
+        {
+            return BadRequest(new { error = $"{pedida.Nombre ?? "Una reserva"} tiene mesa pedida: destildá «Pidió mesa» en la planilla para moverla." });
+        }
+        var conservar = duenio is not null && destino is not null
+            ? filas.FirstOrDefault(rm => rm.ReservaId == duenio.Id && rm.MesaId == destino.MesaUnidaId)
+            : null;
+        _db.ReservaMesas.RemoveRange(filas.Where(rm => rm != conservar));
+        foreach (var r in pierden) r.UpdatedAt = DateTime.UtcNow;
+
+        // Las mesas largas que se arrastraron se deshacen: sus piezas pasan a la nueva.
+        foreach (var u in absorbidas)
+        {
+            _db.PiezasUnionMesa.RemoveRange(u.Piezas);
+            _db.UnionesMesaTurno.Remove(u);
+            _db.Mesas.Remove(await _db.Mesas.FirstAsync(m => m.Id == u.MesaUnidaId));
+        }
+
+        Mesa unida;
+        if (destino is not null)
+        {
+            unida = await _db.Mesas.FirstAsync(m => m.Id == destino.MesaUnidaId);
+            foreach (var p in piezasNuevas) destino.Piezas.Add(new PiezaUnionMesa { MesaId = p });
+        }
+        else
+        {
+            unida = new Mesa
+            {
+                Codigo = visibles[quieta.Id].Codigo,
+                Forma = FormaMesa.Cuadrada,
+                SalonId = quieta.SalonId,
+                SectorId = quieta.SectorId,
+                Orden = quieta.Orden,
+                EsTemporal = true,
+            };
+            _db.Mesas.Add(unida);
+            _db.UnionesMesaTurno.Add(new UnionMesaTurno
+            {
+                Fecha = e.Fecha,
+                Turno = e.Turno,
+                SalonId = quieta.SalonId,
+                MesaUnida = unida,
+                MesaPrincipalId = quieta.Id,
+                Piezas = [new PiezaUnionMesa { MesaId = quieta.Id }, .. piezasNuevas.Select(p => new PiezaUnionMesa { MesaId = p })],
+            });
+        }
+        unida.Capacidad = total;
+        unida.Rotacion = req.Rotacion;
+        // Sin tope en 0: una mesa larga parada se guarda como la acostada
+        // girada sobre su centro, así que su x puede quedar negativa.
+        unida.PosX = Math.Round(req.PosX);
+        unida.PosY = Math.Round(req.PosY);
+        if (duenio is not null && conservar is null)
+        {
+            _db.ReservaMesas.Add(new ReservaMesa { ReservaId = duenio.Id, Mesa = unida });
+            duenio.UpdatedAt = DateTime.UtcNow;
+        }
+        await _db.SaveChangesAsync();
+        await AvisarAsync(e, [quieta.SalonId]);
+        return Ok(await ArmarAsync(e));
+    }
+
+    /// <summary>
+    /// Separa una mesa larga: vuelven a verse las mesas que la forman, cada
+    /// una en su lugar de antes. La reserva sentada queda en todas ellas.
+    /// </summary>
+    [Authorize(Roles = "Admin")]
+    [HttpDelete("uniones/{mesaId:int}")]
+    public async Task<ActionResult<UbicacionEventoDto>> Separar(int id, int mesaId)
+    {
+        var e = await _db.Eventos.FirstOrDefaultAsync(x => x.Id == id);
+        if (e is null) return NotFound(new { error = "No existe ese evento." });
+        var salones = await SalonesDeAsync(e);
+        var u = (await UnionesMesa.DelTurnoAsync(_db, e.Fecha, e.Turno, salones)).FirstOrDefault(x => x.MesaUnidaId == mesaId);
+        if (u is null) return NotFound(new { error = "Esa mesa no es una mesa unida del evento." });
+        await UnionesMesa.SepararAsync(_db, u);
+        await _db.SaveChangesAsync();
+        await AvisarAsync(e, [u.SalonId]);
         return Ok(await ArmarAsync(e));
     }
 
@@ -347,7 +497,12 @@ public class UbicacionesEventoController : ControllerBase
     private async Task<HashSet<string>> CodigosDelTurnoAsync(Evento e, int salonId, int? salvo = null)
     {
         var t = await _dia.GetTurnoAsync(e.Fecha, e.Turno, salonId, sembrar: false);
-        return t.Mesas.Where(m => m.Id != salvo).Select(m => m.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Las mesas que están dentro de una mesa larga no se ven, pero vuelven al separarla.
+        var ocultas = await _db.PiezasUnionMesa
+            .Where(p => p.Union!.Fecha == e.Fecha && p.Union.Turno == e.Turno && p.Union.SalonId == salonId)
+            .Select(p => p.Mesa!.Codigo)
+            .ToListAsync();
+        return t.Mesas.Where(m => m.Id != salvo).Select(m => m.Codigo).Concat(ocultas).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     // Mesas de los salones del evento que tiene alguien que no es del evento:
@@ -408,7 +563,7 @@ public class UbicacionesEventoController : ControllerBase
                     p?.PosX ?? m.PosX, p?.PosY ?? m.PosY,
                     m.EsTemporal ? null : m.PosX, m.EsTemporal ? null : m.PosY,
                     p is not null,
-                    m.MesaPadreId, m.EsTemporal, agregadas.Contains(m.Id), otras.Contains(m.Id), m.Reducida));
+                    m.MesaPadreId, m.EsTemporal, agregadas.Contains(m.Id), otras.Contains(m.Id), m.Reducida, m.UnidaCon));
             }
         }
         return new UbicacionEventoDto(e.Id, e.SalonId, salones, mesas, reservas);

@@ -26,7 +26,9 @@ public record MesaUbicacionDto(
     bool EsTemporal,
     bool Agregada,
     bool Ocupada,
-    bool Reducida);
+    bool Reducida,
+    // Mesa larga (ver Models/UnionMesaTurno.cs): las que la forman, «45 + 46 + 47».
+    string? UnidaCon = null);
 
 public record ReservaUbicacionDto(
     int Id,
@@ -63,3 +65,8 @@ public record CambiarMesaEventoRequest(string? Codigo, int? Capacidad, FormaMesa
 public record AsignacionMesasRequest(int ReservaId, List<int> MesaIds);
 
 public record AsignacionesRequest(List<AsignacionMesasRequest> Asignaciones);
+
+// Pegar mesas para el evento: MesaIds (la que se arrastró, que puede ser una
+// mesa larga) a MesaQuietaId (la que quedó quieta, que pone el número).
+// PosX/PosY/Rotacion: dónde queda la mesa larga (0 = acostada, 90 = parada).
+public record UnirMesasRequest(int MesaQuietaId, List<int> MesaIds, double PosX, double PosY, int Rotacion);

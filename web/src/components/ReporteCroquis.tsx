@@ -2,6 +2,7 @@ import type { Reserva, Turno, TurnoData } from "@/lib/types";
 import { partesFecha } from "@/lib/date";
 import { cantidadTotal, nombreDieta, totalesDieta, type Dieta } from "@/lib/dieta";
 import { compararCodigos, grillaCroquis, habitacionDe, type CeldaCroquis } from "@/lib/croquis";
+import { punterasDelTurno, textoPunteras } from "@/lib/punteras";
 import { IconoDieta } from "./IconoDieta";
 import { totalesDesglose } from "@/lib/desglose";
 
@@ -118,6 +119,9 @@ export default function ReporteCroquis({ fecha, salonNombre, turno, data }: Prop
   const reservaDe = new Map<number, Reserva>();
   for (const r of reservas) for (const id of r.mesaIds) reservaDe.set(id, r);
   const walkIns = new Set(data.mesasWalkIn);
+  // Punteras que hay que poner (lib/punteras.ts): para que el salón las arme.
+  const punteras = punterasDelTurno(reservas, mesas);
+  const punterasDe = (ids: number[]) => ids.reduce((t, id) => t + (punteras.get(id) ?? 0), 0);
   const grilla = grillaCroquis(mesas);
   const bloques = armarBloques(grilla.celdas, reservaDe, walkIns);
   const libres = mesas
@@ -183,7 +187,12 @@ export default function ReporteCroquis({ fecha, salonNombre, turno, data }: Prop
                   style={{ gridColumn: `${b.col + 1} / span ${b.ancho}`, gridRow: `${b.fila + 1} / span ${b.alto}` }}
                 >
                   <b>{b.codigo}</b>
-                  {b.reserva && <small>{b.con ? `con ${b.con}` : `${b.reserva.pax} pax`}</small>}
+                  {b.reserva && (
+                    <small>
+                      {b.con ? `con ${b.con}` : `${b.reserva.pax} pax`}
+                      {!b.con && punterasDe(b.reserva.mesaIds) > 0 && ` · +${punterasDe(b.reserva.mesaIds)}`}
+                    </small>
+                  )}
                   {b.walkIn && <small>walk-in</small>}
                   {b.reserva && !b.con && (b.reserva.dieta?.length ?? 0) > 0 && <i aria-hidden="true" />}
                 </div>
@@ -248,6 +257,7 @@ export default function ReporteCroquis({ fecha, salonNombre, turno, data }: Prop
                       <span className={`cq-num ${r.mesaCodigos.length === 0 ? "sin" : ""}`}>
                         {r.mesaCodigos.length > 0 ? [...r.mesaCodigos].sort(compararCodigos).join(" + ") : "sin mesa"}
                       </span>
+                      {punterasDe(r.mesaIds) > 0 && <span className="cq-punta">+ {textoPunteras(punterasDe(r.mesaIds))}</span>}
                     </td>
                     <td className="cq-c cq-pax">
                       {r.pax}

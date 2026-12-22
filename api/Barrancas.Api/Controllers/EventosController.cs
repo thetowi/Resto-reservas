@@ -110,6 +110,10 @@ public class EventosController : ControllerBase
         // agregadas (sin reservas encima) y las posiciones del turno.
         var salones = await _db.SalonesEvento.Where(x => x.EventoId == id).Select(x => x.SalonId).ToListAsync();
         salones.Add(e.SalonId);
+        // Las mesas pegadas se separan (sus reservas quedan en las piezas).
+        var uniones = await UnionesMesa.DelTurnoAsync(_db, e.Fecha, e.Turno, salones);
+        foreach (var u in uniones) await UnionesMesa.SepararAsync(_db, u);
+        if (uniones.Count > 0) await _db.SaveChangesAsync();
         var agregadas = await _db.MesasAgregadasTurno
             .Where(a => a.Fecha == e.Fecha && a.Turno == e.Turno && salones.Contains(a.SalonId))
             .Select(a => a.MesaId)

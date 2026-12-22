@@ -8,6 +8,7 @@ import { IconoWhatsApp } from "@/components/BorrarReserva";
 import { CirculoDieta } from "@/components/IconoDieta";
 import { textoDieta, type Dieta } from "@/lib/dieta";
 import { TextoDesglose } from "./CeldaPax";
+import { repartirPunteras, textoPunteras, totalPunteras } from "@/lib/punteras";
 
 /** Las restricciones que marcó el cliente, como en la planilla (con «?» si no sabía cuántos). */
 export function DietaWeb({ dieta, otra }: { dieta: Dieta[]; otra?: string | null }) {
@@ -242,6 +243,10 @@ export function DialogoAprobar({ r, onCerrar, onHecho }: { r: ReservaWeb; onCerr
   // salón (la sugerencia del chequeo es solo una ayuda, no se marca sola).
   const seleccion = elegidas ?? [];
   const suma = chequeo ? chequeo.libres.filter((m) => seleccion.includes(m.id)).reduce((a, m) => a + m.capacidad, 0) : 0;
+  // Si faltan 1 o 2 lugares, se suman punteras (lib/punteras.ts).
+  const reparto = repartirPunteras(r.pax, seleccion.flatMap((id) => chequeo?.libres.find((m) => m.id === id)?.capacidad ?? []));
+  const punta = totalPunteras(reparto);
+  const entra = reparto !== null;
 
   async function aprobar(escribir: boolean) {
     setEnviando(true);
@@ -282,8 +287,9 @@ export function DialogoAprobar({ r, onCerrar, onHecho }: { r: ReservaWeb; onCerr
             })}
           </div>
           {seleccion.length > 0 && (
-            <small className={`text-[12.5px] ${suma >= r.pax ? "text-[#1d7a69] [[data-theme=dark]_&]:text-[#6fd3bf]" : "text-aviso"}`}>
-              {codigos(chequeo, seleccion).join(" + ")} = {suma} lugares para {r.pax} personas{suma < r.pax ? " (no alcanza)" : ""}
+            <small className={`text-[12.5px] ${entra ? "text-[#1d7a69] [[data-theme=dark]_&]:text-[#6fd3bf]" : "text-aviso"}`}>
+              {codigos(chequeo, seleccion).join(" + ")} = {suma} lugares{punta > 0 ? ` + ${textoPunteras(punta)}` : ""} para {r.pax} personas
+              {entra ? "" : " (no alcanza ni con punteras)"}
             </small>
           )}
         </div>
