@@ -238,4 +238,36 @@ public class UbicacionesEventoTests : IClassFixture<BarrancasWebApplicationFacto
         Assert.Equal(new[] { a.Id, b.Id, c.Id }.OrderBy(x => x), u.Reservas.Single(r => r.Id == ruiz.Id).MesaIds.OrderBy(x => x));
         Assert.DoesNotContain((await CenaAsync(admin, fecha, salonId)).Mesas, m => m.Id == larga.Id);
     }
+
+    [Fact]
+    public async Task Una_mitad_de_una_mesa_dividida_se_puede_pegar_a_otra()
+    {
+        var admin = await ClienteAsync();
+        var (id, fecha, salonId) = await EventoAsync(admin, 65);
+        var u = await LeerAsync(await admin.GetAsync($"/api/eventos/{id}/ubicacion"));
+        var cuadradas = u.Mesas
+            .Where(m => m.SalonId == salonId && m.Forma == FormaMesa.Cuadrada && m.MesaPadreId == null && !m.EsTemporal && !m.Ocupada && m.Capacidad >= 4)
+            .Take(2)
+            .ToList();
+        var (dividida, otra) = (cuadradas[0], cuadradas[1]);
+        (await admin.PostAsJsonAsync($"/api/mesas/{dividida.Id}/dividir-turno",
+            new DividirPorTurnoRequest(fecha, Turno.Cena, 2, dividida.Capacidad - 2), Json)).EnsureSuccessStatusCode();
+        u = await LeerAsync(await admin.GetAsync($"/api/eventos/{id}/ubicacion"));
+        var mitad = u.Mesas.Single(m => m.MesaPadreId == dividida.Id && m.Codigo == $"{dividida.Codigo}a");
+
+        u = await LeerAsync(await admin.PostAsJsonAsync($"/api/eventos/{id}/ubicacion/uniones",
+            new UnirMesasRequest(otra.Id, [mitad.Id], 0, 0, 0), Json));
+        var larga = u.Mesas.Single(m => m.UnidaCon != null);
+        Assert.Equal(otra.Capacidad + 2, larga.Capacidad);
+        Assert.Equal($"{otra.Codigo} + {mitad.Codigo}", larga.UnidaCon);
+        Assert.DoesNotContain(u.Mesas, m => m.Id == mitad.Id);
+
+        // Mientras la mitad esté pegada, la mesa dividida no se vuelve a armar.
+        var armar = await admin.PostAsJsonAsync($"/api/mesas/{dividida.Id}/unir-turno", new UnirPorTurnoRequest(fecha, Turno.Cena), Json);
+        Assert.Equal(HttpStatusCode.BadRequest, armar.StatusCode);
+
+        u = await LeerAsync(await admin.DeleteAsync($"/api/eventos/{id}/ubicacion/uniones/{larga.Id}"));
+        Assert.Contains(u.Mesas, m => m.Id == mitad.Id);
+        (await admin.PostAsJsonAsync($"/api/mesas/{dividida.Id}/unir-turno", new UnirPorTurnoRequest(fecha, Turno.Cena), Json)).EnsureSuccessStatusCode();
+    }
 }

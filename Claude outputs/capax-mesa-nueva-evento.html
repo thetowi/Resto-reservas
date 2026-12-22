@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesa nueva del evento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f4f4f2;--sup:#fff;--t:#111;--s:#62615d;--b:#dcdbd6;--bs:#ebeae6;--z:#f6f6f4;--ar:#a87a4c;--sombra:0 24px 50px -30px rgba(0,0,0,.35);
+--ev:#9c7a3c;--evs:#f6efdc;--evt:#6e531f;
+--papel:#f7f4ee;--punto:#e3ddd2;--libre:#f4f1ec;--borde-m:#cbc3b6;--tinta-m:#2a2a28;--silla:#ddd6ca;--silla-b:#bdb4a5;--punt:#e6c46f;--punt-b:#a7801f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--bs:#202020;--z:#181818;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);--ev:#b08d4a;--evs:#1f1a10;--evt:#e2c48a}}
+:root[data-theme="dark"]{--fondo:#090909;--sup:#131313;--t:#f2f1ee;--s:#9a9994;--b:#2a2a2a;--bs:#202020;--z:#181818;--ar:#c4986f;--sombra:0 24px 50px -30px rgba(0,0,0,.9);--ev:#b08d4a;--evs:#1f1a10;--evt:#e2c48a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--t);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-inline:16px}
+.wrap{max-width:1180px;margin:0 auto;padding-block:24px 70px;display:grid;gap:18px}
+.wrap>*{min-width:0}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ar);outline-offset:2px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:21px;text-wrap:balance}
+h2{margin:0 0 4px;font-size:16px}
+.bajada{margin:4px 0 0;color:var(--s);max-width:860px}
+.sub{margin:0 0 14px;color:var(--s);font-size:13px;max-width:880px}
+.sub b{color:var(--t)}
+.btn{border:1px solid var(--b);background:var(--sup);border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.opciones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.op{background:var(--sup);border:1px solid var(--b);border-radius:18px;padding:18px;box-shadow:var(--sombra);display:grid;gap:12px;align-content:start}
+.op h2 b{color:var(--ar);margin-right:6px}
+.op>p{margin:0;color:var(--s);font-size:13px}
+
+/* panel como el del sistema (siempre claro, como el plano) */
+.nueva{width:100%;max-width:380px;justify-self:center;display:grid;gap:10px;padding:12px;border-radius:14px;background:#fff;color:#2a2a28;border:1px solid #d9d2c5;box-shadow:0 18px 40px -16px rgba(0,0,0,.45);font-size:12.5px}
+.cab{display:flex;align-items:baseline;gap:6px}
+.cab button{margin-left:auto;border:0;background:none;font-size:18px;line-height:1;color:#6b6a66;cursor:pointer}
+.cuerpo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.campos{display:grid;gap:9px}
+.forma{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.forma button{display:grid;justify-items:center;gap:2px;border:1px solid #d9d2c5;background:#fff;color:#6b6a66;border-radius:9px;padding:5px 4px;font-size:11.5px;font-weight:700;cursor:pointer}
+.forma button[aria-pressed="true"]{border-color:#9c7a3c;background:#f6efdc;color:#6e531f}
+.fila{display:flex;align-items:center;gap:8px}
+.fila>span{margin-right:auto;color:#6b6a66}
+.fila .mm{width:28px;height:28px;border-radius:8px;border:1px solid #d9d2c5;background:#fff;color:#2a2a28;font-weight:800;cursor:pointer}
+.fila b{min-width:22px;text-align:center;font-size:14px}
+.fila input{width:84px;font:inherit;font-size:13px;font-weight:700;text-align:center;border:1px solid #d9d2c5;border-radius:8px;padding:4px 6px;color:#2a2a28;background:#fff}
+.seg{display:inline-flex;border:1px solid #d9d2c5;border-radius:9px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:5px 9px;font-size:12px;font-weight:700;color:#6b6a66;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.seg button+button{border-left:1px solid #ebe5da}
+.seg button[aria-pressed="true"]{background:#9c7a3c;color:#fff}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
+.vista{position:relative;display:grid;place-items:center;width:132px;height:132px;padding:6px;border-radius:12px;background:var(--papel);background-image:radial-gradient(var(--punto) 1px,transparent 1.2px);background-size:14px 14px}
+.vista.grande{width:170px;height:170px}
+.cuerpo.columna{grid-template-columns:minmax(0,1fr)}
+.cuerpo.columna .vista{width:100%;height:150px;order:-1}
+.cuerpo.columna .vista svg{width:100%;height:138px}
+.vista:not(.columna .vista) svg{max-height:100%}
+.vista svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.vista .punta-fant,.vista .punta-quitar{pointer-events:all}
+.girar{position:absolute;right:6px;top:6px;width:30px;height:30px;border-radius:999px;border:1px solid #d9d2c5;background:#fff;color:#2a2a28;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 10px -6px rgba(0,0,0,.4)}
+.girar:disabled{opacity:.35;cursor:not-allowed}
+.punta-fant{cursor:pointer}
+.punta-fant rect.cuerpo-f{fill:transparent;stroke:#a7801f;stroke-dasharray:3 2}
+.punta-fant:hover rect.cuerpo-f{fill:#f3e2b5}
+.ayuda{margin:0;color:#6b6a66;font-size:11.5px}
+.ayuda b{color:#6e531f}
+.acc{display:flex;gap:6px}
+.acc button{flex:1;border:1px solid #d9d2c5;background:#fff;border-radius:9px;padding:7px 10px;font-weight:700;font-size:12.5px;cursor:pointer;color:#2a2a28}
+.acc button.prim{background:#6e531f;border-color:#6e531f;color:#fff}
+.total{font-size:12px;color:#6b6a66}
+.total b{color:#2a2a28}
+.total em{font-style:normal;color:#6e531f;font-weight:700}
+
+.menu-ej{display:grid;gap:8px;border-top:1px dashed var(--b);padding-top:12px}
+.menu-ej h3{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--s)}
+.menu{width:100%;max-width:280px;justify-self:center;display:grid;gap:8px;padding:10px;border-radius:14px;background:#fff;color:#2a2a28;border:1px solid #d9d2c5;box-shadow:0 18px 40px -18px rgba(0,0,0,.45);font-size:12.5px}
+.menu .cab span{color:#6b6a66;font-size:12px}
+
+.notas{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.nota{background:var(--sup);border:1px solid var(--b);border-radius:14px;padding:12px 14px}
+.nota h2{margin:0 0 6px;font-size:13px}
+.nota ul{margin:0;padding-left:18px;color:var(--s);font-size:13px;display:grid;gap:4px}
+.nota b{color:var(--t)}
+@media (max-width:900px){.opciones{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:420px){.cuerpo{grid-template-columns:minmax(0,1fr)}.vista,.vista.grande{justify-self:center}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Mesa nueva del evento: girarla y ponerle punteras</h1>
+      <p class="bajada">En Ubicaciones, al tocar «+ Mesa del evento» se puede elegir si la mesa va acostada o parada y si lleva punteras desde el principio. Lo mismo después, desde el menú de la mesa. Probá los dos paneles. Datos de ejemplo.</p>
+    </div>
+    <button class="btn" id="tema" type="button">Modo oscuro</button>
+  </div>
+
+  <div class="opciones">
+    <section class="op" data-op="A">
+      <h2><b>A</b>Dos filas más en el panel</h2>
+      <p>La vista previa pasa arriba y debajo de «Lugares» se suman «Posición: Acostada · Parada» y «Punteras: 0 · 1 · 2».</p>
+      <div class="nueva" id="panelA"></div>
+      <div class="menu-ej"><h3>Después, en el menú de la mesa</h3><div class="menu" id="menuA"></div></div>
+    </section>
+    <section class="op" data-op="B">
+      <h2><b>B</b>Directo sobre la vista previa</h2>
+      <p>La vista previa es más grande: el botón ↻ la gira y en cada punta hay una silla punteada; si la tocás, se suma la puntera (otro toque la saca).</p>
+      <div class="nueva" id="panelB"></div>
+      <div class="menu-ej"><h3>Después, en el menú de la mesa</h3><div class="menu" id="menuB"></div></div>
+    </section>
+  </div>
+
+  <div class="notas">
+    <div class="nota"><h2>Punteras puestas a mano</h2><ul>
+      <li>Cuentan como lugares desde el principio: una mesa de 10 con 2 punteras es de <b>12</b> («10+2») y se ve con las sillas doradas.</li>
+      <li>Siguen siendo hasta <b>2 por mesa</b>: si ya tiene 1 a mano, la automática suma como mucho 1 más.</li>
+      <li>En las redondas no hay punta: la puntera se suma alrededor.</li>
+    </ul></div>
+    <div class="nota"><h2>Girar</h2><ul>
+      <li><b>Acostada</b> u <b>Parada</b> (90°). En las redondas no hace falta.</li>
+      <li>Al pegar otra mesa a una parada, la mesa larga también queda parada.</li>
+    </ul></div>
+    <div class="nota"><h2>Para decidir</h2><ul>
+      <li>¿<b>A</b> (dos filas más en el panel) o <b>B</b> (sobre la vista previa)?</li>
+      <li>¿Querés poder girar también las mesas del salón en el evento, o solo las nuevas?</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const SW=15,SH=11,SEP=9,GAP=4,M=26;
+const lado=c=>Math.min(84,Math.max(46,30+c*5));
+const dims=(cap,forma)=>forma==="cuadrada"&&cap>2?(()=>{const l=lado(2),n=Math.ceil(cap/2);return{w:n*l+(n-1)*GAP,h:l,par:true,l,n};})():(()=>{const b=lado(cap);return{w:b,h:b,par:false,l:b,n:1};})();
+function silla(x,y,rot,punta){const f=punta?"var(--punt)":"var(--silla)",b=punta?"var(--punt-b)":"var(--silla-b)";
+  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot})"><rect x="${-SW/2}" y="${-SH/2}" width="${SW}" height="${SH}" rx="4" fill="${f}" stroke="${b}"/><rect x="${-SW/2}" y="${-SH/2-3.6}" width="${SW}" height="3.4" rx="1.7" fill="${b}"/></g>`;}
+function fantasma(x,y,rot,i){return `<g class="punta-fant" data-punta="${i}" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot})"><rect class="cuerpo-f" x="${-SW/2-3}" y="${-SH/2-5}" width="${SW+6}" height="${SH+9}" rx="5"/><text x="0" y="4" text-anchor="middle" font-size="12" font-weight="800" fill="#a7801f">+</text></g>`;}
+function mesaSvg(s,conFantasmas){
+  const d=dims(s.cap,s.forma);let body="",ch="";
+  if(s.forma==="redonda"){const n=s.cap+s.punt;const r=d.w/2,dist=r+8;for(let i=0;i<n;i++){const a=-90+360/n*i,rad=a*Math.PI/180;ch+=silla(dist*Math.cos(rad),dist*Math.sin(rad),a+90,i>=s.cap);}body=`<circle r="${r}" fill="#f6efdc" stroke="#9c7a3c" stroke-width="2" stroke-dasharray="5 4"/>`;}
+  else{for(let i=0;i<d.n;i++)body+=`<rect x="${-d.w/2+i*(d.l+GAP)}" y="${-d.h/2}" width="${d.l}" height="${d.h}" rx="10" fill="#f6efdc" stroke="#9c7a3c" stroke-width="2" stroke-dasharray="5 4"/>`;
+    const cx=i=>-d.w/2+d.l/2+i*(d.l+GAP);
+    if(d.par){for(let i=0;i<Math.ceil(s.cap/2);i++)ch+=silla(cx(i),-d.h/2-SEP,0);for(let i=0;i<Math.floor(s.cap/2);i++)ch+=silla(cx(i),d.h/2+SEP,180);}
+    else{ch+=silla(0,-d.h/2-SEP,0);if(s.cap>1)ch+=silla(0,d.h/2+SEP,180);}
+    const x=d.w/2+SEP;
+    const dorada=(xx,rr)=>conFantasmas?`<g class="punta-quitar" style="cursor:pointer">${silla(xx,0,rr,true)}</g>`:silla(xx,0,rr,true);
+    if(s.punt>=1)ch+=dorada(-x,270); else if(conFantasmas)ch+=fantasma(-x,0,270,1);
+    if(s.punt>=2)ch+=dorada(x,90); else if(conFantasmas)ch+=fantasma(x,0,90,2);}
+  const rot=s.forma==="redonda"?0:(s.parada?90:0);
+  const ext=Math.max(d.w,d.h)+M*2;
+  const txt=`<text text-anchor="middle" y="-1" font-size="15" font-weight="800" fill="#6e531f">${s.cod}</text><text text-anchor="middle" y="14" font-size="10.5" font-weight="700" fill="#6e531f">${s.punt?`${s.cap}+${s.punt}`:`${s.cap}p`}</text>`;
+  return `<svg viewBox="${-ext/2} ${-ext/2} ${ext} ${ext}"><g transform="rotate(${rot})">${ch}${body}</g>${txt}</svg>`;
+}
+const estado={A:{forma:"cuadrada",cap:10,cod:"E1",parada:false,punt:0},B:{forma:"cuadrada",cap:10,cod:"E1",parada:false,punt:0}};
+const formaIco=f=>f==="redonda"?`<svg width="26" height="16" viewBox="0 0 26 16"><circle cx="13" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`:`<svg width="26" height="16" viewBox="0 0 26 16"><rect x="1.5" y="3" width="7" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9.5" y="3" width="7" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="17.5" y="3" width="7" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+const icoAcost=`<svg width="16" height="10" viewBox="0 0 16 10"><rect x="1" y="2" width="14" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+const icoParada=`<svg width="10" height="16" viewBox="0 0 10 16"><rect x="2" y="1" width="6" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+const icoGirar=`<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.5v3h-3"/></svg>`;
+const total=s=>`<span class="total">Total: <b>${s.cap+s.punt} lugares</b>${s.punt?` · ${s.cap} + <em>${s.punt===1?"1 puntera":"2 punteras"}</em>`:""}</span>`;
+function filasComunes(k,s){return `
+  <div class="forma" role="group" aria-label="Forma">${["redonda","cuadrada"].map(f=>`<button type="button" data-k="${k}" data-forma="${f}" aria-pressed="${s.forma===f}">${formaIco(f)}${f==="redonda"?"Redonda":"Cuadrada"}</button>`).join("")}</div>
+  <div class="fila"><span>Lugares</span><button type="button" class="mm" data-k="${k}" data-cap="-1" aria-label="Menos lugares">−</button><b>${s.cap}</b><button type="button" class="mm" data-k="${k}" data-cap="1" aria-label="Más lugares">+</button></div>
+  <div class="fila"><span>Número</span><input data-k="${k}" data-cod value="${s.cod}" maxlength="8" aria-label="Número"></div>`;}
+const filaPos=(k,s)=>`<div class="fila"><span>Posición</span><span class="seg" role="group" aria-label="Posición"><button type="button" data-k="${k}" data-parada="0" aria-pressed="${!s.parada}" ${s.forma==="redonda"?"disabled":""}>${icoAcost}Acostada</button><button type="button" data-k="${k}" data-parada="1" aria-pressed="${s.parada}" ${s.forma==="redonda"?"disabled":""}>${icoParada}Parada</button></span></div>`;
+const filaPunt=(k,s)=>`<div class="fila"><span>Punteras</span><span class="seg" role="group" aria-label="Punteras">${[0,1,2].map(n=>`<button type="button" data-k="${k}" data-punt="${n}" aria-pressed="${s.punt===n}">${n}</button>`).join("")}</span></div>`;
+function pintar(){
+  const a=estado.A,b=estado.B;
+  document.getElementById("panelA").innerHTML=`<div class="cab"><b>Nueva mesa del evento</b><button type="button" aria-label="Cerrar">×</button></div>
+    <div class="cuerpo columna"><div class="campos">${filasComunes("A",a)}${filaPos("A",a)}${filaPunt("A",a)}</div><div class="vista">${mesaSvg(a,false)}</div></div>
+    ${total(a)}<div class="acc"><button type="button">Cancelar</button><button type="button" class="prim">Agregar mesa</button></div>`;
+  document.getElementById("panelB").innerHTML=`<div class="cab"><b>Nueva mesa del evento</b><button type="button" aria-label="Cerrar">×</button></div>
+    <div class="cuerpo"><div class="campos">${filasComunes("B",b)}</div><div class="vista grande">${mesaSvg(b,b.forma!=="redonda")}<button type="button" class="girar" data-k="B" data-girar title="Girar" aria-label="Girar la mesa" ${b.forma==="redonda"?"disabled":""}>${icoGirar}</button></div></div>
+    <p class="ayuda">${b.forma==="redonda"?"En una redonda la puntera se suma alrededor: ":""}Tocá una <b>silla punteada</b> en la punta para sumar una puntera.${b.forma==="redonda"?` <button type="button" class="mm" data-k="B" data-punt-mas style="border:1px solid #d9d2c5;background:#fff;border-radius:7px;padding:1px 7px;font-weight:800;cursor:pointer">+1 puntera</button>`:""}</p>
+    ${total(b)}<div class="acc"><button type="button">Cancelar</button><button type="button" class="prim">Agregar mesa</button></div>`;
+  const menu=(k,s)=>`<div class="cab"><b>Mesa ${s.cod}</b><span>${s.cap+s.punt} lugares · del evento</span><button type="button" aria-label="Cerrar">×</button></div>
+    <div class="fila"><span>Número</span><input value="${s.cod}" maxlength="8" aria-label="Número" readonly></div>
+    ${k==="A"?filaPos("A",s)+filaPunt("A",s):`<div class="fila"><span>Girar</span><button type="button" class="mm" data-k="B" data-girar aria-label="Girar" ${s.forma==="redonda"?"disabled":""}>↻</button></div><div class="fila"><span>Punteras</span><button type="button" class="mm" data-k="B" data-punt-menos aria-label="Menos punteras">−</button><b>${s.punt}</b><button type="button" class="mm" data-k="B" data-punt-mas aria-label="Más punteras">+</button></div>`}
+    <div class="acc"><button type="button">Dividir en dos</button><button type="button" style="color:#c63a32">Quitar mesa</button></div>`;
+  document.getElementById("menuA").innerHTML=menu("A",a);
+  document.getElementById("menuB").innerHTML=menu("B",b);
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-k]");if(!t)return;const s=estado[t.dataset.k];
+  if(t.dataset.forma){s.forma=t.dataset.forma;if(s.forma==="cuadrada")s.cap=Math.max(2,Math.ceil(s.cap/2)*2);}
+  else if(t.dataset.cap){const paso=s.forma==="cuadrada"?2:1;s.cap=Math.min(20,Math.max(2,s.cap+(+t.dataset.cap)*paso));}
+  else if(t.dataset.parada!==undefined){s.parada=t.dataset.parada==="1";}
+  else if(t.dataset.punt!==undefined&&!t.closest(".punta-fant")){s.punt=+t.dataset.punt;}
+  else if(t.dataset.girar!==undefined){s.parada=!s.parada;}
+  else if(t.dataset.puntMas!==undefined){s.punt=Math.min(2,s.punt+1);}
+  else if(t.dataset.puntMenos!==undefined){s.punt=Math.max(0,s.punt-1);}
+  else return;
+  pintar();
+});
+// sillas punteadas de la opción B (dentro del svg)
+document.addEventListener("click",e=>{const f=e.target.closest(".punta-fant");if(!f)return;estado.B.punt=Math.min(2,estado.B.punt+1);pintar();});
+// tocar una puntera dorada en B la saca
+document.addEventListener("click",e=>{if(!e.target.closest(".punta-quitar"))return;estado.B.punt=Math.max(0,estado.B.punt-1);pintar();});
+document.addEventListener("input",e=>{const t=e.target.closest("[data-cod]");if(!t)return;estado[t.dataset.k].cod=t.value||"E1";const pos=t.selectionStart;pintar();const n=document.querySelector(`[data-k="${t.dataset.k}"][data-cod]`);n.focus();n.setSelectionRange(pos,pos);});
+const bt=document.getElementById("tema");
+const osc=()=>{const t=document.documentElement.dataset.theme;return t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;};
+bt.addEventListener("click",()=>{document.documentElement.dataset.theme=osc()?"light":"dark";bt.textContent=osc()?"Modo claro":"Modo oscuro";});
+bt.textContent=osc()?"Modo claro":"Modo oscuro";
+pintar();
+})();
+</script>
+</body>
+</html>

@@ -123,10 +123,10 @@ function cajaVisible(m: MesaU, x = m.x, y = m.y) {
   return { x: x + (d.ancho - w) / 2, y: y + (d.alto - h) / 2, w, h };
 }
 // Pegar mesas: a cuántos px del borde de otra mesa se pega sola (soltada
-// encima de otra, también), y cuáles se pueden pegar (las redondas, las
-// mitades de una dividida y las que tiene otra reserva del salón, no).
+// encima de otra, también), y cuáles se pueden pegar (las redondas y las
+// que tiene otra reserva del salón, no; las mitades de una dividida, sí).
 const IMAN = 30;
-const pegable = (m: MesaU) => m.forma === "cuadrada" && !m.ocupada && !m.base;
+const pegable = (m: MesaU) => m.forma === "cuadrada" && !m.ocupada;
 type Lado = "h" | "v";
 
 const capDe = (r: ReservaU, mesas: Map<string, MesaU>) => r.mesas.reduce((t, id) => t + (mesas.get(id)?.capacidad ?? 0), 0);
@@ -369,7 +369,13 @@ export default function UbicacionEvento({
       const libres = sinMesas(mitades);
       if (libres.length) await acciones.asignar(libres);
       await acciones.unir(base);
-    });
+    }).then(() =>
+      setPosLocal((p) => {
+        const n = { ...p };
+        for (const id of mitades) delete n[id];
+        return n;
+      }),
+    );
   }
 
   function codigoLibre(codigo: string, salvo?: string) {
@@ -904,6 +910,8 @@ export default function UbicacionEvento({
               const q = pegar ? porId.get(pegar.quieta) : undefined;
               const a = pegar ? porId.get(pegar.arrastrada) : undefined;
               if (!q || !a || q.salonId !== salon.id) return null;
+              // Las dos mitades de la misma mesa: se vuelve a armar la mesa.
+              const mitades = !!a.base && a.base === q.base;
               const c = cajaVisible(q);
               const W = w * escala;
               const cx = Math.min(Math.max((c.x + c.w / 2) * escala, 130), Math.max(130, W - 130));
@@ -916,9 +924,22 @@ export default function UbicacionEvento({
                       {a.unida ? `La mesa unida ${a.codigo}` : `La ${a.codigo}`} quedó pegada a la <b>{q.codigo}</b>.
                     </p>
                     <div className="ue-menu-acc">
-                      <button type="button" className="prim" onClick={() => void unirPegada()}>
-                        Unir a la {q.codigo} · {q.capacidad + a.capacidad} lugares
-                      </button>
+                      {mitades ? (
+                        <button
+                          type="button"
+                          className="prim"
+                          onClick={() => {
+                            setPegar(null);
+                            unir(q.base!);
+                          }}
+                        >
+                          Volver a armar la mesa · {q.capacidad + a.capacidad} lugares
+                        </button>
+                      ) : (
+                        <button type="button" className="prim" onClick={() => void unirPegada()}>
+                          Unir a la {q.codigo} · {q.capacidad + a.capacidad} lugares
+                        </button>
+                      )}
                       <button type="button" onClick={dejarPegada}>
                         Solo dejarla acá
                       </button>
@@ -951,7 +972,7 @@ export default function UbicacionEvento({
                     onRenombrar={(c) => renombrar(m, c)}
                     onVolver={() => volverAlLugar(m)}
                     onDividir={() => dividir(m)}
-                    onUnir={m.base ? () => unir(m.base!) : undefined}
+                    onUnir={m.base && mesas.filter((x) => x.base === m.base).length === 2 ? () => unir(m.base!) : undefined}
                     onSeparar={m.unida ? () => separar(m) : undefined}
                     onCapacidad={m.extra ? (dd) => cambiarCapacidad(m, dd) : undefined}
                     onForma={m.extra ? (f) => cambiarForma(m, f) : undefined}
@@ -1427,6 +1448,8 @@ function MenuMesa({
       )}
       {m.unida ? (
         <p className="ue-menu-nota">Unida con {conY(m.unida.split(" + ").slice(1))}. Para sumar otra, arrastrala hasta que quede pegada.</p>
+      ) : m.base && !onUnir ? (
+        <p className="ue-menu-nota">La otra mitad está unida a otra mesa: separala para volver a armar esta.</p>
       ) : (
         pegable(m) && <p className="ue-menu-nota">Para unirla con otra, arrastrala hasta que quede pegada.</p>
       )}
@@ -1440,7 +1463,8 @@ function MenuMesa({
             Unir de nuevo
           </button>
         ) : (
-          m.capacidad >= 2 && (
+          m.capacidad >= 2 &&
+          !m.base && (
             <button type="button" onClick={onDividir}>
               Dividir en dos
             </button>

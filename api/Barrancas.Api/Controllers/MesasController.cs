@@ -439,6 +439,11 @@ public class MesasController : ControllerBase
         }
 
         var hijaIds = new[] { division.MesaHijaAId, division.MesaHijaBId };
+        // Una mitad pegada a otra mesa en Ubicaciones (ver Models/UnionMesaTurno.cs).
+        if (await _db.PiezasUnionMesa.AnyAsync(p => hijaIds.Contains(p.MesaId)))
+        {
+            return BadRequest(new { error = "una de las mitades está unida a otra mesa en Ubicaciones: separalas primero" });
+        }
         var enUso = await _db.ReservaMesas.AnyAsync(rm => hijaIds.Contains(rm.MesaId))
             || await _db.WalkIns.AnyAsync(w => hijaIds.Contains(w.MesaId));
         if (enUso)

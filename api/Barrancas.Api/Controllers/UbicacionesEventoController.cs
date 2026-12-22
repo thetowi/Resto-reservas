@@ -271,8 +271,9 @@ public class UbicacionesEventoController : ControllerBase
         }
         foreach (var m in ids.Select(x => visibles[x]))
         {
+            // Las mitades de una mesa dividida sí se pegan (ver UnirPorTurno en
+            // MesasController: mientras una esté unida, no se vuelve a armar la mesa).
             if (m.Forma == FormaMesa.Redonda) return BadRequest(new { error = $"La mesa {m.Codigo} es redonda: las redondas no se unen." });
-            if (m.EsTemporal && m.MesaPadreId is not null) return BadRequest(new { error = $"La {m.Codigo} es la mitad de una mesa dividida: uní primero las mitades." });
         }
         var reservasEvento = (await _db.Reservas
             .Where(r => r.Fecha == e.Fecha && r.Turno == e.Turno && r.SalonId == e.SalonId)

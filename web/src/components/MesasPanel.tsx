@@ -279,7 +279,10 @@ export default function MesasPanel({
     // Solo una mitad TEMPORAL (creada por esta misma feature) ofrece
     // "Unir" — una division permanente de /admin/mesas no se deshace
     // desde acá.
-    const puedeUnir = m.esTemporal && m.mesaPadreId !== null;
+    // Si la otra mitad está pegada a otra mesa en Ubicaciones (no se ve en
+    // este turno), primero hay que separarlas.
+    const hermanaUnida = m.esTemporal && m.mesaPadreId !== null && mesas.filter((x) => x.mesaPadreId === m.mesaPadreId).length < 2;
+    const puedeUnir = m.esTemporal && m.mesaPadreId !== null && !hermanaUnida;
     const enPunta = punteras.get(m.id) ?? 0;
     const unida = m.unidaCon ? ` (unida: ${m.unidaCon})` : "";
     const titulo = ocupada
@@ -340,7 +343,15 @@ export default function MesasPanel({
                 <button
                   type="button"
                   disabled={!puedeDividir}
-                  title={puedeDividir ? undefined : m.unidaCon ? "Es una mesa unida del evento: se separa desde Ubicaciones" : "No hay pax suficientes para dividir esta mesa"}
+                  title={
+                    puedeDividir
+                      ? undefined
+                      : m.unidaCon
+                        ? "Es una mesa unida del evento: se separa desde Ubicaciones"
+                        : hermanaUnida
+                          ? "La otra mitad está unida a otra mesa: separalas en Ubicaciones para volver a armar esta"
+                          : "No hay pax suficientes para dividir esta mesa"
+                  }
                   onClick={() => onAbrirDividir(m)}
                   className="block w-full rounded-md px-2.5 py-1.5 text-left text-xs text-tinta hover:bg-arena-suave disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                 >
