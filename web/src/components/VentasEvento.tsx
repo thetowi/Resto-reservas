@@ -111,72 +111,143 @@ function useOjoTemporal(): [boolean, () => void] {
 
 // ---------------------------------------------------------------- franja + pestañas
 
+const MESES_CORTOS = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
+const DIAS_CORTOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const DIAS_LARGOS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+const ICONOS_PESTANA: Record<PestanaEvento, React.ReactNode> = {
+  reservas: (
+    <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18M8 13h8M8 16h5" />
+    </svg>
+  ),
+  ventas: (
+    <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 12V8H6a2 2 0 0 1 0-4h12v4" />
+      <path d="M4 6v12a2 2 0 0 0 2 2h14v-4" />
+      <path d="M18 12a2 2 0 0 0 0 4h4v-4z" />
+    </svg>
+  ),
+  ubicaciones: (
+    <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="5" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+    </svg>
+  ),
+};
+
+// Tarjeta del evento (mockup capax-tarjeta-evento, opción C1, de borde a
+// borde de la pantalla): el día como un almanaque, el nombre, el turno y la
+// hora, los precios a la derecha y abajo las pestañas con el resumen
+// (lugares, ventas, pendientes y cobrado, tapado hasta «Ver totales»).
 export function CabeceraEvento({
   evento,
+  fecha,
+  titulo,
   pestana,
   onPestana,
   reservas,
   ventas,
   sinUbicar = null,
+  verTotales = false,
+  onFiltroVentas,
 }: {
   evento: EventoTurno;
+  fecha: string;
+  titulo: string;
   pestana: PestanaEvento;
   onPestana: (p: PestanaEvento) => void;
   reservas: number;
-  ventas: number | null;
+  ventas: VentaEvento[] | null;
   // Reservas todavía sin mesa (el número de la pestaña Ubicaciones).
   sinUbicar?: number | null;
+  verTotales?: boolean;
+  // Tocar «ventas» o «pendientes» del resumen lleva a Ventas con ese filtro.
+  onFiltroVentas?: (f: FiltroVentas) => void;
 }) {
+  const [y, m, d] = fecha.split("-").map(Number);
+  const dia = new Date(y, m - 1, d);
+  const pendientes = ventas ? ventas.filter((v) => faltantes(v).length > 0).length : null;
+  const lugares = ventas ? ventas.filter(estaPagada).reduce((t, v) => t + pax(v), 0) : null;
+  const cobrado = ventas ? ventas.reduce((t, v) => t + v.pagado, 0) : 0;
+  const subtitulo = (p: PestanaEvento) =>
+    p === "reservas" ? (
+      `${reservas} en la planilla`
+    ) : p === "ventas" ? (
+      ventas === null ? null : (
+        <>
+          {ventas.length}
+          {pendientes ? (
+            <>
+              {" · "}
+              <em>{pendientes === 1 ? "1 pendiente" : `${pendientes} pendientes`}</em>
+            </>
+          ) : null}
+        </>
+      )
+    ) : sinUbicar ? (
+      <em>{sinUbicar} sin mesa</em>
+    ) : (
+      "todos con mesa"
+    );
   return (
-    <div className="mb-3 grid gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-evento/30 bg-evento-suave px-4 py-2.5 text-[13px] text-evento-tinta">
-        <span className="flex items-center gap-2 text-[15px] font-extrabold">
-          <span aria-hidden className="grid h-6 w-6 place-items-center rounded-md bg-evento text-xs text-white">
-            ★
-          </span>
-          {evento.nombre}
-        </span>
-        <span>
-          Inicio <b>{evento.horaInicio}</b> para toda la planilla
-        </span>
-        <span>
-          Adulto <b>{plata(evento.precioAdulto)}</b> · Infantil ({evento.edadSinCargo} a {evento.edadMenuInfantil - 1}) <b>{plata(evento.precioMenor)}</b> ·
-          Menores de {evento.edadSinCargo} sin cargo
-        </span>
+    <div className="ev-cab">
+      <div className="ev-cab-cuerpo">
+        <div className="ev-cal" aria-label={`${DIAS_LARGOS[dia.getDay()]} ${d} de ${MESES_CORTOS[m - 1].toLowerCase()}`}>
+          <i>{MESES_CORTOS[m - 1]}</i>
+          <b>{d}</b>
+          <small>{DIAS_CORTOS[dia.getDay()]}</small>
+        </div>
+        <div className="ev-cab-nom">
+          <h2>{evento.nombre}</h2>
+          <p>
+            <span className="ev-turno">{titulo}</span>
+            empieza a las <b>{evento.horaInicio}</b> · para toda la planilla
+          </p>
+        </div>
+        <dl className="ev-precios">
+          <dt>Adulto</dt>
+          <dd>{plata(evento.precioAdulto)}</dd>
+          <dt>
+            Infantil ({evento.edadSinCargo} a {evento.edadMenuInfantil - 1})
+          </dt>
+          <dd>{plata(evento.precioMenor)}</dd>
+          <dt>Menores de {evento.edadSinCargo}</dt>
+          <dd>sin cargo</dd>
+        </dl>
       </div>
-      <div role="tablist" aria-label="Evento" className="flex gap-1 border-b-2 border-borde/70">
-        {(
-          [
-            ["reservas", "Reservas", reservas],
-            ["ventas", "Ventas", ventas],
-            ["ubicaciones", "Ubicaciones", sinUbicar],
-          ] as [PestanaEvento, string, number | null][]
-        ).map(([p, t, n]) => {
-          const on = pestana === p;
-          return (
-            <button
-              key={p}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => onPestana(p)}
-              className={`-mb-0.5 flex items-center gap-2 border-b-[3px] px-4 pt-2 pb-2.5 text-[14.5px] font-bold ${
-                on ? (p === "reservas" ? "border-marca text-tinta" : "border-evento text-tinta") : "border-transparent text-tinta-suave hover:text-tinta"
-              }`}
-            >
-              {t}
-              {n !== null && (
-                <span
-                  className={`rounded-full px-2 text-[11.5px] font-extrabold ${
-                    on ? (p === "reservas" ? "bg-marca text-marca-tinta" : "bg-evento text-marca-tinta") : "bg-arena-suave text-tinta-suave"
-                  }`}
-                >
-                  {n}
-                </span>
-              )}
+      <div className="ev-cab-pie">
+        <div role="tablist" aria-label="Evento" className="ev-pestanas">
+          {(["reservas", "ventas", "ubicaciones"] as PestanaEvento[]).map((p) => (
+            <button key={p} type="button" role="tab" aria-selected={pestana === p} onClick={() => onPestana(p)}>
+              {ICONOS_PESTANA[p]}
+              {p === "reservas" ? "Reservas" : p === "ventas" ? "Ventas" : "Ubicaciones"}
+              <small>{subtitulo(p)}</small>
             </button>
-          );
-        })}
+          ))}
+        </div>
+        {ventas && (
+          <div className="ev-resumen">
+            <span>
+              <b>{lugares}</b>
+              {evento.cupo ? `de ${evento.cupo} lugares` : "lugares pagados"}
+            </span>
+            <button type="button" onClick={() => onFiltroVentas?.("todas")} title="Ver todas las ventas">
+              <b>{ventas.length}</b>
+              {ventas.length === 1 ? "venta" : "ventas"}
+            </button>
+            {pendientes ? (
+              <button type="button" className="aviso" onClick={() => onFiltroVentas?.("falta")} title="Ver las que tienen algo pendiente">
+                <b>{pendientes}</b>
+                {pendientes === 1 ? "pendiente" : "pendientes"}
+              </button>
+            ) : null}
+            <span>
+              Cobrado <b className={verTotales ? "" : "monto-oculto"}>{verTotales ? plata(cobrado) : OCULTO}</b>
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -202,7 +273,8 @@ export function SinPagarEnReservas({ ventas, onIr }: { ventas: VentaEvento[]; on
 
 // ---------------------------------------------------------------- pestaña Ventas
 
-type Filtro = "todas" | "sinPagar" | "falta" | "completas";
+export type FiltroVentas = "todas" | "sinPagar" | "falta" | "completas";
+type Filtro = FiltroVentas;
 
 export function PanelVentas({
   datos,
@@ -210,6 +282,12 @@ export function PanelVentas({
   error,
   abrirNueva = false,
   onNuevaAbierta,
+  sinNumeros = false,
+  aBorde = false,
+  filtro: filtroDeAfuera,
+  onFiltro,
+  verTotales: verTotalesDeAfuera,
+  onVerTotales,
 }: {
   datos: VentasEvento | null;
   onDatos: (d: VentasEvento) => void;
@@ -217,12 +295,24 @@ export function PanelVentas({
   // «+ Cargar venta» desde la página Eventos: abre la hoja de una venta nueva.
   abrirNueva?: boolean;
   onNuevaAbierta?: () => void;
+  // Los números van en la tarjeta del evento (CabeceraEvento).
+  sinNumeros?: boolean;
+  // De borde a borde de la pantalla (sin recuadros redondeados).
+  aBorde?: boolean;
+  // Filtro y «Ver totales» manejados desde afuera (los comparte la tarjeta
+  // del evento); sin ellos, el panel los maneja solo.
+  filtro?: Filtro;
+  onFiltro?: (f: Filtro) => void;
+  verTotales?: boolean;
+  onVerTotales?: (v: boolean) => void;
 }) {
   const { confirmar } = useConfirm();
   // Staff: carga ventas nuevas y cambia solo las suyas. Admin y Recepción
   // cambian todas (ver lib/permisos.ts → todasLasVentas).
   const permisos = usePermisos();
-  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [filtroPropio, setFiltroPropio] = useState<Filtro>("todas");
+  const filtro = filtroDeAfuera ?? filtroPropio;
+  const setFiltro = (f: Filtro) => (onFiltro ? onFiltro(f) : setFiltroPropio(f));
   const [hoja, setHoja] = useState<VentaEvento | "nueva" | null>(null);
   // Lupita (mockup capax-buscar-ventas, opción A): abierta y lo escrito.
   const [buscando, setBuscando] = useState(false);
@@ -232,7 +322,9 @@ export function PanelVentas({
   const [imprimiendo, setImprimiendo] = useState<null | { montos: boolean }>(null);
   const terminarImpresion = useCallback(() => setImprimiendo(null), []);
   // Totales del evento: tapados cada vez que se entra a Ventas.
-  const [verTotales, setVerTotales] = useState(false);
+  const [verTotalesPropio, setVerTotalesPropio] = useState(false);
+  const verTotales = verTotalesDeAfuera ?? verTotalesPropio;
+  const setVerTotales = (v: boolean) => (onVerTotales ? onVerTotales(v) : setVerTotalesPropio(v));
   const total = (n: number) => (verTotales ? plata(n) : OCULTO);
   useEffect(() => {
     if (!abrirNueva || !datos) return;
@@ -322,7 +414,8 @@ export function PanelVentas({
   const pendientes = ventas.filter((v) => faltantes(v).length > 0).length;
 
   return (
-    <div className="grid min-w-0 gap-3.5">
+    <div className={`grid min-w-0 ${aBorde ? "ve-a-borde" : "gap-3.5"}`}>
+      {!sinNumeros && (
       <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         <Numero titulo="Lugares pagados" valor={String(lugares)} extra={evento.cupo ? `de ${evento.cupo}` : undefined}>
           {evento.cupo ? (
@@ -350,9 +443,10 @@ export function PanelVentas({
           <small className="text-xs text-tinta-suave">Pago, saldo, factura o tarjeta</small>
         </Numero>
       </div>
+      )}
 
-      <div className="overflow-hidden rounded-2xl border border-borde bg-superficie">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borde/70 px-3.5 py-3">
+      <div className={aBorde ? "ve-caja" : "overflow-hidden rounded-2xl border border-borde bg-superficie"}>
+        <div className="ve-barra flex flex-wrap items-center justify-between gap-2 border-b border-borde/70 px-3.5 py-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div
             role="group"
@@ -437,7 +531,7 @@ export function PanelVentas({
           <span className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setVerTotales((x) => !x)}
+              onClick={() => setVerTotales(!verTotales)}
               aria-pressed={verTotales}
               title={verTotales ? "Volver a tapar los totales" : "Ver los totales de plata del evento"}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-[13.5px] font-bold ${verTotales ? "border-tinta bg-tinta text-fondo" : "border-borde hover:bg-arena-suave"}`}
@@ -523,7 +617,7 @@ export function PanelVentas({
         </div>
       </div>
 
-      <Estadisticas datos={datos} ver={verTotales} />
+      <Estadisticas datos={datos} ver={verTotales} aBorde={aBorde} />
 
       {hoja && (
         <HojaVenta
@@ -1444,7 +1538,7 @@ function PagosDeLaVenta({
 
 // ---------------------------------------------------------------- estadísticas
 
-function Estadisticas({ datos, ver }: { datos: VentasEvento; ver: boolean }) {
+function Estadisticas({ datos, ver, aBorde = false }: { datos: VentasEvento; ver: boolean; aBorde?: boolean }) {
   const { ventas, vendedores } = datos;
   // Montos tapados hasta tocar «Ver totales» (ver PanelVentas).
   const dinero = (n: number) => (ver ? plata(n) : OCULTO);
@@ -1472,7 +1566,7 @@ function Estadisticas({ datos, ver }: { datos: VentasEvento; ver: boolean }) {
   const comensales = general.adultos + general.menores + general.sinCargo;
 
   return (
-    <section aria-label="Estadísticas del evento" className="grid gap-4 rounded-2xl border border-borde bg-superficie p-4.5">
+    <section aria-label="Estadísticas del evento" className={`grid gap-4 ${aBorde ? "ve-estadisticas" : "rounded-2xl border border-borde bg-superficie p-4.5"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-[15.5px] font-bold">Estadísticas del evento</h3>
         <small className="text-xs text-tinta-suave">Cuentan todas las ventas cargadas, pagadas o no.</small>

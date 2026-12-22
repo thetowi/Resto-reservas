@@ -15,7 +15,7 @@ import { useConfirm } from "./ConfirmProvider";
 import { BotonCierreWeb, FranjaCierreWeb } from "./CierreWeb";
 import { numerosDeLlegada } from "@/lib/llegada";
 import SectoresTurnoModal from "./SectoresTurno";
-import { CabeceraEvento, PanelVentas, SinPagarEnReservas, useVentasEvento, type PestanaEvento } from "./VentasEvento";
+import { CabeceraEvento, PanelVentas, SinPagarEnReservas, useVentasEvento, type FiltroVentas, type PestanaEvento } from "./VentasEvento";
 import { todayISO } from "@/lib/date";
 import { claveTurnoVentas, tomarPedidoVentas } from "@/lib/irAVentas";
 import { totalesDesglose } from "@/lib/desglose";
@@ -81,7 +81,18 @@ export default function ShiftSection({
   const [pestanaElegida, setPestanaElegida] = useState<{ eventoId: number; pestana: PestanaEvento } | null>(null);
   const pestana: PestanaEvento =
     evento && pestanaElegida?.eventoId === evento.id ? pestanaElegida.pestana : fecha > todayISO() ? "ventas" : "reservas";
-  const elegirPestana = (p: PestanaEvento) => evento && setPestanaElegida({ eventoId: evento.id, pestana: p });
+  // Filtro de Ventas y «Ver totales»: los comparten la tarjeta del evento y
+  // la pestaña Ventas. Los totales se vuelven a tapar al cambiar de pestaña.
+  // Los totales van atados al evento: al pasar a otro día arrancan tapados.
+  const [filtroVentas, setFiltroVentas] = useState<FiltroVentas>("todas");
+  const [totalesVistos, setTotalesVistos] = useState<number | null>(null);
+  const verTotales = evento !== null && totalesVistos === evento.id;
+  const setVerTotales = (v: boolean) => setTotalesVistos(v && evento ? evento.id : null);
+  const elegirPestana = (p: PestanaEvento) => {
+    if (!evento) return;
+    if (p !== pestana) setVerTotales(false);
+    setPestanaElegida({ eventoId: evento.id, pestana: p });
+  };
   // Reservas del evento que todavía no tienen mesa (pestaña Ubicaciones).
   const sinMesa = reservas.filter((r) => ((r.pax ?? 0) > 0 || !!r.nombre?.trim()) && r.mesaIds.length === 0).length;
   // Llegó desde Eventos con «Ver ventas» o «+ Cargar venta» (lib/irAVentas.ts).
@@ -96,6 +107,25 @@ export default function ShiftSection({
     if (p.nueva) setAbrirNueva(true);
   }, [eventoId, fecha, turno, salonId]);
   const [enviandoCierre, setEnviandoCierre] = useState(false);
+  // Día con evento: todo de borde a borde de la pantalla (pedido del
+  // 22/12/2026): la tarjeta del evento arriba y debajo la pestaña elegida.
+  const cabecera = evento ? (
+    <CabeceraEvento
+      evento={evento}
+      fecha={fecha}
+      titulo={titulo}
+      pestana={pestana}
+      onPestana={elegirPestana}
+      reservas={reservas.length}
+      ventas={ventasEvento.datos?.ventas ?? null}
+      sinUbicar={sinMesa > 0 ? sinMesa : null}
+      verTotales={verTotales}
+      onFiltroVentas={(f) => {
+        setFiltroVentas(f);
+        elegirPestana("ventas");
+      }}
+    />
+  ) : null;
 
   // "Reducir salón" (ver ReduccionesController del lado del backend): sacar
   // de circulación algunas mesas LIBRES de este turno puntual cuando hay
@@ -244,43 +274,42 @@ export default function ShiftSection({
   }
 
   if (evento && (pestana === "ventas" || pestana === "ubicaciones")) {
-    return (
-      <section>
-        <div className="rounded-2xl border border-borde bg-superficie p-4.5 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-2 border-l-4 border-evento pl-2.5">
-            <h2 className="text-base tracking-wide uppercase">{titulo}</h2>
-          </div>
-          <CabeceraEvento
-            evento={evento}
-            pestana={pestana}
-            onPestana={elegirPestana}
-            reservas={reservas.length}
-            ventas={ventasEvento.datos?.ventas.length ?? null}
-            sinUbicar={sinMesa > 0 ? sinMesa : null}
-          />
-          {pestana === "ventas" ? (
-            <PanelVentas
-              datos={ventasEvento.datos}
-              onDatos={ventasEvento.setDatos}
-              error={ventasEvento.error}
-              abrirNueva={abrirNueva}
-              onNuevaAbierta={() => setAbrirNueva(false)}
-            />
-          ) : (
-            <UbicacionesEvento evento={evento} fecha={fecha} turno={turno} salones={salones} data={data} admin={admin} />
-          )}
+    const contenido =
+      pestana === "ventas" ? (
+        <PanelVentas
+          datos={ventasEvento.datos}
+          onDatos={ventasEvento.setDatos}
+          error={ventasEvento.error}
+          abrirNueva={abrirNueva}
+          onNuevaAbierta={() => setAbrirNueva(false)}
+          sinNumeros
+          aBorde
+          filtro={filtroVentas}
+          onFiltro={setFiltroVentas}
+          verTotales={verTotales}
+          onVerTotales={setVerTotales}
+        />
+      ) : (
+        <div className="ev-ubicaciones">
+          <UbicacionesEvento evento={evento} fecha={fecha} turno={turno} salones={salones} data={data} admin={admin} />
         </div>
+      );
+    return (
+      <section className="ev-pagina">
+        {cabecera}
+        {contenido}
       </section>
     );
   }
 
   return (
-    <section>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_260px]">
-        <div className="relative overflow-hidden rounded-2xl border border-borde bg-superficie p-4.5 shadow-sm">
+    <section className={evento ? "ev-pagina" : undefined}>
+      {cabecera}
+      <div className={evento ? "ev-reservas" : "grid grid-cols-1 gap-5 lg:grid-cols-[1fr_260px]"}>
+        <div className={evento ? "ev-planilla relative" : "relative overflow-hidden rounded-2xl border border-borde bg-superficie p-4.5 shadow-sm"}>
           {subiendo && <Persiana subiendo />}
-          <div className={`mb-3 flex items-center justify-between gap-2 border-l-4 pl-2.5 ${evento ? "border-evento" : "border-arena"}`}>
-            <h2 className="text-base tracking-wide uppercase">{titulo}</h2>
+          <div className={`mb-3 flex items-center justify-between gap-2 ${evento ? "" : "border-l-4 border-arena pl-2.5"}`}>
+            {!evento && <h2 className="text-base tracking-wide uppercase">{titulo}</h2>}
             <div className="flex flex-wrap items-center justify-end gap-2">
               {admin && (
                 <>
@@ -329,14 +358,6 @@ export default function ShiftSection({
 
           {evento ? (
             <>
-              <CabeceraEvento
-                evento={evento}
-                pestana={pestana}
-                onPestana={elegirPestana}
-                reservas={reservas.length}
-                ventas={ventasEvento.datos?.ventas.length ?? null}
-                sinUbicar={sinMesa > 0 ? sinMesa : null}
-              />
               {ventasEvento.datos && <SinPagarEnReservas ventas={ventasEvento.datos.ventas} onIr={() => elegirPestana("ventas")} />}
               {reservas.length === 0 && (
                 <div className="mb-3 rounded-lg bg-evento-suave px-3 py-6 text-center text-sm text-evento-tinta">
@@ -487,7 +508,7 @@ export default function ShiftSection({
             </div>
           </div>
         </div>
-        <div className="sticky top-24 flex h-fit flex-col gap-5 self-start">
+        <div className={evento ? "ev-lado" : "sticky top-24 flex h-fit flex-col gap-5 self-start"}>
           <MesasPanel
             sectores={sectores}
             mesas={mesas}

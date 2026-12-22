@@ -2869,3 +2869,68 @@ button.co-chip[aria-pressed="true"] { background: #111; color: #fff; }
 @keyframes ve-abrir { from { width: 36px; opacity: .4; } to { width: 310px; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ve-busca { animation: none; } }
 @media (max-width: 640px) { .ve-busca { width: 100%; } }
+
+/* Día con evento, de borde a borde (pedido del 22/12/2026; mockup
+   capax-tarjeta-evento, opción C1): la tarjeta del evento (CabeceraEvento)
+   y debajo Reservas, Ventas o Ubicaciones ocupan todo el ancho de la
+   pantalla, sin recuadros: salen del margen de <main> (px-7, py-6, pb-16). */
+.ev-pagina { margin: -24px -28px -64px; padding-bottom: 48px; min-height: calc(100dvh - 98px); background: var(--color-superficie); }
+.ev-cab { border-bottom: 1px solid var(--color-borde); }
+.ev-cab-cuerpo { display: flex; align-items: center; gap: 14px 22px; flex-wrap: wrap; padding: 16px 28px;
+  background: linear-gradient(180deg, var(--color-evento-suave), color-mix(in srgb, var(--color-evento-suave) 35%, var(--color-superficie))); }
+.ev-cal { flex: none; width: 58px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--color-evento) 35%, transparent); border-radius: 12px; background: var(--color-superficie);
+  text-align: center; box-shadow: 0 6px 14px -10px rgba(0, 0, 0, .4); }
+.ev-cal i { display: block; padding: 2px 0; background: var(--color-evento); color: #fff; font-size: 10.5px; font-style: normal; font-weight: 800; letter-spacing: .1em; }
+.ev-cal b { display: block; padding-top: 3px; font-size: 24px; line-height: 1.1; color: var(--color-tinta); font-variant-numeric: tabular-nums; }
+.ev-cal small { display: block; padding-bottom: 4px; font-size: 11px; color: var(--color-tinta-suave); }
+.ev-cab-nom { flex: 1 1 280px; min-width: 0; }
+.ev-cab-nom h2 { margin: 0; font-size: 21px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; color: var(--color-evento-tinta); text-wrap: balance; }
+.ev-cab-nom p { margin: 4px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 13.5px; color: color-mix(in srgb, var(--color-evento-tinta) 70%, var(--color-tinta-suave)); }
+.ev-cab-nom p b { color: var(--color-evento-tinta); }
+.ev-turno { border-radius: 99px; padding: 2px 9px; background: color-mix(in srgb, var(--color-evento) 16%, var(--color-superficie)); color: var(--color-evento-tinta);
+  font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.ev-precios { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 16px; font-size: 13px; }
+.ev-precios dt { color: color-mix(in srgb, var(--color-evento-tinta) 70%, var(--color-tinta-suave)); }
+.ev-precios dd { margin: 0; text-align: right; font-weight: 700; color: var(--color-evento-tinta); font-variant-numeric: tabular-nums; }
+.ev-cab-pie { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 18px; padding: 0 28px 0 14px; border-top: 1px solid var(--color-borde); }
+.ev-pestanas { display: flex; gap: 4px; overflow-x: auto; }
+.ev-pestanas button { display: flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 12px 14px 11px; border: 0; border-bottom: 3px solid transparent; background: transparent;
+  color: var(--color-tinta-suave); font-size: 14.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.ev-pestanas button:hover { color: var(--color-tinta); }
+.ev-pestanas button small { font-size: 12px; font-weight: 600; }
+.ev-pestanas button small em { font-style: normal; font-weight: 700; color: var(--color-aviso); }
+.ev-pestanas button[aria-selected="true"] { color: var(--color-tinta); border-bottom-color: var(--color-evento); }
+.ev-pestanas button[aria-selected="true"] svg { color: var(--color-evento); }
+.ev-resumen { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; padding: 8px 0; font-size: 12.5px; color: var(--color-tinta-suave); }
+.ev-resumen b { margin-right: 4px; font-size: 15px; color: var(--color-tinta); font-variant-numeric: tabular-nums; }
+.ev-resumen button { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; border-radius: 6px; }
+.ev-resumen button:hover { text-decoration: underline; }
+.ev-resumen .aviso b { color: var(--color-aviso); }
+.ev-resumen .monto-oculto { font-size: 13px; margin-right: 0; }
+
+/* Ventas a borde: la barra y la tabla de lado a lado; las estadísticas abajo. */
+.ve-a-borde .ve-caja { border-bottom: 1px solid var(--color-borde); }
+.ve-a-borde .ve-barra { padding-left: 28px; padding-right: 28px; }
+.ve-a-borde .ve-caja table th:first-child, .ve-a-borde .ve-caja table td:first-child { padding-left: 28px; }
+.ve-a-borde .ve-caja table th:last-child, .ve-a-borde .ve-caja table td:last-child { padding-right: 28px; }
+.ve-estadisticas { padding: 20px 28px; border-bottom: 1px solid var(--color-borde); }
+
+/* Reservas a borde: la planilla y, a la derecha, mesas y lista de espera. */
+.ev-reservas { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+@media (min-width: 1024px) { .ev-reservas { grid-template-columns: minmax(0, 1fr) 300px; } }
+.ev-planilla { min-width: 0; padding: 16px 28px; }
+.ev-lado { display: flex; flex-direction: column; border-top: 1px solid var(--color-borde); }
+@media (min-width: 1024px) { .ev-lado { border-top: 0; border-left: 1px solid var(--color-borde); } }
+.ev-lado > div { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 16px 22px !important; }
+.ev-lado > div + div { border-top: 1px solid var(--color-borde) !important; }
+@media (min-width: 1024px) { .ev-lado > div:first-child { position: sticky; top: 6rem; } }
+
+/* Ubicaciones a borde: la lista de reservas pegada a la izquierda y los planos al lado. */
+.ev-ubicaciones .ue { gap: 12px; padding-top: 14px; }
+.ev-ubicaciones .ue > :not(.ue-cuerpo) { margin-left: 28px; margin-right: 28px; }
+.ev-ubicaciones .ue-cab > div:first-child { display: none; }
+.ev-ubicaciones .ue-cuerpo { gap: 0; border-top: 1px solid var(--color-borde); grid-template-columns: 300px minmax(0, 1fr); }
+.ev-ubicaciones .ue-lista { top: 0; border: 0; border-right: 1px solid var(--color-borde); border-radius: 0; padding: 14px 16px 14px 28px; align-self: stretch; }
+.ev-ubicaciones .ue-planos { padding: 14px 28px 14px 18px; }
+@media (max-width: 900px) { .ev-ubicaciones .ue-cuerpo { grid-template-columns: minmax(0, 1fr); } .ev-ubicaciones .ue-lista { border-right: 0; border-bottom: 1px solid var(--color-borde); padding-right: 28px; } }
+@media (max-width: 767px) { .ev-cab-cuerpo { padding: 14px 18px; } }
