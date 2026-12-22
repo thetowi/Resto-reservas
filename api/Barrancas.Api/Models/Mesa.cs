@@ -62,5 +62,11 @@ public class Mesa
     // cualquier lado. No afecta Ancho/Alto/hitbox de la mesa, solo el dibujo.
     public int Rotacion { get; set; } = 0;
 
+    // Punteras puestas a mano (sillas de más en las puntas, 0 a 2): cuentan
+    // como lugares desde el principio. Hoy solo se ponen en las mesas
+    // agregadas para un evento (pestaña Ubicaciones); las demás punteras se
+    // suman solas según quién se sienta (ver web/src/lib/punteras.ts).
+    public int Punteras { get; set; } = 0;
+
     public List<ReservaMesa> ReservaMesas { get; set; } = new();
 }

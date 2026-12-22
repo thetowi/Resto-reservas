@@ -62,6 +62,7 @@ function aMesasU(mesas: MesaUbicacion[]): MesaU[] {
           orig: m.esTemporal ? undefined : { x: m.posXOriginal ?? gx, y: m.posYOriginal ?? gy, codigo: m.codigoOriginal ?? m.codigo },
           ocupada: m.ocupada,
           unida: m.unidaCon ?? undefined,
+          punteras: m.punteras ?? 0,
         });
       });
   }
@@ -138,8 +139,8 @@ export default function UbicacionesEvento({
       await unirMesaPorTurno(fecha, turno, idReal(base));
       await recargar();
     },
-    agregar: async (salonId, forma, capacidad, codigo, x, y) =>
-      setUbicacion(await agregarMesaUbicacion(id, { salonId, codigo, capacidad, forma, posX: x, posY: y })),
+    agregar: async (salonId, forma, capacidad, codigo, x, y, rotacion, punteras) =>
+      setUbicacion(await agregarMesaUbicacion(id, { salonId, codigo, capacidad, forma, posX: x, posY: y, rotacion, punteras })),
     renombrar: async (m, codigo) => {
       if (m.extra) {
         setUbicacion(await cambiarMesaUbicacion(id, m.realId, { codigo }));

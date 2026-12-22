@@ -270,4 +270,25 @@ public class UbicacionesEventoTests : IClassFixture<BarrancasWebApplicationFacto
         Assert.Contains(u.Mesas, m => m.Id == mitad.Id);
         (await admin.PostAsJsonAsync($"/api/mesas/{dividida.Id}/unir-turno", new UnirPorTurnoRequest(fecha, Turno.Cena), Json)).EnsureSuccessStatusCode();
     }
+
+    [Fact]
+    public async Task Una_mesa_del_evento_se_puede_parar_y_llevar_punteras()
+    {
+        var admin = await ClienteAsync();
+        var (id, fecha, salonId) = await EventoAsync(admin, 66);
+        var u = await LeerAsync(await admin.PostAsJsonAsync($"/api/eventos/{id}/ubicacion/mesas",
+            new AgregarMesaEventoRequest(salonId, "P1", 10, FormaMesa.Cuadrada, 40, 600, 90, 2), Json));
+        var p1 = u.Mesas.Single(m => m.Codigo == "P1");
+        Assert.Equal((90, 2), (p1.Rotacion, p1.Punteras));
+        Assert.Equal(2, (await CenaAsync(admin, fecha, salonId)).Mesas.Single(m => m.Id == p1.Id).Punteras);
+
+        u = await LeerAsync(await admin.PatchAsJsonAsync($"/api/eventos/{id}/ubicacion/mesas/{p1.Id}",
+            new CambiarMesaEventoRequest(null, null, null, 0, 1), Json));
+        p1 = u.Mesas.Single(m => m.Id == p1.Id);
+        Assert.Equal((0, 1), (p1.Rotacion, p1.Punteras));
+
+        var demas = await admin.PatchAsJsonAsync($"/api/eventos/{id}/ubicacion/mesas/{p1.Id}",
+            new CambiarMesaEventoRequest(null, null, null, null, 3), Json);
+        Assert.Equal(HttpStatusCode.BadRequest, demas.StatusCode);
+    }
 }

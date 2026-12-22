@@ -5,7 +5,11 @@ import type { Mesa, Reserva } from "./types";
 // larga (mesas pegadas en Ubicaciones, o las varias mesas de una misma
 // reserva, que se juntan) también lleva hasta 2, por más mesas que tenga.
 //
-// No se cargan ni se guardan: salen solas de cómo está sentado el turno
+// Una mesa agregada para un evento puede traer punteras puestas a mano
+// (Mesa.punteras, «fijas»): cuentan como lugares desde el principio y
+// ocupan puntas, así que las automáticas completan hasta 2 como mucho.
+//
+// Las automáticas no se cargan ni se guardan: salen solas de cómo está sentado el turno
 // (opción A del mockup «Claude outputs/capax-punteras.html», «Se agregan
 // solas»). Si a una reserva le faltan 1 o 2 lugares, su mesa lleva las
 // punteras que hagan falta y la reserva entra. Si ni con 2 punteras
@@ -17,25 +21,41 @@ export const MAX_PUNTERAS = 2;
 
 /**
  * Cuántas punteras lleva cada mesa (mismo orden que `capacidades`) para que
- * entren `pax` personas, o null si ni con punteras alcanza. Las mesas de
- * una reserva forman una sola mesa armada: la primera puntera va en la
- * primera mesa y la segunda en la última (una en cada punta); con una sola
- * mesa, las dos van en ella. Una mesa en 0 lugares (base dividida) no lleva.
+ * entren `pax` personas, o null si ni con punteras alcanza. Incluye las
+ * puestas a mano (`fijas`, que ya cuentan). Las mesas de una reserva forman
+ * una sola mesa armada con dos puntas: la primera puntera automática va en
+ * la primera mesa y la segunda en la última; con una sola mesa, las dos van
+ * en ella. Una mesa en 0 lugares (base dividida) no lleva.
  */
-export function repartirPunteras(pax: number | null | undefined, capacidades: number[]): number[] | null {
-  const punteras = capacidades.map(() => 0);
-  const falta = (pax ?? 0) - capacidades.reduce((a, c) => a + c, 0);
+export function repartirPunteras(pax: number | null | undefined, capacidades: number[], fijas: number[] = []): number[] | null {
+  const punteras = capacidades.map((_, i) => fijas[i] ?? 0);
+  const yaPuestas = punteras.reduce((a, n) => a + n, 0);
+  const falta = (pax ?? 0) - capacidades.reduce((a, c) => a + c, 0) - yaPuestas;
   if (falta <= 0) return punteras;
   const reales = capacidades.flatMap((c, i) => (c > 0 ? [i] : []));
-  if (reales.length === 0 || falta > MAX_PUNTERAS) return null;
-  punteras[reales[0]]++;
-  if (falta > 1) punteras[reales[reales.length - 1]]++;
-  return punteras;
+  if (reales.length === 0 || falta > MAX_PUNTERAS - Math.min(yaPuestas, MAX_PUNTERAS)) return null;
+  // Las puntas libres de la mesa armada: la primera y la última mesa, si
+  // todavía no tienen dos punteras.
+  const puntas = [reales[0], reales[reales.length - 1]];
+  let quedan = falta;
+  for (const i of puntas) {
+    if (quedan > 0 && punteras[i] < MAX_PUNTERAS) {
+      punteras[i]++;
+      quedan--;
+    }
+  }
+  for (const i of puntas) {
+    if (quedan > 0 && punteras[i] < MAX_PUNTERAS) {
+      punteras[i]++;
+      quedan--;
+    }
+  }
+  return quedan > 0 ? null : punteras;
 }
 
 /** ¿Entran `pax` personas en estas mesas, contando las punteras? */
-export function alcanza(pax: number | null | undefined, capacidades: number[]): boolean {
-  return capacidades.length > 0 && repartirPunteras(pax, capacidades) !== null;
+export function alcanza(pax: number | null | undefined, capacidades: number[], fijas: number[] = []): boolean {
+  return capacidades.length > 0 && repartirPunteras(pax, capacidades, fijas) !== null;
 }
 
 export function totalPunteras(punteras: number[] | null): number {
@@ -43,21 +63,24 @@ export function totalPunteras(punteras: number[] | null): number {
 }
 
 /**
- * Punteras de cada mesa a partir de las reservas sentadas. Si una mesa
- * figura en más de una reserva, gana la que necesita más. Una reserva con
- * alguna mesa que no está en la lista (la de otro salón) no suma: no se
- * conoce su capacidad.
+ * Punteras de cada mesa a partir de las reservas sentadas, más las puestas a
+ * mano (`fijasDe`, que se ven aunque la mesa esté libre). Si una mesa figura
+ * en más de una reserva, gana la que necesita más. Una reserva con alguna
+ * mesa que no está en la lista (la de otro salón) no suma: no se conoce su
+ * capacidad.
  */
 export function punterasPorMesa<K>(
   sentadas: Iterable<{ pax: number | null; mesas: K[] }>,
   capacidadDe: (id: K) => number | undefined,
+  fijasDe: Map<K, number> = new Map(),
 ): Map<K, number> {
   const mapa = new Map<K, number>();
+  for (const [id, n] of fijasDe) if (n > 0) mapa.set(id, n);
   for (const { pax, mesas } of sentadas) {
     if (mesas.length === 0) continue;
     const caps = mesas.map(capacidadDe);
     if (caps.some((c) => c === undefined)) continue;
-    const reparto = repartirPunteras(pax, caps as number[]);
+    const reparto = repartirPunteras(pax, caps as number[], mesas.map((id) => fijasDe.get(id) ?? 0));
     reparto?.forEach((n, i) => {
       if (n > 0) mapa.set(mesas[i], Math.max(mapa.get(mesas[i]) ?? 0, n));
     });
@@ -71,7 +94,13 @@ export function punterasDelTurno(reservas: Reserva[], mesas: Mesa[]): Map<number
   return punterasPorMesa(
     reservas.filter((r) => !r.retirada).map((r) => ({ pax: r.pax, mesas: r.mesaIds })),
     (id) => capacidad.get(id),
+    fijasDeMesas(mesas),
   );
+}
+
+/** Punteras puestas a mano de cada mesa que tiene alguna. */
+export function fijasDeMesas<K, M extends { id: K; punteras?: number | null }>(mesas: M[]): Map<K, number> {
+  return new Map(mesas.filter((m) => (m.punteras ?? 0) > 0).map((m) => [m.id, m.punteras ?? 0]));
 }
 
 export type LadoPuntera = "izq" | "der";

@@ -660,8 +660,14 @@ function MesaSelector({
   // Punteras en el orden en que se eligieron las mesas (igual que
   // punterasDelTurno, que es lo que ven el panel de mesas y el plano).
   const cuenta = elegidas.length > 0 && codigosFuera.length === 0;
-  const capacidadesEnOrden = seleccionadas.flatMap((id) => elegidas.find((m) => m.id === id)?.capacidad ?? []);
-  const reparto = cuenta ? repartirPunteras(pax, capacidadesEnOrden) : null;
+  const enOrden = seleccionadas.flatMap((id) => elegidas.find((m) => m.id === id) ?? []);
+  const reparto = cuenta
+    ? repartirPunteras(
+        pax,
+        enOrden.map((m) => m.capacidad),
+        enOrden.map((m) => m.punteras ?? 0),
+      )
+    : null;
   const punteras = totalPunteras(reparto);
   const capacidadInsuficiente = pax !== null && cuenta && reparto === null;
 

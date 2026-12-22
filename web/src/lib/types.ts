@@ -99,6 +99,9 @@ export interface Mesa {
   // Mesa larga de un evento (mesas pegadas en Ubicaciones, solo para ese
   // turno): las mesas que la forman, «45 + 46 + 47». No se divide.
   unidaCon?: string | null;
+  // Punteras puestas a mano (0 a 2; hoy solo en mesas agregadas para un
+  // evento): ya cuentan como lugares. Ver lib/punteras.ts.
+  punteras?: number;
   // Sector del salón en el que está (Bodega, Terraza...), ver Sector.
   sectorId?: number | null;
 }
@@ -585,6 +588,8 @@ export interface MesaUbicacion {
   reducida: boolean;
   // Mesa larga (mesas pegadas para el evento): las que la forman, «45 + 46 + 47».
   unidaCon?: string | null;
+  // Punteras puestas a mano (ver Mesa.punteras).
+  punteras?: number;
 }
 
 export interface ReservaUbicacion {

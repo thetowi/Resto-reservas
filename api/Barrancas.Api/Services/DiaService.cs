@@ -203,7 +203,10 @@ public class DiaService
                 m.Rotacion,
                 null,
                 false,
-                m.SectorId))
+                m.SectorId)
+            {
+                Punteras = m.Punteras,
+            })
             .ToListAsync();
 
         // Aplicamos los renombres despues de traer la lista (no se puede

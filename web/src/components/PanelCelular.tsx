@@ -195,7 +195,7 @@ export default function PanelCelular(props: Props) {
 
   async function ponerMesa(r: Reserva, mesa: Mesa | null) {
     // Si le faltan 1 o 2 lugares, la mesa lleva punteras (lib/punteras.ts).
-    const punta = mesa ? totalPunteras(repartirPunteras(r.pax, [mesa.capacidad])) : 0;
+    const punta = mesa ? totalPunteras(repartirPunteras(r.pax, [mesa.capacidad], [mesa.punteras ?? 0])) - (mesa.punteras ?? 0) : 0;
     await patch(
       r,
       { mesaIds: mesa ? [mesa.id] : [] },

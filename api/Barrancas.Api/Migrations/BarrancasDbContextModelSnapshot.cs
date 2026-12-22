@@ -562,6 +562,9 @@ namespace Barrancas.Api.Migrations
                     b.Property<double?>("PosY")
                         .HasColumnType("double precision");
 
+                    b.Property<int>("Punteras")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Rotacion")
                         .HasColumnType("integer");
 

@@ -866,7 +866,16 @@ export function restaurarUbicacion(eventoId: number, salonId: number) {
 
 export function agregarMesaUbicacion(
   eventoId: number,
-  mesa: { salonId: number; codigo: string; capacidad: number; forma: "redonda" | "cuadrada"; posX: number; posY: number },
+  mesa: {
+    salonId: number;
+    codigo: string;
+    capacidad: number;
+    forma: "redonda" | "cuadrada";
+    posX: number;
+    posY: number;
+    rotacion?: 0 | 90;
+    punteras?: number;
+  },
 ) {
   return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/mesas`, {
     method: "POST",
@@ -877,7 +886,7 @@ export function agregarMesaUbicacion(
 export function cambiarMesaUbicacion(
   eventoId: number,
   mesaId: number,
-  cambios: Partial<{ codigo: string; capacidad: number; forma: "redonda" | "cuadrada" }>,
+  cambios: Partial<{ codigo: string; capacidad: number; forma: "redonda" | "cuadrada"; rotacion: 0 | 90; punteras: number }>,
 ) {
   return request<UbicacionEvento>(`/api/eventos/${eventoId}/ubicacion/mesas/${mesaId}`, {
     method: "PATCH",

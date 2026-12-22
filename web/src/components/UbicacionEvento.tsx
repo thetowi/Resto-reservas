@@ -11,13 +11,23 @@ import {
   dimensionesPorCapacidad,
   etiquetasPar,
   sillasDeMesa,
-  sillasParUnido,
-  sillasRectangulo,
-  sillasRedonda,
 } from "./PlanoSalon";
 import { ordenarPiezas } from "@/lib/piezasPlano";
 import { compararCodigos } from "@/lib/croquis";
-import { alcanza, avisoPunteras, ladosPunteras, punterasPorMesa, repartirPunteras, sumaPunteras, textoPunteras, totalPunteras, type LadoPuntera } from "@/lib/punteras";
+import {
+  MAX_PUNTERAS,
+  alcanza,
+  avisoPunteras,
+  etiquetaLugares,
+  fijasDeMesas,
+  ladosPunteras,
+  punterasPorMesa,
+  repartirPunteras,
+  sumaPunteras,
+  textoPunteras,
+  totalPunteras,
+  type LadoPuntera,
+} from "@/lib/punteras";
 import { nombreDieta, type TipoDieta } from "@/lib/dieta";
 import type { ElementoPlano, Salon } from "@/lib/types";
 
@@ -59,6 +69,8 @@ export interface MesaU {
   ocupada?: boolean;
   // Mesa larga (mesas pegadas para el evento): las que la forman, «45 + 46 + 47».
   unida?: string;
+  // Punteras puestas a mano (solo las mesas del evento): ya cuentan como lugares.
+  punteras?: number;
 }
 
 export interface ReservaU {
@@ -76,9 +88,18 @@ export interface AccionesUbicacion {
   mover: (m: MesaU, x: number, y: number) => Promise<void>;
   dividir: (m: MesaU) => Promise<void>;
   unir: (base: string) => Promise<void>;
-  agregar: (salonId: number, forma: "redonda" | "cuadrada", capacidad: number, codigo: string, x: number, y: number) => Promise<void>;
+  agregar: (
+    salonId: number,
+    forma: "redonda" | "cuadrada",
+    capacidad: number,
+    codigo: string,
+    x: number,
+    y: number,
+    rotacion: 0 | 90,
+    punteras: number,
+  ) => Promise<void>;
   renombrar: (m: MesaU, codigo: string) => Promise<void>;
-  cambiarMesa: (m: MesaU, cambios: { capacidad?: number; forma?: "redonda" | "cuadrada" }) => Promise<void>;
+  cambiarMesa: (m: MesaU, cambios: { capacidad?: number; forma?: "redonda" | "cuadrada"; rotacion?: 0 | 90; punteras?: number }) => Promise<void>;
   quitar: (m: MesaU) => Promise<void>;
   // Pegar `arrastrada` a `quieta` (que pone el número): queda una mesa larga
   // en (x, y), acostada (0) o parada (90). `separar` la deshace.
@@ -129,15 +150,28 @@ const IMAN = 30;
 const pegable = (m: MesaU) => m.forma === "cuadrada" && !m.ocupada;
 type Lado = "h" | "v";
 
-const capDe = (r: ReservaU, mesas: Map<string, MesaU>) => r.mesas.reduce((t, id) => t + (mesas.get(id)?.capacidad ?? 0), 0);
+// Lugares de una mesa: los suyos más las punteras puestas a mano.
+const lugaresDe = (m?: MesaU) => (m ? m.capacidad + (m.punteras ?? 0) : 0);
+const capDe = (r: ReservaU, mesas: Map<string, MesaU>) => r.mesas.reduce((t, id) => t + lugaresDe(mesas.get(id)), 0);
 const capsDe = (ids: string[], mesas: Map<string, MesaU>) => ids.map((id) => mesas.get(id)?.capacidad ?? 0);
+const fijasDe = (ids: string[], mesas: Map<string, MesaU>) => ids.map((id) => mesas.get(id)?.punteras ?? 0);
 // Una reserva está ubicada si sus mesas alcanzan para todos sus pax,
-// contando las punteras que se suman solas (hasta 2 por mesa armada, ver
-// lib/punteras.ts).
-const ubicada = (r: ReservaU, mesas: Map<string, MesaU>) => alcanza(r.pax, capsDe(r.mesas, mesas));
-// Punteras de cada mesa del evento, según quién está sentado, y en qué
-// punta va la puntera de una reserva con varias mesas (la de afuera).
-const punterasDeEvento = (reservas: ReservaU[], mesas: Map<string, MesaU>) => punterasPorMesa(reservas, (id) => mesas.get(id)?.capacidad);
+// contando las punteras (las puestas a mano y las que se suman solas, hasta
+// 2 por mesa armada, ver lib/punteras.ts).
+const alcanzaEn = (pax: number, ids: string[], mesas: Map<string, MesaU>) => alcanza(pax, capsDe(ids, mesas), fijasDe(ids, mesas));
+const ubicada = (r: ReservaU, mesas: Map<string, MesaU>) => alcanzaEn(r.pax, r.mesas, mesas);
+// Cuántas punteras se suman solas para sentar `pax` en esas mesas (sin
+// contar las puestas a mano).
+const automaticasEn = (pax: number | undefined, ids: string[], mesas: Map<string, MesaU>) => {
+  const fijas = fijasDe(ids, mesas);
+  const reparto = repartirPunteras(pax, capsDe(ids, mesas), fijas);
+  return reparto ? totalPunteras(reparto) - fijas.reduce((a, n) => a + n, 0) : 0;
+};
+// Punteras de cada mesa del evento (las puestas a mano y las que se suman
+// según quién está sentado), y en qué punta va la puntera de una reserva
+// con varias mesas (la de afuera).
+const punterasDeEvento = (reservas: ReservaU[], mesas: Map<string, MesaU>) =>
+  punterasPorMesa(reservas, (id) => mesas.get(id)?.capacidad, fijasDeMesas([...mesas.values()]));
 const ladosDeEvento = (reservas: ReservaU[], punteras: Map<string, number>, mesas: Map<string, MesaU>) =>
   ladosPunteras(reservas, punteras, (id) => {
     const m = mesas.get(id);
@@ -265,7 +299,7 @@ export default function UbicacionEvento({
   const ubicados = reservas.filter(completa).reduce((t, r) => t + r.pax, 0);
   const lugares = mesasEvento.filter((m) => !m.ocupada).reduce((t, m) => t + m.capacidad + (punteras.get(m.id) ?? 0), 0);
   const cantPunteras = sumaPunteras(punteras);
-  const libres = mesasEvento.filter((m) => !m.ocupada && !duenio.has(m.id)).reduce((t, m) => t + m.capacidad, 0);
+  const libres = mesasEvento.filter((m) => !m.ocupada && !duenio.has(m.id)).reduce((t, m) => t + lugaresDe(m), 0);
   const cantExtras = mesas.filter((m) => m.extra).length;
 
   // ---------------------------------------------------------------- acciones
@@ -336,11 +370,12 @@ export default function UbicacionEvento({
   // «Se agregó 1 puntera a la 12» si con esas mesas la reserva suma
   // punteras que antes no tenía; si no, null.
   function punterasAlSentar(r: ReservaU, nuevas: string[]) {
-    const antes = totalPunteras(repartirPunteras(r.pax, capsDe(r.mesas, porId)));
-    const reparto = repartirPunteras(r.pax, capsDe(nuevas, porId));
-    const despues = totalPunteras(reparto);
-    if (!reparto || despues <= antes) return null;
-    return avisoPunteras(despues, nuevas.filter((_, i) => reparto[i] > 0).map((id) => porId.get(id)?.codigo ?? "?"));
+    const antes = automaticasEn(r.pax, r.mesas, porId);
+    const despues = automaticasEn(r.pax, nuevas, porId);
+    if (despues <= antes) return null;
+    const fijas = fijasDe(nuevas, porId);
+    const reparto = repartirPunteras(r.pax, capsDe(nuevas, porId), fijas) ?? [];
+    return avisoPunteras(despues, nuevas.filter((_, i) => (reparto[i] ?? 0) > fijas[i]).map((id) => porId.get(id)?.codigo ?? "?"));
   }
 
   function sacar(resId: number, mesaId: string) {
@@ -389,7 +424,7 @@ export default function UbicacionEvento({
     return `E${n}`;
   }
 
-  async function agregarExtra(salonId: number, forma: "redonda" | "cuadrada", capacidad: number, codigo: string) {
+  async function agregarExtra(salonId: number, forma: "redonda" | "cuadrada", capacidad: number, codigo: string, rotacion: 0 | 90, punteras: number) {
     const cod = codigo.trim() || siguienteExtra();
     if (!codigoLibre(cod)) {
       setAviso(`Ya hay una mesa ${cod} en el evento`);
@@ -400,7 +435,7 @@ export default function UbicacionEvento({
     const yaExtras = delSalon.filter((m) => m.extra).length;
     const x = 40 + (yaExtras % 5) * 150;
     const y = fondo + 90 + Math.floor(yaExtras / 5) * 130;
-    const ok = await correr(() => acciones.agregar(salonId, forma, capacidad, cod, x, y));
+    const ok = await correr(() => acciones.agregar(salonId, forma, capacidad, cod, x, y, rotacion, punteras));
     if (ok) setAviso(`Mesa ${cod} agregada: arrastrala a su lugar`);
     return ok;
   }
@@ -421,6 +456,15 @@ export default function UbicacionEvento({
   function cambiarForma(m: MesaU, forma: "redonda" | "cuadrada") {
     const capacidad = forma === "cuadrada" ? Math.max(2, Math.ceil(m.capacidad / 2) * 2) : m.capacidad;
     void correr(() => acciones.cambiarMesa(m, { forma, capacidad }));
+  }
+
+  function girar(m: MesaU) {
+    void correr(() => acciones.cambiarMesa(m, { rotacion: Math.abs(m.rotacion % 180) === 90 ? 0 : 90 }));
+  }
+
+  function cambiarPunteras(m: MesaU, delta: number) {
+    const punteras = Math.min(MAX_PUNTERAS, Math.max(0, (m.punteras ?? 0) + delta));
+    if (punteras !== (m.punteras ?? 0)) void correr(() => acciones.cambiarMesa(m, { punteras }));
   }
 
   function cambiarCapacidad(m: MesaU, delta: number) {
@@ -494,7 +538,9 @@ export default function UbicacionEvento({
         const el: MesaU[] = [];
         const entra = () => {
           const caps = el.map((m) => m.capacidad);
-          return conPunteras ? alcanza(r.pax, caps) : el.length > 0 && caps.reduce((t, c) => t + c, 0) >= r.pax;
+          return conPunteras
+            ? alcanza(r.pax, caps, el.map((m) => m.punteras ?? 0))
+            : el.length > 0 && el.reduce((t, m) => t + lugaresDe(m), 0) >= r.pax;
         };
         for (const m of cerca) {
           if (entra()) break;
@@ -505,8 +551,8 @@ export default function UbicacionEvento({
       return mejor;
     };
     for (const r of orden) {
-      const lib = libresDe().sort((a, b) => a.capacidad - b.capacidad);
-      const una = lib.find((m) => m.capacidad >= r.pax) ?? [...lib].reverse().find((m) => alcanza(r.pax, [m.capacidad]));
+      const lib = libresDe().sort((a, b) => lugaresDe(a) - lugaresDe(b));
+      const una = lib.find((m) => lugaresDe(m) >= r.pax) ?? [...lib].reverse().find((m) => alcanza(r.pax, [m.capacidad], [m.punteras ?? 0]));
       const elegidas = una ? [una.id] : (juntar(r, lib, false) ?? juntar(r, lib, true));
       if (elegidas) {
         asig.set(r.id, elegidas);
@@ -516,7 +562,7 @@ export default function UbicacionEvento({
     const cambios = orden.filter((r) => asig.has(r.id)).map((r) => ({ id: r.id, mesas: asig.get(r.id)! }));
     void guardarAsignaciones(cambios);
     const sinLugar = orden.filter((r) => !asig.has(r.id)).length;
-    const conPunta = cambios.reduce((t, c) => t + totalPunteras(repartirPunteras(reservas.find((r) => r.id === c.id)?.pax, capsDe(c.mesas, porId))), 0);
+    const conPunta = cambios.reduce((t, c) => t + automaticasEn(reservas.find((r) => r.id === c.id)?.pax, c.mesas, porId), 0);
     const yPunteras = conPunta ? ` (se agregaron ${textoPunteras(conPunta)})` : "";
     setAviso(sinLugar ? `Quedaron ${sinLugar} sin lugar: sumá un salón o mesas del evento${yPunteras}` : `Listo: todas las reservas tienen mesa${yPunteras}`);
   }
@@ -527,7 +573,7 @@ export default function UbicacionEvento({
       asignar(elegida, mesaId);
       const r = reservas.find((x) => x.id === elegida);
       const m = porId.get(mesaId);
-      if (r && m && alcanza(r.pax, [...capsDe(r.mesas, porId), m.capacidad])) setElegida(null);
+      if (r && m && alcanzaEn(r.pax, [...r.mesas, m.id], porId)) setElegida(null);
       return;
     }
     setMenu((x) => (x === mesaId ? null : mesaId));
@@ -775,7 +821,7 @@ export default function UbicacionEvento({
     const ajuste = Math.min(vistaReal === "todos" ? ESCALA_TODOS_MAX : 1, ancho / w);
     const escala = escalas[salon.id] ?? ajuste;
     const ms = mesas.filter((m) => m.salonId === salon.id);
-    const libresS = ms.filter((m) => !duenio.has(m.id)).reduce((t, m) => t + m.capacidad, 0);
+    const libresS = ms.filter((m) => !duenio.has(m.id)).reduce((t, m) => t + lugaresDe(m), 0);
     const paxS = reservas.filter((r) => r.mesas.some((id) => porId.get(id)?.salonId === salon.id)).reduce((t, r) => t + r.pax, 0);
     const movidas = ms.filter((m) => {
       const o = m.orig;
@@ -845,8 +891,8 @@ export default function UbicacionEvento({
           <NuevaMesa
             sugerido={siguienteExtra()}
             onCerrar={() => setNuevaEn(null)}
-            onAgregar={async (forma, cap, cod) => {
-              if (await agregarExtra(salon.id, forma, cap, cod)) setNuevaEn(null);
+            onAgregar={async (forma, cap, cod, rot, punt) => {
+              if (await agregarExtra(salon.id, forma, cap, cod, rot, punt)) setNuevaEn(null);
             }}
           />
         )}
@@ -976,6 +1022,8 @@ export default function UbicacionEvento({
                     onSeparar={m.unida ? () => separar(m) : undefined}
                     onCapacidad={m.extra ? (dd) => cambiarCapacidad(m, dd) : undefined}
                     onForma={m.extra ? (f) => cambiarForma(m, f) : undefined}
+                    onGirar={m.extra && m.forma === "cuadrada" ? () => girar(m) : undefined}
+                    onPunteras={m.extra ? (dd) => cambiarPunteras(m, dd) : undefined}
                     onQuitar={m.extra ? () => quitarMesa(m) : undefined}
                   />
                 </div>
@@ -1168,7 +1216,7 @@ export default function UbicacionEvento({
               → mesa {porId.get(destino)!.codigo} ({porId.get(destino)!.capacidad} lug.
               {(() => {
                 const nuevas = arrastre.desdeMesa ? arrastrada.mesas.map((id) => (id === arrastre.desdeMesa ? destino : id)) : [...arrastrada.mesas, destino];
-                const n = totalPunteras(repartirPunteras(arrastrada.pax, capsDe(nuevas, porId)));
+                const n = automaticasEn(arrastrada.pax, nuevas, porId);
                 return n ? ` + ${textoPunteras(n)}` : "";
               })()}
               )
@@ -1309,13 +1357,13 @@ function MesaPlano({
               {m.codigo}
             </span>
             <span className="ue-cap" style={{ left: caja.w / 2 + etiquetas.pax.x, top: caja.h / 2 + etiquetas.pax.y, color: color.texto }}>
-              {reserva ? `${reserva.pax}/${lugares}` : `${m.capacidad}p`}
+              {reserva ? `${reserva.pax}/${lugares}` : etiquetaLugares(m.capacidad, punteras)}
             </span>
           </>
         ) : (
           <span className="ue-centro" style={{ color: color.texto }}>
             <b className={renumerada ? "renum" : undefined}>{m.codigo}</b>
-            <small>{m.ocupada ? "ocup." : reserva ? `${reserva.pax}/${lugares}` : `${m.capacidad}p`}</small>
+            <small>{m.ocupada ? "ocup." : reserva ? `${reserva.pax}/${lugares}` : etiquetaLugares(m.capacidad, punteras)}</small>
           </span>
         )}
       </div>
@@ -1348,6 +1396,8 @@ function MenuMesa({
   onSeparar,
   onCapacidad,
   onForma,
+  onGirar,
+  onPunteras,
   onQuitar,
 }: {
   m: MesaU;
@@ -1363,6 +1413,8 @@ function MenuMesa({
   onSeparar?: () => void;
   onCapacidad?: (delta: number) => void;
   onForma?: (forma: "redonda" | "cuadrada") => void;
+  onGirar?: () => void;
+  onPunteras?: (delta: number) => void;
   onQuitar?: () => void;
 }) {
   const renumerada = original !== undefined && original !== m.codigo;
@@ -1371,7 +1423,7 @@ function MenuMesa({
       <div className="ue-menu-cab">
         <b>Mesa {m.codigo}</b>
         <span>
-          {m.capacidad} lugares{m.extra ? " · del evento" : m.base ? " · dividida" : m.unida ? " · unida" : ""}
+          {lugaresDe(m)} lugares{m.extra ? " · del evento" : m.base ? " · dividida" : m.unida ? " · unida" : ""}
         </span>
         <button type="button" onClick={onCerrar} aria-label="Cerrar">
           ×
@@ -1446,6 +1498,26 @@ function MenuMesa({
           </button>
         </div>
       )}
+      {onGirar && (
+        <div className="ue-menu-cap">
+          <span>Girar ({Math.abs(m.rotacion % 180) === 90 ? "parada" : "acostada"})</span>
+          <button type="button" onClick={onGirar} aria-label="Girar la mesa" title="Girar">
+            <IconoGirar />
+          </button>
+        </div>
+      )}
+      {onPunteras && (
+        <div className="ue-menu-cap">
+          <span>Punteras</span>
+          <button type="button" onClick={() => onPunteras(-1)} aria-label="Menos punteras" disabled={(m.punteras ?? 0) <= 0}>
+            −
+          </button>
+          <b>{m.punteras ?? 0}</b>
+          <button type="button" onClick={() => onPunteras(1)} aria-label="Más punteras" disabled={(m.punteras ?? 0) >= MAX_PUNTERAS}>
+            +
+          </button>
+        </div>
+      )}
       {m.unida ? (
         <p className="ue-menu-nota">Unida con {conY(m.unida.split(" + ").slice(1))}. Para sumar otra, arrastrala hasta que quede pegada.</p>
       ) : m.base && !onUnir ? (
@@ -1498,7 +1570,10 @@ function FormaIcono({ forma }: { forma: "redonda" | "cuadrada" }) {
 
 // Elegir cómo es la mesa que se agrega para el evento: forma, lugares y
 // número. La cuadrada es una fila de mesitas de 2 (como las del salón), por
-// eso va de a 2 lugares.
+// eso va de a 2 lugares. Sobre la vista previa (opción B del mockup
+// «Claude outputs/capax-mesa-nueva-evento.html»): ↻ la gira (acostada o
+// parada) y las sillas punteadas de las puntas suman punteras; tocar una
+// dorada la saca.
 function NuevaMesa({
   sugerido,
   onCerrar,
@@ -1506,20 +1581,21 @@ function NuevaMesa({
 }: {
   sugerido: string;
   onCerrar: () => void;
-  onAgregar: (forma: "redonda" | "cuadrada", capacidad: number, codigo: string) => void;
+  onAgregar: (forma: "redonda" | "cuadrada", capacidad: number, codigo: string, rotacion: 0 | 90, punteras: number) => void;
 }) {
   const [forma, setForma] = useState<"redonda" | "cuadrada">("redonda");
   const [cap, setCap] = useState(10);
   const [codigo, setCodigo] = useState(sugerido);
+  const [parada, setParada] = useState(false);
+  const [punteras, setPunteras] = useState(0);
   const paso = forma === "cuadrada" ? 2 : 1;
   const dim = dimensionesPorCapacidad(cap, forma);
-  const sillas = dim.esPar
-    ? sillasParUnido(dim.ancho, dim.ladoPar, cap)
-    : forma === "redonda"
-      ? sillasRedonda(dim.ancho / 2, cap)
-      : sillasRectangulo(dim.ancho, dim.alto, cap);
-  const W = dim.ancho + MARGEN_SILLAS * 2;
-  const H = dim.alto + MARGEN_SILLAS * 2;
+  const sillas = sillasDeMesa(dim, forma, cap, punteras);
+  const rotacion: 0 | 90 = forma === "cuadrada" && parada ? 90 : 0;
+  // Puntas libres (solo en las cuadradas): ahí va la silla punteada.
+  const puntaX = dim.ancho / 2 + 9;
+  const libres = forma === "cuadrada" ? (punteras === 0 ? [-puntaX, puntaX] : punteras === 1 ? [puntaX] : []) : [];
+  const lado = Math.max(dim.ancho, dim.alto) + MARGEN_SILLAS * 2;
   return (
     <div className="ue-nueva" role="dialog" aria-label="Nueva mesa del evento">
       <div className="ue-menu-cab">
@@ -1561,11 +1637,32 @@ function NuevaMesa({
             <input value={codigo} maxLength={8} onChange={(e) => setCodigo(e.target.value)} />
           </label>
         </div>
-        <div className="ue-nueva-vista plano-marco" aria-hidden="true">
-          <svg viewBox={`0 0 ${W} ${H}`} className="ue-nueva-svg">
-            <g transform={`translate(${W / 2}, ${H / 2})`}>
-              {sillas.map((si, i) => (
-                <SillaSvg key={i} silla={si} />
+        <div className="ue-nueva-vista plano-marco">
+          <svg viewBox={`${-lado / 2} ${-lado / 2} ${lado} ${lado}`} className="ue-nueva-svg">
+            <g transform={`rotate(${rotacion})`}>
+              {sillas.map((si, i) =>
+                si.puntera ? (
+                  <g key={i} className="ue-nueva-punta" onClick={() => setPunteras((n) => Math.max(0, n - 1))}>
+                    <title>Sacar la puntera</title>
+                    <SillaSvg silla={si} />
+                  </g>
+                ) : (
+                  <SillaSvg key={i} silla={si} />
+                ),
+              )}
+              {libres.map((x) => (
+                <g
+                  key={x}
+                  className="ue-nueva-fantasma"
+                  transform={`translate(${x}, 0) rotate(${x < 0 ? 270 : 90})`}
+                  onClick={() => setPunteras((n) => Math.min(MAX_PUNTERAS, n + 1))}
+                >
+                  <title>Sumar una puntera</title>
+                  <rect x={-10.5} y={-10.5} width={21} height={20} rx={5} />
+                  <text y={4} textAnchor="middle">
+                    +
+                  </text>
+                </g>
               ))}
               {dim.esPar || forma === "cuadrada" ? (
                 Array.from({ length: dim.numCuadrados }, (_, i) => (
@@ -1585,22 +1682,67 @@ function NuevaMesa({
               ) : (
                 <circle r={dim.ancho / 2} fill="var(--color-evento-suave)" stroke="var(--color-evento)" strokeWidth={2} strokeDasharray="5 4" />
               )}
-              <text textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="700" fill="var(--color-evento-tinta)">
-                {codigo || sugerido}
-              </text>
             </g>
+            <text textAnchor="middle" y={-1} fontSize="15" fontWeight="700" fill="var(--color-evento-tinta)">
+              {codigo || sugerido}
+            </text>
+            <text textAnchor="middle" y={14} fontSize="10.5" fontWeight="700" fill="var(--color-evento-tinta)">
+              {etiquetaLugares(cap, punteras)}
+            </text>
           </svg>
+          <button
+            type="button"
+            className="ue-nueva-girar"
+            onClick={() => setParada((x) => !x)}
+            disabled={forma === "redonda"}
+            aria-label={parada ? "Acostar la mesa" : "Parar la mesa"}
+            title={forma === "redonda" ? "Una redonda no se gira" : "Girar"}
+          >
+            <IconoGirar />
+          </button>
         </div>
       </div>
+      <p className="ue-nueva-ayuda">
+        {forma === "cuadrada" ? (
+          <>
+            Tocá una <b>silla punteada</b> en la punta para sumar una puntera.
+          </>
+        ) : (
+          <>
+            En una redonda la puntera se suma alrededor:{" "}
+            <button type="button" onClick={() => setPunteras((n) => Math.min(MAX_PUNTERAS, n + 1))} disabled={punteras >= MAX_PUNTERAS}>
+              +1 puntera
+            </button>
+          </>
+        )}
+      </p>
+      <p className="ue-nueva-total">
+        Total: <b>{cap + punteras} lugares</b>
+        {punteras > 0 && (
+          <>
+            {" "}
+            · {cap} + <em>{textoPunteras(punteras)}</em>
+          </>
+        )}
+      </p>
       <div className="ue-menu-acc">
         <button type="button" onClick={onCerrar}>
           Cancelar
         </button>
-        <button type="button" className="prim" onClick={() => onAgregar(forma, cap, codigo)}>
+        <button type="button" className="prim" onClick={() => onAgregar(forma, cap, codigo, rotacion, punteras)}>
           Agregar mesa
         </button>
       </div>
     </div>
+  );
+}
+
+function IconoGirar() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+      <path d="M13 8a5 5 0 1 1-1.6-3.7" />
+      <path d="M13 2.5v3h-3" />
+    </svg>
   );
 }
 

@@ -34,6 +34,7 @@ public class UbicacionesEventoController : ControllerBase
 {
     private const int CapacidadMaxima = 30;
     private const int LugaresMaximosUnion = 80;
+    private const int MaxPunteras = 2;
 
     private readonly BarrancasDbContext _db;
     private readonly DiaService _dia;
@@ -392,6 +393,8 @@ public class UbicacionesEventoController : ControllerBase
         var salones = await SalonesDeAsync(e);
         if (!salones.Contains(req.SalonId)) return BadRequest(new { error = "Ese salón no es del evento." });
         if (req.Capacidad < 1 || req.Capacidad > CapacidadMaxima) return BadRequest(new { error = $"Una mesa lleva de 1 a {CapacidadMaxima} lugares." });
+        if (req.Rotacion is not (0 or 90)) return BadRequest(new { error = "La mesa va acostada (0) o parada (90)." });
+        if (req.Punteras is < 0 or > MaxPunteras) return BadRequest(new { error = $"Una mesa lleva hasta {MaxPunteras} punteras." });
 
         var usados = await CodigosDelTurnoAsync(e, req.SalonId);
         var codigo = req.Codigo?.Trim() ?? "";
@@ -416,6 +419,8 @@ public class UbicacionesEventoController : ControllerBase
             SalonId = req.SalonId,
             Orden = orden + 1,
             EsTemporal = true,
+            Rotacion = req.Forma == FormaMesa.Redonda ? 0 : req.Rotacion,
+            Punteras = req.Punteras,
             PosX = req.PosX is double x ? Math.Max(0, Math.Round(x)) : null,
             PosY = req.PosY is double y ? Math.Max(0, Math.Round(y)) : null,
         };
@@ -427,7 +432,7 @@ public class UbicacionesEventoController : ControllerBase
         return Ok(await ArmarAsync(e));
     }
 
-    /// <summary>Cambia número, lugares o forma de una mesa agregada para el evento.</summary>
+    /// <summary>Cambia número, lugares, forma, posición (acostada/parada) o punteras de una mesa agregada para el evento.</summary>
     [Authorize(Roles = "Admin")]
     [HttpPatch("mesas/{mesaId:int}")]
     public async Task<ActionResult<UbicacionEventoDto>> CambiarMesa(int id, int mesaId, CambiarMesaEventoRequest req)
@@ -443,6 +448,17 @@ public class UbicacionesEventoController : ControllerBase
             mesa.Capacidad = cap;
         }
         if (req.Forma is FormaMesa forma) mesa.Forma = forma;
+        if (req.Rotacion is int rot)
+        {
+            if (rot is not (0 or 90)) return BadRequest(new { error = "La mesa va acostada (0) o parada (90)." });
+            mesa.Rotacion = rot;
+        }
+        if (mesa.Forma == FormaMesa.Redonda) mesa.Rotacion = 0;
+        if (req.Punteras is int punteras)
+        {
+            if (punteras is < 0 or > MaxPunteras) return BadRequest(new { error = $"Una mesa lleva hasta {MaxPunteras} punteras." });
+            mesa.Punteras = punteras;
+        }
         if (req.Codigo is not null)
         {
             var codigo = req.Codigo.Trim();
@@ -564,7 +580,7 @@ public class UbicacionesEventoController : ControllerBase
                     p?.PosX ?? m.PosX, p?.PosY ?? m.PosY,
                     m.EsTemporal ? null : m.PosX, m.EsTemporal ? null : m.PosY,
                     p is not null,
-                    m.MesaPadreId, m.EsTemporal, agregadas.Contains(m.Id), otras.Contains(m.Id), m.Reducida, m.UnidaCon));
+                    m.MesaPadreId, m.EsTemporal, agregadas.Contains(m.Id), otras.Contains(m.Id), m.Reducida, m.UnidaCon, m.Punteras));
             }
         }
         return new UbicacionEventoDto(e.Id, e.SalonId, salones, mesas, reservas);

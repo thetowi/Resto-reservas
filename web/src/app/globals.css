@@ -2535,12 +2535,27 @@ tr:hover .dieta-agregar, .dieta-celda:focus-visible .dieta-agregar, .dieta-celda
 .ue-cambios em { font-style: normal; opacity: .8; }
 .ue-cambios button { border: 1px solid color-mix(in srgb, var(--color-evento) 45%, transparent); background: var(--color-superficie); color: var(--color-evento-tinta);
   border-radius: 8px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
-.ue-nueva { position: absolute; right: 10px; top: 48px; z-index: 30; width: 340px; max-width: calc(100% - 20px); display: grid; gap: 10px; padding: 12px; border-radius: 14px;
+.ue-nueva { position: absolute; right: 10px; top: 48px; z-index: 30; width: 380px; max-width: calc(100% - 20px); display: grid; gap: 10px; padding: 12px; border-radius: 14px;
   background: var(--color-superficie); color: var(--color-tinta); border: 1px solid var(--color-borde); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .45); font-size: 12.5px; }
 .ue-nueva-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
 .ue-nueva-campos { display: grid; gap: 9px; }
-.ue-nueva-vista { display: grid; place-items: center; width: 120px; height: 104px; padding: 6px; box-sizing: border-box; border-radius: 12px; background: var(--pl-papel); }
-.ue-nueva-svg { width: 100%; height: 100%; }
+.ue-nueva-vista { position: relative; display: grid; place-items: center; width: 170px; height: 170px; padding: 6px; box-sizing: border-box; border-radius: 12px; background: var(--pl-papel); }
+.ue-nueva-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Opción B del mockup capax-mesa-nueva-evento: girar y punteras sobre la vista previa. */
+.ue-nueva-girar { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--color-borde); background: var(--color-superficie);
+  color: var(--color-tinta); display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 10px -6px rgba(0, 0, 0, .4); }
+.ue-nueva-girar:disabled { opacity: .35; cursor: not-allowed; }
+.ue-nueva-fantasma { cursor: pointer; }
+.ue-nueva-fantasma rect { fill: transparent; stroke: var(--color-puntera-borde); stroke-dasharray: 3 2; }
+.ue-nueva-fantasma:hover rect { fill: color-mix(in srgb, var(--color-puntera) 35%, transparent); }
+.ue-nueva-fantasma text { font-size: 13px; font-weight: 800; fill: var(--color-puntera-borde); }
+.ue-nueva-punta { cursor: pointer; }
+.ue-nueva-ayuda { margin: 0; font-size: 11.5px; color: var(--color-tinta-suave); }
+.ue-nueva-ayuda b { color: var(--color-evento-tinta); }
+.ue-nueva-ayuda button { border: 1px solid var(--color-borde); background: var(--color-superficie); border-radius: 7px; padding: 1px 7px; font: inherit; font-weight: 800; cursor: pointer; }
+.ue-nueva-total { margin: 0; font-size: 12px; color: var(--color-tinta-suave); }
+.ue-nueva-total b { color: var(--color-tinta); }
+.ue-nueva-total em { font-style: normal; font-weight: 700; color: var(--color-evento-tinta); }
 .ue-forma { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .ue-forma button { display: grid; justify-items: center; gap: 2px; border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta-suave);
   border-radius: 9px; padding: 5px 4px; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; }
@@ -2596,6 +2611,8 @@ tr:hover .dieta-agregar, .dieta-celda:focus-visible .dieta-agregar, .dieta-celda
 .ue-menu-cap { display: flex; align-items: center; gap: 8px; }
 .ue-menu-cap span { margin-right: auto; color: var(--color-tinta-suave); }
 .ue-menu-cap button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--color-borde); background: var(--color-superficie); color: var(--color-tinta); font-weight: 800; cursor: pointer; }
+.ue-menu-cap button { display: inline-grid; place-items: center; }
+.ue-menu-cap button:disabled { opacity: .4; cursor: not-allowed; }
 .ue-fantasma { position: fixed; z-index: 90; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 12px;
   background: var(--color-superficie); color: var(--color-tinta); font-size: 13px; font-weight: 700; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .45); border: 1px solid var(--color-arena); }
 .ue-fantasma small { font-weight: 600; color: var(--color-asistio-oscuro); }

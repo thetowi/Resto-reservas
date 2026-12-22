@@ -28,7 +28,9 @@ public record MesaUbicacionDto(
     bool Ocupada,
     bool Reducida,
     // Mesa larga (ver Models/UnionMesaTurno.cs): las que la forman, «45 + 46 + 47».
-    string? UnidaCon = null);
+    string? UnidaCon = null,
+    // Punteras puestas a mano (ver Mesa.Punteras).
+    int Punteras = 0);
 
 public record ReservaUbicacionDto(
     int Id,
@@ -58,9 +60,10 @@ public record PosicionesMesaRequest(List<PosicionMesaRequest> Posiciones);
 
 public record RestaurarPlanoRequest(int SalonId);
 
-public record AgregarMesaEventoRequest(int SalonId, string? Codigo, int Capacidad, FormaMesa Forma, double? PosX, double? PosY);
+// Rotacion: 0 (acostada) o 90 (parada). Punteras: puestas a mano, 0 a 2.
+public record AgregarMesaEventoRequest(int SalonId, string? Codigo, int Capacidad, FormaMesa Forma, double? PosX, double? PosY, int Rotacion = 0, int Punteras = 0);
 
-public record CambiarMesaEventoRequest(string? Codigo, int? Capacidad, FormaMesa? Forma);
+public record CambiarMesaEventoRequest(string? Codigo, int? Capacidad, FormaMesa? Forma, int? Rotacion = null, int? Punteras = null);
 
 public record AsignacionMesasRequest(int ReservaId, List<int> MesaIds);
 
