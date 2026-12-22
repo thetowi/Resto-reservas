@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HubConnectionState } from "@microsoft/signalr";
 import { ApiError, borrarVenta, crearVenta, getVentasEvento, patchVenta, type CambiosVenta } from "@/lib/api";
 import { crearConexion } from "@/lib/signalr";
@@ -12,6 +12,7 @@ import ReporteVentasEvento from "./ReporteVentasEvento";
 import { CirculoDieta, GrillaDieta } from "./Dieta";
 import { DIETAS, MAX_POR_DIETA, textoDieta, type Dieta, type TipoDieta } from "@/lib/dieta";
 import { usePermisos } from "@/lib/permisos";
+import { coincideVenta, resaltarHab, resaltarTelefono, resaltarTexto, type Trozo } from "@/lib/buscarVentas";
 
 // Eventos con menú especial (ver Models/Evento.cs en la API): la franja del
 // evento con las pestañas «Reservas / Ventas» y todo lo de la pestaña Ventas
@@ -218,10 +219,15 @@ export function PanelVentas({
   onNuevaAbierta?: () => void;
 }) {
   const { confirmar } = useConfirm();
-  // Staff: carga ventas nuevas y cambia solo las suyas (ver lib/permisos.ts).
+  // Staff: carga ventas nuevas y cambia solo las suyas. Admin y Recepción
+  // cambian todas (ver lib/permisos.ts → todasLasVentas).
   const permisos = usePermisos();
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [hoja, setHoja] = useState<VentaEvento | "nueva" | null>(null);
+  // Lupita (mockup capax-buscar-ventas, opción A): abierta y lo escrito.
+  const [buscando, setBuscando] = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+  const campoBusqueda = useRef<HTMLInputElement>(null);
   const [aviso, setAviso] = useState<{ texto: string; mal?: boolean } | null>(null);
   const [imprimiendo, setImprimiendo] = useState<null | { montos: boolean }>(null);
   const terminarImpresion = useCallback(() => setImprimiendo(null), []);
@@ -234,6 +240,27 @@ export function PanelVentas({
     setHoja("nueva");
     onNuevaAbierta?.();
   }, [abrirNueva, datos, onNuevaAbierta]);
+
+  // «/» abre la lupita (si no se está escribiendo en otro lado ni hay una
+  // hoja de venta abierta).
+  useEffect(() => {
+    if (hoja) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      e.preventDefault();
+      setBuscando(true);
+      requestAnimationFrame(() => campoBusqueda.current?.focus());
+    };
+    document.addEventListener("keydown", alTeclear);
+    return () => document.removeEventListener("keydown", alTeclear);
+  }, [hoja]);
+
+  function cerrarBusqueda() {
+    setBusqueda("");
+    setBuscando(false);
+  }
 
   const avisar = useCallback((texto: string, mal = false) => {
     setAviso({ texto, mal });
@@ -279,9 +306,14 @@ export function PanelVentas({
   }
 
   const { evento, ventas, vendedores } = datos;
-  const lista = ventas.filter((v) =>
-    filtro === "todas" ? true : filtro === "sinPagar" ? !estaPagada(v) : filtro === "falta" ? estaPagada(v) && faltantes(v).length > 0 : faltantes(v).length === 0,
-  );
+  // Mientras se busca, se busca en todas las ventas (los filtros quedan apagados).
+  const q = buscando ? busqueda.trim() : "";
+  const lista = q
+    ? ventas.filter((v) => coincideVenta(v, q))
+    : ventas.filter((v) =>
+        filtro === "todas" ? true : filtro === "sinPagar" ? !estaPagada(v) : filtro === "falta" ? estaPagada(v) && faltantes(v).length > 0 : faltantes(v).length === 0,
+      );
+  const puedeEditar = (v: VentaEvento) => permisos.todasLasVentas || (v.creadaPorId != null && v.creadaPorId === permisos.usuarioId);
   const pagadas = ventas.filter(estaPagada);
   const lugares = pagadas.reduce((t, v) => t + pax(v), 0);
   const reservados = ventas.reduce((t, v) => t + pax(v), 0);
@@ -321,7 +353,13 @@ export function PanelVentas({
 
       <div className="overflow-hidden rounded-2xl border border-borde bg-superficie">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borde/70 px-3.5 py-3">
-          <div role="group" aria-label="Filtrar ventas" className="inline-flex flex-wrap gap-0.5 rounded-xl bg-arena-suave p-[3px]">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Filtrar ventas"
+            title={q ? "Mientras buscás, se busca en todas las ventas" : undefined}
+            className={`inline-flex flex-wrap gap-0.5 rounded-xl bg-arena-suave p-[3px] ${q ? "opacity-50" : ""}`}
+          >
             {(
               [
                 ["todas", "Todas"],
@@ -333,13 +371,68 @@ export function PanelVentas({
               <button
                 key={f}
                 type="button"
-                aria-pressed={filtro === f}
-                onClick={() => setFiltro(f)}
-                className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${filtro === f ? "bg-superficie text-tinta shadow-sm" : "text-tinta-suave hover:text-tinta"}`}
+                aria-pressed={!q && filtro === f}
+                onClick={() => {
+                  // Tocar un filtro mientras se busca borra la búsqueda.
+                  setBusqueda("");
+                  setFiltro(f);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${!q && filtro === f ? "bg-superficie text-tinta shadow-sm" : "text-tinta-suave hover:text-tinta"}`}
               >
                 {t}
               </button>
             ))}
+          </div>
+          {buscando ? (
+            <label className="ve-busca">
+              <IconoLupa />
+              <span className="sr-only">Buscar un cliente</span>
+              <input
+                ref={campoBusqueda}
+                id="ve-buscar"
+                type="search"
+                autoFocus
+                autoComplete="off"
+                placeholder="Buscar cliente, teléfono o habitación"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    if (busqueda) setBusqueda("");
+                    else cerrarBusqueda();
+                  }
+                  // Una sola coincidencia: Enter abre su hoja.
+                  if (e.key === "Enter" && lista.length === 1 && puedeEditar(lista[0])) setHoja(lista[0]);
+                }}
+              />
+              {q && (
+                <span className="ve-busca-cuenta" aria-live="polite">
+                  {lista.length} de {ventas.length}
+                </span>
+              )}
+              <button
+                type="button"
+                className="ve-busca-x"
+                onClick={() => {
+                  if (busqueda) {
+                    setBusqueda("");
+                    campoBusqueda.current?.focus();
+                  } else cerrarBusqueda();
+                }}
+                aria-label={busqueda ? "Borrar la búsqueda" : "Cerrar la búsqueda"}
+                title={busqueda ? "Borrar la búsqueda" : "Cerrar la búsqueda (Esc)"}
+              >
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </label>
+          ) : (
+            <button type="button" className="ve-lupa" onClick={() => setBuscando(true)} aria-label="Buscar un cliente" title="Buscar un cliente (/)">
+              <IconoLupa />
+            </button>
+          )}
           </div>
           <span className="flex flex-wrap gap-2">
             <button
@@ -396,8 +489,9 @@ export function PanelVentas({
                 <FilaVenta
                   key={v.id}
                   venta={v}
-                  editable={permisos.admin || (v.creadaPorId != null && v.creadaPorId === permisos.usuarioId)}
-                  tuya={!permisos.admin && v.creadaPorId != null && v.creadaPorId === permisos.usuarioId}
+                  editable={puedeEditar(v)}
+                  busqueda={q}
+                  tuya={!permisos.todasLasVentas && v.creadaPorId != null && v.creadaPorId === permisos.usuarioId}
                   metodos={evento.metodosPago}
                   vendedores={vendedores}
                   onCambiar={(c) => cambiar(v, c)}
@@ -409,7 +503,18 @@ export function PanelVentas({
               {lista.length === 0 && (
                 <tr>
                   <td colSpan={9} className="px-3 py-8 text-center text-tinta-suave">
-                    {ventas.length === 0 ? "Todavía no hay ventas. Cargá la primera con «+ Nueva venta»." : "Ninguna venta en este filtro."}
+                    {ventas.length === 0 ? (
+                      "Todavía no hay ventas. Cargá la primera con «+ Nueva venta»."
+                    ) : q ? (
+                      <>
+                        Ninguna venta coincide con «{q}».{" "}
+                        <button type="button" onClick={() => setBusqueda("")} className="font-bold text-tinta underline">
+                          Borrar la búsqueda
+                        </button>
+                      </>
+                    ) : (
+                      "Ninguna venta en este filtro."
+                    )}
                   </td>
                 </tr>
               )}
@@ -554,6 +659,32 @@ function EtiquetaHuesped() {
   );
 }
 
+function IconoLupa() {
+  return (
+    <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+// Un texto con lo buscado marcado en amarillo.
+function Resaltado({ trozos }: { trozos: Trozo[] }) {
+  return (
+    <>
+      {trozos.map((t, i) =>
+        t.marca ? (
+          <mark key={i} className="ve-marca">
+            {t.texto}
+          </mark>
+        ) : (
+          <Fragment key={i}>{t.texto}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
 function FilaVenta({
   venta: v,
   metodos,
@@ -564,6 +695,7 @@ function FilaVenta({
   onBorrar,
   editable = true,
   tuya = false,
+  busqueda = "",
 }: {
   venta: VentaEvento;
   metodos: string[];
@@ -575,6 +707,8 @@ function FilaVenta({
   // Staff: las ventas que cargó otro usuario se ven, pero no se cambian.
   editable?: boolean;
   tuya?: boolean;
+  // Lo que se está buscando con la lupita: se resalta.
+  busqueda?: string;
 }) {
   const formato = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
   const [monto, setMonto] = useState(formato(v.pagado));
@@ -607,17 +741,30 @@ function FilaVenta({
           type="button"
           onClick={onEditar}
           disabled={!editable}
-          title={editable ? undefined : "La cargó otro usuario: solo un administrador la puede cambiar."}
+          title={editable ? undefined : "La cargó otro usuario: solo un administrador o recepción la pueden cambiar."}
           className="block max-w-full text-left disabled:cursor-default"
         >
           <b className="block truncate text-[13.5px] hover:underline">
-            {v.nombre}
+            <Resaltado trozos={resaltarTexto(v.nombre, busqueda)} />
             {v.huesped && <EtiquetaHuesped />}
           </b>
           <span className="flex min-w-0 items-center gap-1.5">
             {v.dieta && v.dieta.length > 0 && <IconosDieta dieta={v.dieta} otra={v.dietaOtra} />}
             <small className="block min-w-0 truncate text-xs text-tinta-suave">
-              {[v.habitacion ? `Hab. ${v.habitacion}` : null, v.telefono, v.comentarios].filter(Boolean).join(" · ") || "—"}
+              {(() => {
+                const partes = [
+                  v.habitacion ? resaltarHab(v.habitacion, busqueda) : null,
+                  v.telefono ? resaltarTelefono(v.telefono, busqueda) : null,
+                  v.comentarios ? resaltarTexto(v.comentarios, busqueda) : null,
+                ].filter((x): x is Trozo[] => x !== null);
+                if (partes.length === 0) return "—";
+                return partes.map((t, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && " · "}
+                    <Resaltado trozos={t} />
+                  </Fragment>
+                ));
+              })()}
             </small>
           </span>
         </button>

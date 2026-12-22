@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { esAdmin, getUsuarioId } from "./auth";
+import { esAdmin, esRecepcion, getUsuarioId } from "./auth";
 import type { Reserva } from "./types";
 
 // Permisos del rol Staff en la planilla (mockup «Claude outputs/
@@ -13,21 +13,25 @@ import type { Reserva } from "./types";
 
 export interface Permisos {
   admin: boolean;
+  // Ventas de los eventos: Admin y Recepción (desde el 22/12/2026) cambian,
+  // cobran y borran cualquiera; Staff, solo las que cargó. En la planilla de
+  // reservas Recepción sigue limitada como Staff (admin = false).
+  todasLasVentas: boolean;
   usuarioId: number | null;
 }
 
 // La sesión vive en localStorage: se lee como un "store" externo (sin
 // suscripción: cambia solo al entrar o salir, que recarga la pantalla).
 const nada = () => () => {};
-const leer = () => `${esAdmin() ? "1" : "0"}|${getUsuarioId() ?? ""}`;
+const leer = () => `${esAdmin() ? "1" : "0"}|${esRecepcion() ? "1" : "0"}|${getUsuarioId() ?? ""}`;
 // En el servidor (prerender) no hay sesión: como Admin, que es lo que
 // muestra todo; en el navegador se corrige al montar.
-const leerServidor = () => "1|";
+const leerServidor = () => "1|0|";
 
 export function usePermisos(): Permisos {
   const clave = useSyncExternalStore(nada, leer, leerServidor);
-  const [admin, id] = clave.split("|");
-  return { admin: admin === "1", usuarioId: id ? Number(id) : null };
+  const [admin, recepcion, id] = clave.split("|");
+  return { admin: admin === "1", todasLasVentas: admin === "1" || recepcion === "1", usuarioId: id ? Number(id) : null };
 }
 
 // La fila no tiene una reserva (mismo criterio que el servidor: sin datos

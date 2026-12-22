@@ -40,8 +40,8 @@ export default function AdminUsuariosPage() {
         Las cuentas son con las que se entra a la app (usuario/contraseña + rol). <b className="text-tinta">Admin</b> hace todo.{" "}
         <b className="text-tinta">Staff</b> carga reservas en las filas vacías de la planilla y cambia o vacía solo las que cargó;
         las de otros usuarios las ve bloqueadas, y no toca mesas, horarios, tildes ni la configuración.{" "}
-        <b className="text-tinta">Recepción</b> puede lo mismo que Staff y además maneja la <b className="text-tinta">Cochera</b> de
-        huéspedes, que solo ve ese rol.
+        <b className="text-tinta">Recepción</b> en la planilla puede lo mismo que Staff; en las ventas de los eventos, como un admin, cambia,
+        cobra y borra cualquier venta. Además maneja la <b className="text-tinta">Cochera</b> de huéspedes, que solo ve ese rol.
       </p>
 
       <PanelCuentas />
