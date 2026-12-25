@@ -104,6 +104,12 @@ export interface Mesa {
   punteras?: number;
   // Sector del salón en el que está (Bodega, Terraza...), ver Sector.
   sectorId?: number | null;
+  // Dónde quedó para el evento de ese turno, si se corrió en Ubicaciones
+  // (solo en las mesas de un turno, TurnoData.mesas). posX/posY siguen
+  // siendo su lugar de siempre: el Mapa del día la dibuja acá, y el editor
+  // del Mapa del salón, allá. Ver lugarDelTurno en lib/croquis.ts.
+  posXTurno?: number | null;
+  posYTurno?: number | null;
 }
 
 // Una parte de un salón (en Barrancas: Bodega y Terraza). Se arma en

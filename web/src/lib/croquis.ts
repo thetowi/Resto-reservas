@@ -29,7 +29,16 @@ function medidas(m: Mesa) {
   return { ancho: lado, alto: lado };
 }
 
-function centro(m: Mesa) {
+/**
+ * La mesa en el lugar donde quedó para el evento de ese turno (Ubicaciones,
+ * posXTurno/posYTurno), si se corrió; si no, la misma mesa.
+ */
+export function lugarDelTurno(m: Mesa): Mesa {
+  return m.posXTurno != null && m.posYTurno != null ? { ...m, posX: m.posXTurno, posY: m.posYTurno } : m;
+}
+
+function centro(mesa: Mesa) {
+  const m = lugarDelTurno(mesa);
   // Sin posición en el plano: la misma grilla que usa PlanoSalon de arranque.
   const x = m.posX ?? 40 + (m.orden % 8) * 110;
   const y = m.posY ?? 40 + Math.floor(m.orden / 8) * 110;

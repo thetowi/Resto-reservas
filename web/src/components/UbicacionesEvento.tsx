@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import UbicacionEvento, { type AccionesUbicacion, type MesaU, type ReservaU } from "./UbicacionEvento";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import UbicacionEvento, { CroquisEvento, type AccionesUbicacion, type MesaU, type ReservaU } from "./UbicacionEvento";
 import {
   ApiError,
   agregarMesaUbicacion,
@@ -67,6 +68,12 @@ function aMesasU(mesas: MesaUbicacion[]): MesaU[] {
       });
   }
   return salida;
+}
+
+// «Año Nuevo · jueves 31/12 · Cena»: el encabezado de cada hoja del croquis.
+function nombreDelEvento(evento: EventoTurno, fecha: string, turno: Turno) {
+  const p = partesFecha(fecha);
+  return `${evento.nombre} · ${p.diaSemana.toLowerCase()} ${String(p.dia).padStart(2, "0")}/${fecha.slice(5, 7)} · ${NOMBRE_TURNO[turno]}`;
 }
 
 function aReservasU(u: Ubicacion): ReservaU[] {
@@ -168,8 +175,6 @@ export default function UbicacionesEvento({
     );
   }
 
-  const p = partesFecha(fecha);
-  const nombre = `${evento.nombre} · ${p.diaSemana.toLowerCase()} ${String(p.dia).padStart(2, "0")}/${fecha.slice(5, 7)} · ${NOMBRE_TURNO[turno]}`;
   return (
     <UbicacionEvento
       salones={salones}
@@ -178,9 +183,97 @@ export default function UbicacionesEvento({
       enEvento={ubicacion.salones}
       elementos={elementos}
       salonPrincipal={ubicacion.salonPrincipal}
-      nombreEvento={nombre}
+      nombreEvento={nombreDelEvento(evento, fecha, turno)}
       acciones={acciones}
       soloLeer={!admin}
     />
+  );
+}
+
+// «Imprimir el día» → Croquis en un turno con evento: imprime el mismo croquis
+// que «Ver croquis» de Ubicaciones (una hoja A4 apaisada por salón), porque
+// ahí se arma todo y es el único que vale. Trae la ubicación del evento, la
+// dibuja oculta en el <body> (#croquis-evento-imp, ver globals.css) e
+// imprime; al cerrar la impresión avisa con onFin.
+export function ImpresionCroquisEvento({
+  evento,
+  fecha,
+  turno,
+  salones,
+  onListo,
+  onFin,
+  onError,
+}: {
+  evento: EventoTurno;
+  fecha: string;
+  turno: Turno;
+  salones: Salon[];
+  // Ya está todo para imprimir (se abre el diálogo del navegador).
+  onListo: () => void;
+  onFin: () => void;
+  onError: (mensaje: string) => void;
+}) {
+  const [datos, setDatos] = useState<{ ubicacion: Ubicacion; elementos: ElementoPlano[] } | null>(null);
+  const avisos = useRef({ onListo, onFin, onError });
+  useEffect(() => {
+    avisos.current = { onListo, onFin, onError };
+  });
+
+  useEffect(() => {
+    let vigente = true;
+    Promise.all([getUbicacion(evento.id), getElementosPlano().catch(() => [] as ElementoPlano[])])
+      .then(([ubicacion, elementos]) => vigente && setDatos({ ubicacion, elementos }))
+      .catch((e) => vigente && avisos.current.onError(e instanceof ApiError ? e.message : "No se pudo preparar el croquis del evento"));
+    return () => {
+      vigente = false;
+    };
+  }, [evento.id]);
+
+  useEffect(() => {
+    if (!datos) return;
+    const hoja = document.createElement("style");
+    hoja.textContent = "@page { size: A4 landscape; margin: 8mm; }";
+    document.head.appendChild(hoja);
+    const html = document.documentElement;
+    html.classList.add("imprimiendo-croquis-ev");
+    const limpiar = () => {
+      html.classList.remove("imprimiendo-croquis-ev");
+      hoja.remove();
+    };
+    const fin = () => {
+      limpiar();
+      avisos.current.onFin();
+    };
+    window.addEventListener("afterprint", fin, { once: true });
+    // Dos cuadros: que el croquis termine de dibujarse antes de imprimir.
+    let vigente = true;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!vigente) return;
+        avisos.current.onListo();
+        window.print();
+      }),
+    );
+    return () => {
+      vigente = false;
+      window.removeEventListener("afterprint", fin);
+      limpiar();
+    };
+  }, [datos]);
+
+  const mesas = useMemo(() => (datos ? aMesasU(datos.ubicacion.mesas) : []), [datos]);
+  const reservas = useMemo(() => (datos ? aReservasU(datos.ubicacion) : []), [datos]);
+  if (!datos) return null;
+  const salonesEvento = datos.ubicacion.salones.map((id) => salones.find((s) => s.id === id)).filter((s): s is Salon => !!s);
+  return createPortal(
+    <CroquisEvento
+      id="croquis-evento-imp"
+      nombreEvento={nombreDelEvento(evento, fecha, turno)}
+      salones={salonesEvento}
+      mesas={mesas}
+      elementos={datos.elementos}
+      reservas={reservas}
+    />,
+    document.body,
   );
 }

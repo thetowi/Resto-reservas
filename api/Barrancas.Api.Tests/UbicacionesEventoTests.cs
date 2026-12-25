@@ -291,4 +291,53 @@ public class UbicacionesEventoTests : IClassFixture<BarrancasWebApplicationFacto
             new CambiarMesaEventoRequest(null, null, null, null, 3), Json);
         Assert.Equal(HttpStatusCode.BadRequest, demas.StatusCode);
     }
+
+    [Fact]
+    public async Task La_planilla_y_el_mapa_del_dia_ven_lo_armado_en_ubicaciones()
+    {
+        var admin = await ClienteAsync();
+        var (id, fecha, salonId) = await EventoAsync(admin, 67);
+        var u = await LeerAsync(await admin.GetAsync($"/api/eventos/{id}/ubicacion"));
+        var cuadradas = u.Mesas
+            .Where(m => m.SalonId == salonId && m.Forma == FormaMesa.Cuadrada && m.MesaPadreId == null && !m.EsTemporal && !m.Ocupada)
+            .Take(4)
+            .ToList();
+        var (a, b, c, d) = (cuadradas[0], cuadradas[1], cuadradas[2], cuadradas[3]);
+        var ruiz = u.Reservas.Single(r => r.Nombre == "Ruiz, Ana");
+        var sosa = u.Reservas.Single(r => r.Nombre == "Sosa, Elena");
+
+        // Ruiz estaba en b y b se pegó a a: la planilla la ve en la mesa larga, con el número de a.
+        await LeerAsync(await admin.PutAsJsonAsync($"/api/eventos/{id}/ubicacion/asignaciones",
+            new AsignacionesRequest([new(ruiz.Id, [b.Id])]), Json));
+        u = await LeerAsync(await admin.PostAsJsonAsync($"/api/eventos/{id}/ubicacion/uniones",
+            new UnirMesasRequest(a.Id, [b.Id], 120, 60, 0), Json));
+        var larga = u.Mesas.Single(m => m.UnidaCon != null);
+        Assert.Equal([a.Codigo], (await CenaAsync(admin, fecha, salonId)).Reservas.Single(r => r.Id == ruiz.Id).MesaCodigos);
+
+        // Con otro número para el evento, la planilla (y «Para cocina») usan el nuevo.
+        (await admin.PostAsJsonAsync($"/api/mesas/{larga.Id}/renombrar-turno",
+            new RenombrarPorTurnoRequest(fecha, Turno.Cena, "L1"), Json)).EnsureSuccessStatusCode();
+        Assert.Equal(["L1"], (await CenaAsync(admin, fecha, salonId)).Reservas.Single(r => r.Id == ruiz.Id).MesaCodigos);
+
+        // Una mesa del salón corrida para el evento: el día la trae en su lugar del
+        // evento (PosXTurno) y sigue sabiendo el de siempre (PosX); otro día, nada.
+        var otra = u.Mesas.First(m => m.SalonId == salonId && !m.EsTemporal && !new[] { a.Id, b.Id, c.Id, d.Id }.Contains(m.Id));
+        await LeerAsync(await admin.PutAsJsonAsync($"/api/eventos/{id}/ubicacion/posiciones",
+            new PosicionesMesaRequest([new(otra.Id, 777, 555)]), Json));
+        var movida = (await CenaAsync(admin, fecha, salonId)).Mesas.Single(m => m.Id == otra.Id);
+        Assert.Equal((777d, 555d), (movida.PosXTurno!.Value, movida.PosYTurno!.Value));
+        Assert.Equal(otra.PosXOriginal, movida.PosX);
+        Assert.Null((await CenaAsync(admin, fecha.AddDays(1), salonId)).Mesas.Single(m => m.Id == otra.Id).PosXTurno);
+
+        // Una pantalla desactualizada sienta a Sosa en d, que ya está dentro de
+        // otra mesa larga: queda guardada en la mesa larga y la planilla la ve ahí.
+        u = await LeerAsync(await admin.PostAsJsonAsync($"/api/eventos/{id}/ubicacion/uniones",
+            new UnirMesasRequest(c.Id, [d.Id], 300, 60, 0), Json));
+        var larga2 = u.Mesas.Single(m => m.UnidaCon == $"{c.Codigo} + {d.Codigo}");
+        (await admin.PatchAsJsonAsync($"/api/reservas/{sosa.Id}", new { mesaIds = new[] { d.Id } }, Json)).EnsureSuccessStatusCode();
+        var conSosa = (await CenaAsync(admin, fecha, salonId)).Reservas.Single(r => r.Id == sosa.Id);
+        Assert.Equal([larga2.Id], conSosa.MesaIds);
+        Assert.Equal([c.Codigo], conSosa.MesaCodigos);
+        Assert.Equal([larga2.Id], (await LeerAsync(await admin.GetAsync($"/api/eventos/{id}/ubicacion"))).Reservas.Single(r => r.Id == sosa.Id).MesaIds);
+    }
 }

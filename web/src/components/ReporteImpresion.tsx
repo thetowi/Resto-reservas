@@ -84,7 +84,9 @@ function BloqueTurnoImpresion({
   // reserva real de una fila "vacia" auto-generada por horario: si tiene
   // pax cargado, es una reserva real.
   const reservas = data.reservas.filter((r) => r.pax !== null);
-  const walkIns = data.mesasWalkIn.map(codigoMesa);
+  // Con el número que tiene la mesa en este turno (mitades, renombres y
+  // mesas del evento), y si no está en el turno, el de siempre.
+  const walkIns = data.mesasWalkIn.map((id) => data.mesas.find((m) => m.id === id)?.codigo ?? codigoMesa(id));
   const esperaOrdenada = [...espera].sort((a, b) => a.orden - b.orden);
 
   return (

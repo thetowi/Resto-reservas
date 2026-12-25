@@ -143,10 +143,15 @@ function cajaVisible(m: MesaU, x = m.x, y = m.y) {
   const h = parada ? d.ancho : d.alto;
   return { x: x + (d.ancho - w) / 2, y: y + (d.alto - h) / 2, w, h };
 }
-// Pegar mesas: a cuántos px del borde de otra mesa se pega sola (soltada
-// encima de otra, también), y cuáles se pueden pegar (las redondas y las
-// que tiene otra reserva del salón, no; las mitades de una dividida, sí).
-const IMAN = 30;
+// Pegar mesas: a cuántos px de pantalla del borde de otra mesa se pega sola
+// (también si se suelta con el centro encima de otra), a cuántos se alinea
+// con ella, y cuáles se pueden pegar (las redondas y las que tiene otra
+// reserva del salón, no; las mitades de una dividida, sí). Se mide en la
+// pantalla para que con cualquier zoom se sienta igual. Antes eran 30 px del
+// plano y bastaba rozar otra mesa para que se pegara: no dejaba acomodar las
+// mesas libremente (pedido del 25/12/2026).
+const IMAN_PX = 10;
+const ALINEAR_PX = 8;
 const pegable = (m: MesaU) => m.forma === "cuadrada" && !m.ocupada;
 type Lado = "h" | "v";
 
@@ -580,38 +585,44 @@ export default function UbicacionEvento({
   }
 
   // La mesa pegable más cerca de la que se arrastra (con la caja de la
-  // arrastrada en p): si algún borde queda a menos de IMAN, o si quedó
-  // encima de otra, dónde tiene que quedar para estar pegada (con la misma
-  // separación que los cuadrados de una mesa, del lado que menos la corra)
-  // y de qué lado ("h": a la izquierda o derecha; "v": arriba o abajo).
-  function buscarIman(mesaId: string, p: { x: number; y: number }) {
+  // arrastrada en p): si algún borde queda a menos de IMAN_PX de pantalla, o
+  // si quedó con el centro encima de otra, dónde tiene que quedar para estar
+  // pegada (con la misma separación que los cuadrados de una mesa, del lado
+  // que menos la corra) y de qué lado ("h": a la izquierda o derecha; "v":
+  // arriba o abajo). `escala`: la del plano, para pasar px de pantalla a px
+  // del plano.
+  function buscarIman(mesaId: string, p: { x: number; y: number }, escala: number) {
     const m = porId.get(mesaId);
     if (!m || !pegable(m)) return null;
+    const iman = IMAN_PX / escala;
+    const alinear = ALINEAR_PX / escala;
     const D = cajaVisible(m, p.x, p.y);
+    const centro = { x: D.x + D.w / 2, y: D.y + D.h / 2 };
     let mejor: { g: number; vx: number; vy: number; lado: Lado; quieta: string } | null = null;
     for (const q of mesas) {
       if (q.id === mesaId || q.salonId !== m.salonId || !pegable(q)) continue;
       const T = cajaVisible(q);
       const cruceX = Math.min(D.x + D.w, T.x + T.w) - Math.max(D.x, T.x);
       const cruceY = Math.min(D.y + D.h, T.y + T.h) - Math.max(D.y, T.y);
-      const encima = cruceX > 0 && cruceY > 0;
-      // Soltada encima: se pega a lo largo de la mesa quieta (punta con
-      // punta), que es como se arma una mesa larga.
+      // Encima: con el centro sobre la otra (rozarla no alcanza). Se pega a
+      // lo largo de la mesa quieta (punta con punta), que es como se arma
+      // una mesa larga.
+      const encima = centro.x > T.x && centro.x < T.x + T.w && centro.y > T.y && centro.y < T.y + T.h;
       const acostada = T.w >= T.h;
       const enFila = encima ? acostada : cruceY > 16;
       const enColumna = encima ? !acostada : cruceX > 16;
       const casos: { g: number; vx: number; vy: number; lado: Lado }[] = [];
       if (enFila) {
-        const vy = encima || Math.abs(D.y - T.y) < 24 ? T.y : D.y;
+        const vy = encima || Math.abs(D.y - T.y) < alinear ? T.y : D.y;
         casos.push({ g: Math.abs(T.x - GAP_PAR - D.w - D.x), vx: T.x - GAP_PAR - D.w, vy, lado: "h" });
         casos.push({ g: Math.abs(T.x + T.w + GAP_PAR - D.x), vx: T.x + T.w + GAP_PAR, vy, lado: "h" });
       }
       if (enColumna) {
-        const vx = encima || Math.abs(D.x - T.x) < 24 ? T.x : D.x;
+        const vx = encima || Math.abs(D.x - T.x) < alinear ? T.x : D.x;
         casos.push({ g: Math.abs(T.y - GAP_PAR - D.h - D.y), vx, vy: T.y - GAP_PAR - D.h, lado: "v" });
         casos.push({ g: Math.abs(T.y + T.h + GAP_PAR - D.y), vx, vy: T.y + T.h + GAP_PAR, lado: "v" });
       }
-      for (const c of casos) if ((c.g < IMAN || encima) && (!mejor || c.g < mejor.g)) mejor = { ...c, quieta: q.id };
+      for (const c of casos) if ((c.g < iman || encima) && (!mejor || c.g < mejor.g)) mejor = { ...c, quieta: q.id };
     }
     if (!mejor) return null;
     return { quieta: mejor.quieta, lado: mejor.lado, p: { x: Math.round(mejor.vx - (D.x - p.x)), y: Math.round(mejor.vy - (D.y - p.y)) } };
@@ -637,7 +648,7 @@ export default function UbicacionEvento({
         const p = posicionArrastre(a, e);
         if (!p) return;
         // Cerca de otra mesa, se pega a su borde y la marca.
-        const pegada = buscarIman(a.mesaId, p);
+        const pegada = buscarIman(a.mesaId, p, a.escala);
         const nuevo = pegada ? { quieta: pegada.quieta, lado: pegada.lado } : null;
         if (imanRef.current?.quieta !== nuevo?.quieta || imanRef.current?.lado !== nuevo?.lado) {
           imanRef.current = nuevo;
@@ -677,7 +688,7 @@ export default function UbicacionEvento({
       } else {
         const m = porId.get(a.mesaId);
         const p = posicionArrastre(a, e);
-        const pegada = m && p && imanRef.current ? buscarIman(m.id, p) : null;
+        const pegada = m && p && imanRef.current ? buscarIman(m.id, p, a.escala) : null;
         if (m && pegada) {
           // Quedó pegada a otra: se pregunta si unirlas (ver pegar).
           setPosLocal((x) => ({ ...x, [m.id]: pegada.p }));
@@ -1757,25 +1768,30 @@ function IconoGirar() {
 const PLANO_W = 610;
 const PLANO_H = 610;
 
-function CroquisEvento({
+// También lo imprime «Imprimir el día» en un turno con evento (ver
+// ImpresionCroquisEvento en UbicacionesEvento.tsx): es el único croquis válido
+// del evento, porque lo que se arma acá es lo que vale.
+export function CroquisEvento({
   nombreEvento,
   salones,
   mesas,
   elementos,
   reservas,
+  id,
 }: {
   nombreEvento: string;
   salones: Salon[];
   mesas: MesaU[];
   elementos: ElementoPlano[];
   reservas: ReservaU[];
+  id?: string;
 }) {
   const porId = new Map(mesas.map((m) => [m.id, m]));
   const sinUbicar = reservas.filter((r) => !ubicada(r, porId));
   const punteras = punterasDeEvento(reservas, porId);
   const lados = ladosDeEvento(reservas, punteras, porId);
   return (
-    <div className="ue-croquis">
+    <div className="ue-croquis" id={id}>
       {sinUbicar.length > 0 && (
         <p className="ue-croquis-av">
           Faltan ubicar {sinUbicar.length} {sinUbicar.length === 1 ? "reserva" : "reservas"} ({sinUbicar.reduce((t, r) => t + r.pax, 0)} pax): van en la última hoja.

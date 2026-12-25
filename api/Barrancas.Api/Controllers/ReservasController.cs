@@ -183,7 +183,10 @@ public class ReservasController : ControllerBase
                 return BadRequest(new { error = "esta reserva tiene mesa pedida: destildá \"Pidió mesa\" para poder cambiarla" });
             }
 
-            var idsUnicos = req.MesaIds.Distinct().ToList();
+            // Una mesa que esa noche está dentro de una mesa larga de un evento
+            // (la eligió una pantalla desactualizada) se guarda como la mesa
+            // larga: si no, la reserva quedaba en una mesa que no se ve.
+            var idsUnicos = UnionesMesa.ConMesaLarga(req.MesaIds, await UnionesMesa.PiezaAUnidaAsync(_db, reserva.Fecha, reserva.Turno));
             if (idsUnicos.Count > 0)
             {
                 var cantidadExistente = await _db.Mesas.CountAsync(m => idsUnicos.Contains(m.Id));
@@ -346,7 +349,8 @@ public class ReservasController : ControllerBase
             };
         }
 
-        var idsMesas = (req.MesaIds ?? new List<int>()).Distinct().ToList();
+        // Si su mesa quedó dentro de una mesa larga de un evento, vuelve a la mesa larga.
+        var idsMesas = UnionesMesa.ConMesaLarga(req.MesaIds ?? new List<int>(), await UnionesMesa.PiezaAUnidaAsync(_db, reserva.Fecha, reserva.Turno));
         if (idsMesas.Count > 0 && await _db.Mesas.CountAsync(m => idsMesas.Contains(m.Id)) != idsMesas.Count)
         {
             return BadRequest(new { error = "alguna de las mesas indicadas no existe" });

@@ -11,11 +11,12 @@ import { crearConexion } from "@/lib/signalr";
 import { salonAbreElDia, turnoPorDefecto, turnoPorDefectoSinMerienda, turnosDelDia, turnosDelSalon } from "@/lib/turno";
 import { EVENTO_MODO, aplicarTema, leerModo, temaPara } from "@/lib/tema";
 import { LOGOS_CLIENTE, NOMBRE_PUBLICO } from "@/lib/marca";
-import type { Dia, Espera, FechaCerradaWeb, Mesa, Meta, Reserva, Salon, Turno, TurnoData } from "@/lib/types";
+import type { Dia, Espera, EventoTurno, FechaCerradaWeb, Mesa, Meta, Reserva, Salon, Turno, TurnoData } from "@/lib/types";
 import DateNav from "@/components/DateNav";
 import ReporteImpresion from "@/components/ReporteImpresion";
 import ReporteCroquis from "@/components/ReporteCroquis";
 import DialogoImprimir, { type TipoImpresion } from "@/components/DialogoImprimir";
+import { ImpresionCroquisEvento } from "@/components/UbicacionesEvento";
 import SalonSelector from "@/components/SalonSelector";
 import ShiftSection from "@/components/ShiftSection";
 import SolicitudesTurno from "@/components/SolicitudesTurno";
@@ -91,6 +92,9 @@ export default function HomePage() {
   // el croquis, croquisTurno es el turno que se está imprimiendo.
   const [eligiendoImpresion, setEligiendoImpresion] = useState(false);
   const [croquisTurno, setCroquisTurno] = useState<Turno | null>(null);
+  // Turno con evento: el croquis que se imprime es el de Ubicaciones (ver
+  // ImpresionCroquisEvento en UbicacionesEvento.tsx).
+  const [croquisEvento, setCroquisEvento] = useState<{ evento: EventoTurno; turno: Turno } | null>(null);
 
   const fechaRef = useRef(fecha);
   const turnoRef = useRef(turno);
@@ -467,6 +471,12 @@ export default function HomePage() {
   // mientras se imprime; al terminar se desmonta y la impresión vuelve a ser
   // la del día.
   function imprimirCroquis(t: Turno) {
+    const datos = t === "almuerzo" ? dia?.almuerzo : t === "merienda" ? dia?.merienda : dia?.cena;
+    if (datos?.evento) {
+      setImprimiendo(true);
+      setCroquisEvento({ evento: datos.evento, turno: t });
+      return;
+    }
     setCroquisTurno(t);
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -767,8 +777,29 @@ export default function HomePage() {
         <DialogoImprimir
           turnoActual={turno}
           conMerienda={!!dia?.merienda}
+          eventos={{
+            almuerzo: dia?.almuerzo.evento?.nombre,
+            merienda: dia?.merienda?.evento?.nombre,
+            cena: dia?.cena.evento?.nombre,
+          }}
           onImprimir={elegirImpresion}
           onCerrar={() => setEligiendoImpresion(false)}
+        />
+      )}
+
+      {croquisEvento && meta && (
+        <ImpresionCroquisEvento
+          evento={croquisEvento.evento}
+          fecha={fecha}
+          turno={croquisEvento.turno}
+          salones={meta.salones}
+          onListo={() => setImprimiendo(false)}
+          onFin={() => setCroquisEvento(null)}
+          onError={(mensaje) => {
+            setImprimiendo(false);
+            setCroquisEvento(null);
+            setError(mensaje);
+          }}
         />
       )}
 

@@ -14,6 +14,7 @@ import {
 import { addDays, formatFechaLarga, todayISO } from "@/lib/date";
 import { crearConexion } from "@/lib/signalr";
 import { etiquetaLugares, ladosPunteras, punterasDelTurno, textoPunteras, type LadoPuntera } from "@/lib/punteras";
+import { lugarDelTurno } from "@/lib/croquis";
 import type { ElementoPlano, Mesa, Reserva, Turno, TurnoData } from "@/lib/types";
 import DateNav from "@/components/DateNav";
 import TurnoToggle from "@/components/TurnoToggle";
@@ -906,7 +907,15 @@ export default function PlanoSalon({
   // (para no romper reservas viejas que le apuntaban), pero no tiene sentido
   // dibujarla en el plano. Sin este filtro quedaba un cajoncito fantasma de
   // "0p" justo donde estaban las dos mitades nuevas.
-  const mesasVisibles = useMemo(() => mesasInternas.filter((m) => m.capacidad > 0), [mesasInternas]);
+  //
+  // En «Ver» (el Mapa del día) las mesas van donde quedaron para el evento de
+  // ese turno, si se corrieron en Ubicaciones (lugarDelTurno, lib/croquis.ts):
+  // así el mapa es el mismo que se armó ahí. En «Editar» se acomoda el Mapa
+  // del salón, así que cada una vuelve a su lugar de siempre.
+  const mesasVisibles = useMemo(
+    () => mesasInternas.filter((m) => m.capacidad > 0).map((m) => (lectura ? lugarDelTurno(m) : m)),
+    [mesasInternas, lectura],
+  );
 
   // Mesa -> reserva que la ocupa (si tiene una): para el label de nombre/hora
   // sobre la mesa y para el detalle al hacer click. Una reserva puede tener
@@ -931,14 +940,14 @@ export default function PlanoSalon({
         (turnoData?.reservas ?? []).filter((r) => !r.retirada).map((r) => ({ mesas: r.mesaIds })),
         punterasDe,
         (id) => {
-          const m = mesasInternas.find((x) => x.id === id);
+          const m = mesasVisibles.find((x) => x.id === id);
           if (!m) return undefined;
           const p = m.posX !== null && m.posY !== null ? { x: m.posX, y: m.posY } : posicionPorDefecto(m.orden);
           const d = dimensionesPorCapacidad(m.capacidad, m.forma);
           return { x: p.x + d.ancho / 2, y: p.y + d.alto / 2, rotacion: m.rotacion };
         },
       ),
-    [turnoData, punterasDe, mesasInternas],
+    [turnoData, punterasDe, mesasVisibles],
   );
 
   // Pares de mesas divididas (mesa base -> sus dos hijas), para dibujar la

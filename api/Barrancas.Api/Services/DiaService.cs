@@ -124,6 +124,18 @@ public class DiaService
                 .ToList();
         }
 
+        // Una reserva que quedó en una mesa que esa noche está dentro de una
+        // mesa larga (ver UnionesMesa.PiezaAUnidaAsync) se ve sentada en la
+        // mesa larga: en la planilla, en el plano y como mesa ocupada. Los
+        // números (MesaCodigos) se arman más abajo, en ConCodigosDelTurnoAsync.
+        var piezaAUnida = await UnionesMesa.PiezaAUnidaAsync(_db, fecha, turno);
+        if (piezaAUnida.Count > 0)
+        {
+            reservas = reservas
+                .Select(r => r.MesaIds.Any(piezaAUnida.ContainsKey) ? r with { MesaIds = UnionesMesa.ConMesaLarga(r.MesaIds, piezaAUnida) } : r)
+                .ToList();
+        }
+
         var totalPax = reservas.Sum(r => r.Pax ?? 0);
         var totalAsistio = reservas.Where(r => r.Asistio).Sum(r => r.Pax ?? 0);
         // Una reserva "retirada" (ya vino, comio y se fue — ver
@@ -141,7 +153,7 @@ public class DiaService
             .Select(rm => rm.MesaId)
             .Distinct()
             .ToListAsync();
-        if (ocupadasPorOtroSalon.Count > 0) mesasOcupadas = mesasOcupadas.Union(ocupadasPorOtroSalon).ToList();
+        if (ocupadasPorOtroSalon.Count > 0) mesasOcupadas = mesasOcupadas.Union(UnionesMesa.ConMesaLarga(ocupadasPorOtroSalon, piezaAUnida)).ToList();
         var mesasPedidas = reservas.Where(r => r.PidioMesa && !r.Retirada).SelectMany(r => r.MesaIds).Distinct().ToList();
         var mesasWalkIn = await _db.WalkIns
             .Where(w => w.Fecha == fecha && w.Turno == turno && w.SalonId == salonId)
@@ -233,6 +245,25 @@ public class DiaService
             mesas = mesas.Select(m => texto.TryGetValue(m.Id, out var t) ? m with { UnidaCon = t } : m).ToList();
         }
 
+        // Mesas del salón que se corrieron para el evento de este turno
+        // (Ubicaciones, ver Models/PosicionMesaTurno.cs): el Mapa del día las
+        // dibuja donde quedaron. Las mesas del turno (mitades, agregadas,
+        // mesas largas) ya traen su lugar en PosX/PosY.
+        var idsSalon = mesas.Where(m => !m.EsTemporal).Select(m => m.Id).ToList();
+        var posicionesTurno = await _db.PosicionesMesaTurno
+            .AsNoTracking()
+            .Where(p => p.Fecha == fecha && p.Turno == turno && idsSalon.Contains(p.MesaId))
+            .ToListAsync();
+        if (posicionesTurno.Count > 0)
+        {
+            var donde = posicionesTurno.GroupBy(p => p.MesaId).ToDictionary(g => g.Key, g => g.First());
+            mesas = mesas
+                .Select(m => !m.EsTemporal && donde.TryGetValue(m.Id, out var p) ? m with { PosXTurno = p.PosX, PosYTurno = p.PosY } : m)
+                .ToList();
+        }
+
+        reservas = await ConCodigosDelTurnoAsync(reservas, mesas, fecha, turno);
+
         // Mesas reducidas para este turno puntual (ver "Reducir salón" /
         // ReduccionesController, Models/MesaReducida.cs): no se ocultan ni
         // se filtran de esta lista (el plano y el resto de la app siguen
@@ -273,6 +304,41 @@ public class DiaService
         return new TurnoDataDto(
             fecha, turno, salonId, reservas, totalPax, totalAsistio, mesasOcupadas, mesasPedidas, mesasWalkIn,
             cerrado, motivoCierre, mesas, sectoresDto, evento is null ? null : EventosService.ATurno(evento), porSalon);
+    }
+
+    /// <summary>
+    /// El número con que se ve en este turno cada mesa de las reservas (sus
+    /// MesaCodigos, en el mismo orden que MesaIds): el que tiene en la lista
+    /// del turno (renombres de Ubicaciones incluidos), y una mesa de otro
+    /// salón (un evento que se sienta ahí), su número del turno o el de
+    /// siempre. Antes iba siempre el número de siempre, y «Para cocina», el
+    /// croquis o el celular mostraban una mesa («51b») que esa noche no
+    /// existía. Las piezas de una mesa larga ya llegan cambiadas por la mesa
+    /// larga (ver GetTurnoAsync).
+    /// </summary>
+    private async Task<List<ReservaDto>> ConCodigosDelTurnoAsync(List<ReservaDto> reservas, List<MesaDto> mesas, DateOnly fecha, Turno turno)
+    {
+        var codigo = mesas.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First().Codigo);
+        var faltan = reservas.SelectMany(r => r.MesaIds).Where(id => !codigo.ContainsKey(id)).Distinct().ToList();
+        if (faltan.Count > 0)
+        {
+            var deSiempre = await _db.Mesas
+                .AsNoTracking()
+                .Where(m => faltan.Contains(m.Id))
+                .Select(m => new { m.Id, m.Codigo })
+                .ToListAsync();
+            var renombres = (await _db.RenombresMesaTurno
+                    .AsNoTracking()
+                    .Where(r => r.Fecha == fecha && r.Turno == turno && faltan.Contains(r.MesaId))
+                    .ToListAsync())
+                .GroupBy(r => r.MesaId)
+                .ToDictionary(g => g.Key, g => g.First().CodigoNuevo);
+            foreach (var m in deSiempre) codigo[m.Id] = renombres.GetValueOrDefault(m.Id) ?? m.Codigo;
+        }
+
+        return reservas
+            .Select(r => r with { MesaCodigos = r.MesaIds.Select(id => codigo.GetValueOrDefault(id) ?? "?").ToList() })
+            .ToList();
     }
 
     private static readonly string[] NombreDia = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábados", "domingos"];

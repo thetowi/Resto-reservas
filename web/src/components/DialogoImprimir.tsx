@@ -5,8 +5,9 @@ import type { Turno } from "@/lib/types";
 
 // «Imprimir el día» (barra lateral): elegir entre el resumen del día (la
 // impresión de siempre, todos los turnos) y el croquis de ubicación de un
-// turno (components/ReporteCroquis.tsx). Recuerda la última elección en este
-// navegador.
+// turno (components/ReporteCroquis.tsx). En un turno con evento, el croquis
+// es el de Ubicaciones (ImpresionCroquisEvento): ahí se arma todo. Recuerda
+// la última elección en este navegador.
 
 export type TipoImpresion = "dia" | "croquis";
 
@@ -24,11 +25,14 @@ function leerUltima(): TipoImpresion {
 export default function DialogoImprimir({
   turnoActual,
   conMerienda,
+  eventos = {},
   onImprimir,
   onCerrar,
 }: {
   turnoActual: Turno;
   conMerienda: boolean;
+  // Nombre del evento de cada turno que tiene uno.
+  eventos?: Partial<Record<Turno, string>>;
   onImprimir: (tipo: TipoImpresion, turno: Turno) => void;
   onCerrar: () => void;
 }) {
@@ -118,6 +122,11 @@ export default function DialogoImprimir({
                 </button>
               ))}
             </div>
+            {eventos[turno] && (
+              <p className="m-0 text-[12.5px] leading-snug text-tinta-suave">
+                Turno con evento ({eventos[turno]}): sale el croquis de Ubicaciones, una hoja por salón.
+              </p>
+            )}
           </div>
         )}
 

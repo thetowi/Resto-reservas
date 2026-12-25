@@ -110,6 +110,13 @@ public record MesaDto(int Id, string Codigo, int Capacidad, int? MesaPadreId, in
 
     // Punteras puestas a mano (ver Mesa.Punteras): ya cuentan como lugares.
     public int Punteras { get; init; }
+
+    // Dónde quedó la mesa para el evento de ese turno, si se corrió en
+    // Ubicaciones (ver Models/PosicionMesaTurno.cs). PosX/PosY siguen siendo
+    // su lugar de siempre: el Mapa del día dibuja la mesa acá, y el editor
+    // del Mapa del salón, allá.
+    public double? PosXTurno { get; init; }
+    public double? PosYTurno { get; init; }
 }
 
 // Trae TODAS las mesas de TODOS los salones (no solo el elegido en

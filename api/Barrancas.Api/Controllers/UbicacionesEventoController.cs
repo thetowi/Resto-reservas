@@ -76,12 +76,14 @@ public class UbicacionesEventoController : ControllerBase
             .Where(r => r.Fecha == e.Fecha && r.Turno == e.Turno && r.SalonId == e.SalonId)
             .ToListAsync();
         var porId = reservas.ToDictionary(r => r.Id);
-        var pedidas = req.Asignaciones.GroupBy(a => a.ReservaId).ToDictionary(g => g.Key, g => (g.Last().MesaIds ?? []).Distinct().ToList());
+        // Una pieza de una mesa larga (una pantalla desactualizada) se guarda como la mesa larga.
+        var piezaAUnida = await UnionesMesa.PiezaAUnidaAsync(_db, e.Fecha, e.Turno);
+        var pedidas = req.Asignaciones.GroupBy(a => a.ReservaId).ToDictionary(g => g.Key, g => UnionesMesa.ConMesaLarga(g.Last().MesaIds ?? [], piezaAUnida));
 
         foreach (var (reservaId, mesaIds) in pedidas)
         {
             if (!porId.TryGetValue(reservaId, out var r)) return BadRequest(new { error = "Una de las reservas no es de este evento." });
-            var actuales = r.ReservaMesas.Select(rm => rm.MesaId).OrderBy(x => x).ToList();
+            var actuales = UnionesMesa.ConMesaLarga(r.ReservaMesas.Select(rm => rm.MesaId), piezaAUnida).OrderBy(x => x).ToList();
             if (r.PidioMesa && !actuales.SequenceEqual(mesaIds.OrderBy(x => x)))
             {
                 return BadRequest(new { error = $"{r.Nombre ?? "Una reserva"} tiene mesa pedida: destildá «Pidió mesa» en la planilla para moverla." });
@@ -94,7 +96,7 @@ public class UbicacionesEventoController : ControllerBase
         if (mesas.Values.Any(m => !salones.Contains(m.SalonId))) return BadRequest(new { error = "Hay una mesa de un salón que no es del evento." });
 
         // Ninguna mesa en dos reservas del evento a la vez.
-        var queda = reservas.ToDictionary(r => r.Id, r => pedidas.TryGetValue(r.Id, out var p) ? p : r.ReservaMesas.Select(rm => rm.MesaId).ToList());
+        var queda = reservas.ToDictionary(r => r.Id, r => pedidas.TryGetValue(r.Id, out var p) ? p : UnionesMesa.ConMesaLarga(r.ReservaMesas.Select(rm => rm.MesaId), piezaAUnida));
         var repetida = queda.SelectMany(kv => kv.Value.Select(m => (Mesa: m, Reserva: kv.Key))).GroupBy(x => x.Mesa).FirstOrDefault(g => g.Count() > 1 && g.Any(x => pedidas.ContainsKey(x.Reserva)));
         if (repetida is not null)
         {
@@ -179,7 +181,6 @@ public class UbicacionesEventoController : ControllerBase
         var guardadas = await _db.PosicionesMesaTurno
             .Where(p => p.Fecha == e.Fecha && p.Turno == e.Turno && ids.Contains(p.MesaId))
             .ToDictionaryAsync(p => p.MesaId);
-        var conTemporales = new HashSet<int>();
         foreach (var p in pedidas)
         {
             var x = Math.Max(0, Math.Round(p.PosX));
@@ -191,7 +192,6 @@ public class UbicacionesEventoController : ControllerBase
                 // girada sobre su centro: su x/y pueden quedar negativos.
                 m.PosX = Math.Round(p.PosX);
                 m.PosY = Math.Round(p.PosY);
-                conTemporales.Add(m.SalonId);
             }
             else if (m.PosX == x && m.PosY == y)
             {
@@ -209,8 +209,8 @@ public class UbicacionesEventoController : ControllerBase
             }
         }
         await _db.SaveChangesAsync();
-        // El plano del panel también dibuja las mesas del turno.
-        if (conTemporales.Count > 0) await AvisarAsync(e, conTemporales);
+        // El Mapa del día dibuja las mesas donde quedaron para el evento.
+        await AvisarAsync(e, mesas.Values.Select(m => m.SalonId));
         return Ok(await ArmarAsync(e));
     }
 
@@ -294,11 +294,15 @@ public class UbicacionesEventoController : ControllerBase
             .ToList();
 
         // Reservas sentadas en esas mesas: una sola queda en la mesa larga.
+        // También cuentan las que quedaron en una pieza de esas mesas largas
+        // (ver UnionesMesa.PiezaAUnidaAsync): están sentadas en la mesa larga.
+        var piezasQuieta = destino?.Piezas.Select(p => p.MesaId).ToHashSet() ?? [];
+        var conPiezas = ids.Concat(piezasQuieta).Concat(absorbidas.SelectMany(u => u.Piezas.Select(p => p.MesaId))).Distinct().ToList();
         var filas = await _db.ReservaMesas
             .Include(rm => rm.Reserva)
-            .Where(rm => ids.Contains(rm.MesaId) && rm.Reserva.Fecha == e.Fecha && rm.Reserva.Turno == e.Turno)
+            .Where(rm => conPiezas.Contains(rm.MesaId) && rm.Reserva.Fecha == e.Fecha && rm.Reserva.Turno == e.Turno)
             .ToListAsync();
-        var duenio = filas.Where(rm => rm.MesaId == quieta.Id && !rm.Reserva.Retirada).Select(rm => rm.Reserva).FirstOrDefault()
+        var duenio = filas.Where(rm => (rm.MesaId == quieta.Id || piezasQuieta.Contains(rm.MesaId)) && !rm.Reserva.Retirada).Select(rm => rm.Reserva).FirstOrDefault()
             ?? filas.Where(rm => !rm.Reserva.Retirada).OrderBy(rm => rm.Reserva.Orden).Select(rm => rm.Reserva).FirstOrDefault();
         var pierden = filas.Select(rm => rm.Reserva).Where(r => r.Id != duenio?.Id).DistinctBy(r => r.Id).ToList();
         var pedida = pierden.FirstOrDefault(r => r.PidioMesa);
@@ -535,7 +539,10 @@ public class UbicacionesEventoController : ControllerBase
             .Where(w => w.Fecha == e.Fecha && w.Turno == e.Turno && salones.Contains(w.SalonId))
             .Select(w => w.MesaId)
             .ToListAsync();
-        return deReservas.Concat(walkIns).ToHashSet();
+        // Ocupar una pieza de una mesa larga es ocupar la mesa larga.
+        var piezaAUnida = await UnionesMesa.PiezaAUnidaAsync(_db, e.Fecha, e.Turno);
+        var ocupadas = deReservas.Concat(walkIns).ToList();
+        return ocupadas.Concat(UnionesMesa.ConMesaLarga(ocupadas, piezaAUnida)).ToHashSet();
     }
 
     private async Task<UbicacionEventoDto> ArmarAsync(Evento e)
@@ -551,11 +558,13 @@ public class UbicacionesEventoController : ControllerBase
                 MesaIds = r.ReservaMesas.Select(rm => rm.MesaId).ToList(),
             })
             .ToListAsync();
+        // Una reserva que quedó en una pieza de una mesa larga está sentada en la mesa larga.
+        var piezaAUnida = await UnionesMesa.PiezaAUnidaAsync(_db, e.Fecha, e.Turno);
         var reservas = filas
             .Where(r => (r.Pax ?? 0) > 0 || !string.IsNullOrWhiteSpace(r.Nombre))
             .Select(r => new ReservaUbicacionDto(
                 r.Id, r.Nombre, r.Pax ?? 0, r.Infantiles, r.Bebes, r.HabTel, r.Comentarios,
-                DietaReserva.Leer(r.Dieta), r.DietaOtra, r.MesaIds, r.PidioMesa))
+                DietaReserva.Leer(r.Dieta), r.DietaOtra, UnionesMesa.ConMesaLarga(r.MesaIds, piezaAUnida), r.PidioMesa))
             .ToList();
 
         var otras = await OcupadasPorOtrosAsync(e, salones, filas.Select(r => r.Id).ToHashSet());
@@ -586,10 +595,12 @@ public class UbicacionesEventoController : ControllerBase
         return new UbicacionEventoDto(e.Id, e.SalonId, salones, mesas, reservas);
     }
 
+    // Siempre avisa también a la planilla del evento: sus reservas pueden
+    // estar sentadas en las mesas que cambiaron aunque sean de otro salón.
     private async Task AvisarAsync(Evento e, IEnumerable<int> salones)
     {
         ReservaOnlineService.InvalidarCache();
-        foreach (var salonId in salones.Distinct())
+        foreach (var salonId in salones.Prepend(e.SalonId).Distinct())
         {
             var data = await _dia.GetTurnoAsync(e.Fecha, e.Turno, salonId, sembrar: false);
             var grupo = ReservasHub.GrupoDe(e.Fecha.ToString("yyyy-MM-dd"), e.Turno.ToString().ToLowerInvariant(), salonId);
